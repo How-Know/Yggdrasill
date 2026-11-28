@@ -1,0 +1,21 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2020-09-ga-9-1",
+  "kind": "plane",
+  "tags": ["points-on-circle", "round-table"],
+  "params": {"ox": 21.1524, "oy": 22.0502, "R": 12.7725, "r": 3.2928, "d": 18.1652},
+  "fit": ["ox", "oy", "R", "r", "d"],
+  "canvas": {"width": 42.33, "height": 40.85, "origin": ["ox", "oy"], "unit": 1},
+  "objects": [
+    {"type": "point", "id": "O", "at": [0, 0]},
+    {"type": "circle", "id": "table", "center": "O", "radius": "R"},
+    {"type": "use", "part": "seat", "count": 5, "step": {"rotate": 72, "about": "O"}}
+  ],
+  "size": {"variant": "small"},
+  "parts": {
+    "seat": [
+      {"type": "circle", "center": [0, "d"], "radius": "r"}
+    ]
+  }
+}

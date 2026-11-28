@@ -10,13 +10,21 @@ String sceneToTikz(Scene scene) {
   b.writeln('% ygg-figure engine=${scene.engine} style=${scene.style}');
   b.writeln(r'\begin{tikzpicture}[x=1mm,y=-1mm,line join=round]');
   b.writeln('\\useasboundingbox (0,0) rectangle (${_f(scene.width)},${_f(scene.height)});');
+  // 무거운 그림(원본을 본뜬 삽화)은 점이 수만 개라, TikZ 가 좌표를 하나씩 읽는 데 인쇄 시간이 크게 든다.
+  // 그런 그림의 칠하기 길은 pgf 의 빠른 명령으로 적는다(같은 모양, 조판은 다섯 배쯤 빠르다).
+  // 가벼운 그림은 지금까지와 한 글자도 다르지 않게 적는다.
+  final points = scene.items.whereType<PathItem>().fold<int>(0, (sum, item) => sum + item.path.pts.length);
+  final heavy = points >= _quickFillScenePoints;
   for (final item in scene.items) {
     switch (item) {
+      case PathItem() when heavy && item.stroke == null && item.fill != null && item.path.pts.length >= _quickFillPathPoints:
+        b.writeln(_quickFill(item));
       case PathItem():
         final opts = <String>[];
         final fill = item.fill;
         if (fill != null) {
-          opts.add(fill <= 0 ? 'fill=black' : (fill >= 1 ? 'fill=white' : 'fill=black!${_f((1 - fill) * 100)}'));
+          opts.add('fill=${_gray(fill)}');
+          if (item.evenOdd) opts.add('even odd rule');
         }
         final stroke = item.stroke;
         if (stroke != null) {
@@ -32,6 +40,8 @@ String sceneToTikz(Scene scene) {
           'outer sep=0pt',
           item.background ? 'inner sep=0.5mm,fill=white' : 'inner sep=0pt',
           item.anchorDeg == null ? 'anchor=center' : 'anchor=${_f(item.anchorDeg!)}',
+          if (item.gray != null) 'text=${_gray(item.gray!)}',
+          if (item.rotateDeg != 0) 'rotate=${_f(item.rotateDeg)}',
         ];
         final size = '\\fontsize{${_f(item.sizePt)}pt}{${_f(item.sizePt * 1.2)}pt}\\selectfont ';
         final body = item.raw ? item.tex : '\$${item.tex}\$';
@@ -89,7 +99,44 @@ String _path(Path2 path) {
   return b.toString();
 }
 
+/// 그림 전체의 점이 이만큼을 넘으면 무거운 그림으로 본다(함수 그래프·도형 그림은 수백~수천 점이다).
+const _quickFillScenePoints = 6000;
+
+/// 무거운 그림에서도 점이 이보다 적은 길은 여느 때처럼 적는다.
+const _quickFillPathPoints = 16;
+
+/// 칠하기만 하는 길을 pgf 의 빠른 명령으로 적는다. 좌표는 그림판 기준 mm 이고, 그림의 y 축이
+/// 아래로 자라므로(y=-1mm) 세로 값의 부호를 바꿔 적는다. 빠른 명령은 그림 테두리 상자를 넓히지
+/// 않는데, 테두리 상자는 그림판 크기로 따로 정해 두었으므로 상관없다.
+String _quickFill(PathItem item) {
+  final b = StringBuffer('\\begin{pgfscope}\\pgfsetfillcolor{${_gray(item.fill!)}}');
+  if (item.evenOdd) b.write(r'\pgfseteorule');
+  final pts = item.path.pts;
+  String at(P p) => '{${_f(p.x)}mm}{${_f(-p.y)}mm}';
+  var i = 0;
+  for (final c in item.path.cmds) {
+    switch (c) {
+      case Cmd.move:
+        b.write('\\pgfpathqmoveto${at(pts[i])}');
+        i += 1;
+      case Cmd.line:
+        b.write('\\pgfpathqlineto${at(pts[i])}');
+        i += 1;
+      case Cmd.cubic:
+        b.write('\\pgfpathqcurveto${at(pts[i])}${at(pts[i + 1])}${at(pts[i + 2])}');
+        i += 3;
+      case Cmd.close:
+        b.write(r'\pgfpathclose');
+    }
+  }
+  b.write(r'\pgfusepathqfill\end{pgfscope}');
+  return b.toString();
+}
+
 String _pt(P p) => '(${_f(p.x)},${_f(p.y)})';
+
+/// 밝기(0=검정, 1=흰색) → TikZ 색 이름.
+String _gray(double v) => v <= 0 ? 'black' : (v >= 1 ? 'white' : 'black!${_f((1 - v) * 100)}');
 
 /// 소수 셋째 자리(0.001mm)까지. 같은 그림은 언제나 같은 글자열이 되게 한다.
 String _f(double v) {

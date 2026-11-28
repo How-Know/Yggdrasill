@@ -12,6 +12,13 @@ import 'scene.dart';
   double? maxHeightMm,
 }) {
   final natural = buildFigure(doc);
+  // 삽화는 글자·선 굵기까지 통째로 커지므로 너비 비율이 곧 배율이다.
+  if (doc['kind'] == 'illustration' && natural.width > 0 && natural.height > 0) {
+    var s = widthMm / natural.width;
+    if (maxHeightMm != null && natural.height * s > maxHeightMm) s = maxHeightMm / natural.height;
+    final scene = buildFigure(doc, scale: s);
+    return (scene: scene, scale: s, widthMm: scene.width, heightMm: scene.height);
+  }
   final g1 = natural.geometryBounds();
   if (g1 == null) return (scene: natural, scale: 1, widthMm: natural.width, heightMm: natural.height);
   // 그림판에서 도형이 차지하지 않는 만큼(글자와 여백). 배율과 상관없이 그대로라고 본다.

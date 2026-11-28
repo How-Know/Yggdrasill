@@ -1,0 +1,141 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2026-09-geometry-29-1",
+  "kind": "graph",
+  "tags": [
+    "conic-with-foci",
+    "hyperbola"
+  ],
+  "params": {
+    "ox": 52.0443,
+    "oy": 45.4724,
+    "u": 2.3354,
+    "b": 6.928203230275509
+  },
+  "fit": [
+    "ox",
+    "oy",
+    "u"
+  ],
+  "canvas": {
+    "width": 102.87,
+    "height": 65.03,
+    "origin": [
+      "ox",
+      "oy"
+    ],
+    "unit": "u"
+  },
+  "objects": [
+    {
+      "type": "axes",
+      "id": "axes",
+      "x": [
+        -22.1042,
+        21.5416
+      ],
+      "y": [
+        -8.0214,
+        18.6379
+      ]
+    },
+    {
+      "type": "parametric",
+      "id": "right",
+      "var": "s",
+      "t": [
+        -7.95,
+        17.9
+      ],
+      "x": "4*sqrt(1+s^2/b^2)",
+      "y": "s"
+    },
+    {
+      "type": "parametric",
+      "id": "left",
+      "var": "s",
+      "t": [
+        -7.95,
+        17.9
+      ],
+      "x": "-4*sqrt(1+s^2/b^2)",
+      "y": "s"
+    },
+    {
+      "type": "point",
+      "id": "F",
+      "at": [
+        "sqrt(16+b^2)",
+        0
+      ],
+      "label": {
+        "dir": "S",
+        "dist": 0.7
+      },
+      "dot": "filled",
+      "dot_size": 0.61
+    },
+    {
+      "type": "point",
+      "id": "Fl",
+      "at": [
+        "-sqrt(16+b^2)",
+        0
+      ],
+      "dot": "filled",
+      "dot_size": 0.61
+    },
+    {
+      "type": "label",
+      "text": "\\mathrm{F}'",
+      "at": "Fl",
+      "dir": "SW",
+      "dist": 0.7
+    },
+    {
+      "type": "label",
+      "text": "\\dfrac{x^2}{16}-\\dfrac{y^2}{b^2}=1",
+      "at": [
+        -15.5573,
+        15.2443
+      ],
+      "offset": [
+        0,
+        0
+      ]
+    }
+  ],
+  "size": {
+    "variant": "large"
+  },
+  "label_nudge": {
+    "axes:x": [
+      -0.169,
+      0.254
+    ],
+    "axes:y": [
+      0.339,
+      -0.169
+    ],
+    "axes:origin": [
+      -0.085,
+      -0.085
+    ],
+    "F": [
+      0.254,
+      -0.846
+    ],
+    "#6": [
+      2.37,
+      -0.677
+    ],
+    "#7": [
+      1.039,
+      0.254
+    ]
+  },
+  "snap_skip": [
+    "#7"
+  ]
+}

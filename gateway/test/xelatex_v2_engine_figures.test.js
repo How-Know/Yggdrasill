@@ -425,3 +425,19 @@ test('the print source typesets the drawing itself and leaves room under a wrapp
   assert.ok(plain.includes('\\YggMeasuredWrapAuto{r}'));
   assert.equal(plain.includes('\\YggWrapTight=1'), false);
 });
+
+test('a figure on its own line inside a proof box stays outside math mode', () => {
+  const q = question([record()]);
+  q.stem = '[박스시작]\n[그림]\n[문단]\n점 A의 좌표를 구한다.\n[박스끝]';
+  q.figure_local_paths = ['C:/work/proof.pdf'];
+  q.figure_local_infos = [{
+    assetKey: 'idx:1', figureIndex: 1, widthPx: 600, heightPx: 400,
+    engineFigure: { widthEm: 12, heightEm: 8, tikzPath: 'C:/work/proof.tikz' },
+  }];
+  const tex = buildDocumentTexSource([q], { profile: 'csat', columns: 1 });
+  const box = tex.slice(tex.indexOf('\\begin{document}')).match(/\\begin\{tcolorbox\}[\s\S]*?\\end\{tcolorbox\}/)?.[0];
+  assert.ok(box);
+  const line = box.split('\n').find(l => l.includes('\\YggEngineFigure{'));
+  assert.ok(line?.includes('C:/work/proof.tikz'));
+  assert.equal(line.includes('$'), false);
+});

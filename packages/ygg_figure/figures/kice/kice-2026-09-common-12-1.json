@@ -1,0 +1,21 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2026-09-common-12-1",
+  "kind": "plane",
+  "tags": ["triangle-in-circle", "quadrilateral-in-circle"],
+  "params": {"ox": 34.0685, "oy": 34.1747, "u": 10.0118, "r": 3.0237157840738176, "h": 0.3779644730092242},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 68.16, "height": 65.62, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "circle", "id": "c", "center": [0, 0], "radius": "r"},
+    {"type": "point", "id": "B", "at": [-3, "-h"], "label": {"dir": "W", "dist": 0.65}},
+    {"type": "point", "id": "C", "at": [3, "-h"], "label": {"dir": "E", "dist": 0.65}},
+    {"type": "point", "id": "A", "at": [-0.75, "-h+sqrt(16-2.25^2)"], "label": {"dir": "N", "dist": 0.65}},
+    {"type": "on", "id": "D", "of": "c", "angle": "180+deg(atan(h/3))+2*deg(asin(sqrt(14)/4))", "label": {"dir": "SE", "dist": 0.7}},
+    {"type": "polygon", "points": ["A", "B", "C"], "line": "main"},
+    {"type": "polyline", "points": ["B", "D", "C"], "line": "main"}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"B": [-0.169, -0.339], "C": [0.085, -0.254], "A": [-0.762, 0.593], "D": [0.508, 0.254]}
+}

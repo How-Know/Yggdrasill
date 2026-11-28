@@ -1,0 +1,209 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2023-09-probstats-28-1",
+  "kind": "illustration",
+  "tags": [
+    "pouch",
+    "dice",
+    "ball"
+  ],
+  "canvas": {
+    "width": 101.39,
+    "height": 44.03,
+    "origin": [
+      0,
+      44.03
+    ],
+    "unit": 1
+  },
+  "objects": [
+    {
+      "type": "use",
+      "id": "pouchA",
+      "part": "pouch",
+      "at": [
+        21.7778,
+        6.1822
+      ],
+      "stretch": [
+        0.9241,
+        0.9222
+      ]
+    },
+    {
+      "type": "use",
+      "id": "pouchB",
+      "part": "pouch",
+      "at": [
+        64.9329,
+        6.1822
+      ],
+      "stretch": [
+        0.9252,
+        0.9222
+      ]
+    },
+    {
+      "type": "use",
+      "id": "dice",
+      "part": "dice",
+      "at": [
+        8.2373,
+        16.756
+      ],
+      "stretch": [
+        1.2957,
+        1.2936
+      ]
+    },
+    {
+      "type": "use",
+      "id": "token4",
+      "part": "ball_shaded",
+      "at": [
+        39.3017,
+        24.6544
+      ],
+      "stretch": [
+        1.3267,
+        1.3267
+      ],
+      "with": {
+        "n": 1,
+        "pt": 12.2
+      }
+    },
+    {
+      "type": "use",
+      "id": "token5",
+      "part": "ball_shaded",
+      "at": [
+        46.9249,
+        18.5559
+      ],
+      "stretch": [
+        1.3267,
+        1.3267
+      ],
+      "with": {
+        "n": 2,
+        "pt": 12.2
+      }
+    },
+    {
+      "type": "use",
+      "id": "token6",
+      "part": "ball_shaded",
+      "at": [
+        35.7866,
+        15.316
+      ],
+      "stretch": [
+        1.3267,
+        1.3267
+      ],
+      "with": {
+        "n": 3,
+        "pt": 12.2
+      }
+    },
+    {
+      "type": "use",
+      "id": "token7",
+      "part": "ball_shaded",
+      "at": [
+        80.721,
+        25.3956
+      ],
+      "stretch": [
+        1.3267,
+        1.3267
+      ],
+      "with": {
+        "n": 1,
+        "pt": 12.2
+      }
+    },
+    {
+      "type": "use",
+      "id": "token8",
+      "part": "ball_shaded",
+      "at": [
+        92.1981,
+        23.7227
+      ],
+      "stretch": [
+        1.3267,
+        1.3267
+      ],
+      "with": {
+        "n": 2,
+        "pt": 12.2
+      }
+    },
+    {
+      "type": "use",
+      "id": "token9",
+      "part": "ball_shaded",
+      "at": [
+        75.1518,
+        15.6972
+      ],
+      "stretch": [
+        1.3267,
+        1.3267
+      ],
+      "with": {
+        "n": 3,
+        "pt": 12.2
+      }
+    },
+    {
+      "type": "use",
+      "id": "token10",
+      "part": "ball_shaded",
+      "at": [
+        87.116,
+        14.1937
+      ],
+      "stretch": [
+        1.3267,
+        1.3267
+      ],
+      "with": {
+        "n": 4,
+        "pt": 12.2
+      }
+    },
+    {
+      "type": "label",
+      "text": "\\mathrm{A}",
+      "at": [
+        39.937,
+        2.9919
+      ],
+      "offset": [
+        0,
+        0
+      ],
+      "size": 14.5
+    },
+    {
+      "type": "label",
+      "text": "\\mathrm{B}",
+      "at": [
+        82.9656,
+        2.9919
+      ],
+      "offset": [
+        0,
+        0
+      ],
+      "size": 14.5
+    }
+  ],
+  "library": [
+    "csat-illust"
+  ]
+}

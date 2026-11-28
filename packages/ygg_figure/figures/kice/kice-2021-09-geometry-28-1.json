@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2021-09-geometry-28-1",
+  "kind": "graph",
+  "tags": ["conic-focus-triangle", "ellipse", "tangent-line"],
+  "params": {"ox": 28.7651, "oy": 45.4933, "u": 5.4817, "c": 2},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 81.91, "height": 73.92, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-4.7854, 9.6174], "y": [-5.0491, 7.9576]},
+    {"type": "ellipse", "id": "oval", "center": [0, 0], "a": 4, "b": "sqrt(12)"},
+    {"type": "point", "id": "F", "at": ["c", 0], "label": {"dir": "S", "dist": 0.65}},
+    {"type": "point", "id": "Fl", "at": ["-c", 0]},
+    {"type": "label", "at": "Fl", "text": "\\mathrm{F}'", "dir": "S", "dist": 0.65},
+    {"type": "point", "id": "P", "at": [2, 3], "label": {"dir": "NE", "dist": 0.65, "text": "\\mathrm{P}(2,3)"}},
+    {"type": "function", "id": "l", "expr": "4-x/2", "domain": [-4.9, 8.98]},
+    {"type": "function", "id": "par", "expr": "1-x/2", "domain": [-4.8, 8.98]},
+    {"type": "intersect", "id": "Q", "of": ["oval", "par"], "near": [-3, 2.5], "label": {"dir": "N", "dist": 0.65}},
+    {"type": "segment", "id": "ray", "from": "Fl", "to": "Q", "draw": false},
+    {"type": "intersect", "id": "R", "of": ["l", "ray"], "near": [-4.1, 6], "label": {"dir": "NE", "dist": 0.65}},
+    {"type": "segment", "from": ["R.x+.49*(R.x-Q.x)", "R.y+.49*(R.y-Q.y)"], "to": ["Fl.x-1.96*(Q.x-Fl.x)", "-1.96*Q.y"]},
+    {"type": "point", "id": "S", "at": [8, 0], "label": {"dir": "S", "dist": 0.65}},
+    {"type": "label", "text": "l", "at": [-5.024, 6.4721], "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"axes:x": [-0.254, 0.339], "axes:y": [0.424, -0.254], "axes:origin": [-0.254, -0.424], "F": [-0.254, -0.508], "#5": [-1.864, -0.169], "P": [0.08, 0.86], "Q": [0.847, 1.271], "R": [0.085, 0.169], "S": [-0.678, -0.508], "#14": [-0.085, -0.169]}
+}

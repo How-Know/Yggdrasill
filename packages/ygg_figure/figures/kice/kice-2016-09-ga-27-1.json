@@ -1,0 +1,25 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2016-09-ga-27-1",
+  "kind": "graph",
+  "tags": ["conic-focus-triangle", "ellipse"],
+  "params": {"ox": 44.404424999999996, "oy": 40.25879, "u": 4.712643, "angle": 109.1088, "verticalScale": 0.9052},
+  "fit": ["angle", "verticalScale"],
+  "canvas": {"width": 91.65, "height": 77.05, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-9.1808, 9.7893], "y": [-7.6149, 7.9996]},
+    {"type": "ellipse", "id": "oval", "center": [0, 0], "a": 6, "b": "sqrt(27)*verticalScale"},
+    {"type": "point", "id": "F", "at": [3, 0], "label": {"dir": "S", "dist": 0.65}},
+    {"type": "point", "id": "Fl", "at": [-3, 0]},
+    {"type": "label", "text": "\\mathrm{F}'", "at": "Fl", "dir": "S", "dist": 0.65},
+    {"type": "point", "id": "P", "at": ["3+2*cos(rad(angle))", "2*sin(rad(angle))*verticalScale"], "label": {"dir": "N", "dist": 0.65}},
+    {"type": "segment", "id": "ray", "from": "Fl", "to": "P", "draw": false},
+    {"type": "intersect", "id": "Q", "of": ["ray", "oval"], "near": [5.3, 2.65], "label": {"dir": "NE", "dist": 0.65}},
+    {"type": "polyline", "points": ["Fl", "Q"], "line": "thin"},
+    {"type": "segment", "from": "P", "to": "F", "line": "thin"},
+    {"type": "dimension", "id": "lengthPF", "from": "P", "to": "F", "bulge": 2.7, "label": "2"}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"axes:x": [-0.339, 0.085], "axes:y": [0.085, 0.085], "axes:origin": [-0.254, -0.169], "F": [0.169, -0.508], "#5": [0.593, -0.254], "P": [-0.254, 0.169], "Q": [0.169, -1.102], "lengthPF": [0.169, -0.339]}
+}

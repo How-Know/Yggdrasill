@@ -289,6 +289,7 @@ export function splitAfterCardSectionLabel(lines) {
 //   두 형태 모두 하나의 "그림 한 장" 슬롯을 가리킨다.
 //   capture group 1: 값이 있으면 PB_FIG itemID, 없으면 plain 마커.
 const FIGURE_MARKER_RE = /\[\[PB_FIG_([^\]]+)\]\]|\[(?:그림|도형|도표)\]/g;
+const FIGURE_SINGLE_RE = /^\[\[PB_FIG_[^\]]+\]\]$|^\[(?:그림|도형|도표)\]$/;
 
 // "\n" 두 글자를 줄바꿈으로 풀 때 지켜야 하는, n 으로 시작하는 수식 명령(앞의 "\n" 을 뗀 나머지).
 // 증감표의 \nearrow 가 'earrow' 글자로 찍히던 원인.
@@ -2806,7 +2807,6 @@ function parseStemSegments(stem, stemLineAligns = [], opts = {}) {
   //   split() 은 capture group 을 결과에 남기므로 단순 (그룹) 하나로 감쌌다.
   const FIGURE_SPLIT_RE = /(\[\[PB_FIG_[^\]]+\]\]|\[(?:그림|도형|도표)\])/g;
   const FIGURE_ANY_RE = /\[\[PB_FIG_[^\]]+\]\]|\[(?:그림|도형|도표)\]/;
-  const FIGURE_SINGLE_RE = /^\[\[PB_FIG_[^\]]+\]\]$|^\[(?:그림|도형|도표)\]$/;
   const out = [];
   for (const seg of segments) {
     if (seg.type !== 'text') {
@@ -2969,6 +2969,10 @@ function renderBogiItems(lines, equations, replaceFigureMarkers = null) {
       continue;
     }
     const withFigs = replaceFigureMarkers ? replaceFigureMarkers(item) : item;
+    if (replaceFigureMarkers && FIGURE_SINGLE_RE.test(item.trim())) {
+      rendered.push(withFigs);
+      continue;
+    }
     // figure 마커만 있었던 항목은 \includegraphics 블록으로 바뀌어 내려온다.
     // smartTexLine을 거치면 백슬래시가 이스케이프되어 버리므로 그대로 삽입한다.
     if (/\\includegraphics/.test(withFigs)) {
@@ -3125,6 +3129,8 @@ function renderBogiBoxLatex(lines, equations, replaceFigureMarkers = null, optio
 
 function renderDecoLine(text, equations, replaceFigureMarkers = null) {
   const withFigs = replaceFigureMarkers ? replaceFigureMarkers(text) : text;
+  // 그림만 있는 줄은 PDF 또는 TikZ 배치까지 끝난 문단이다.
+  if (replaceFigureMarkers && FIGURE_SINGLE_RE.test(text.trim())) return withFigs;
   // [그림] 마커가 \includegraphics 로 치환된 경우: smartTexLine 우회 후 그대로 삽입.
   if (/\\includegraphics/.test(withFigs)) {
     // figure 앞뒤 텍스트가 섞여 있을 수 있으므로, \begin{center}...\end{center} 블록과
@@ -3303,6 +3309,7 @@ function renderDecoContinuationLine(
 ) {
   if (!labelTex) return renderDecoLine(rawLine, equations, replaceFigureMarkers);
   const withFigs = replaceFigureMarkers ? replaceFigureMarkers(rawLine) : rawLine;
+  if (replaceFigureMarkers && FIGURE_SINGLE_RE.test(rawLine.trim())) return withFigs;
   // 그림 블록은 자체 center 환경을 포함하므로 라벨 폭 들여쓰기와 섞지 않는다.
   if (/\\includegraphics/.test(withFigs)) {
     // 마커는 바로 위에서 이미 그림으로 치환되었다. rawLine과 치환 함수를 다시 넘기면

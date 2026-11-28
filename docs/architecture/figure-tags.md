@@ -26,15 +26,17 @@
 
 ## 큰 종류 (`kind`)
 
-| 값 | 뜻 | 수능 82장 |
-| --- | --- | --- |
-| `graph` | 함수 그래프 | 32 |
-| `plane` | 평면도형 | 26 |
-| `solid` | 공간도형 | 13 |
-| `solid_graph` | 입체 그래프(단면 부피) | 7 |
-| `mapping` | 함수 대응 | 4 |
-| `glyph` | 글줄 안 작은 모양 | 아직 옮기지 않음 |
-| `illustration` | 삽화 | 아직 옮기지 않음 |
+| 값 | 뜻 | 수능 | 평가원 9월 (2016~2026년 시행) |
+| --- | --- | ---: | ---: |
+| `graph` | 함수 그래프 | 32 | 47 |
+| `plane` | 평면도형 | 26 | 24 |
+| `solid` | 공간도형 | 13 | 15 |
+| `solid_graph` | 입체 그래프(단면 부피) | 7 | 4 |
+| `mapping` | 함수 대응 | 4 | 4 |
+| `glyph` | 글줄 안 작은 모양 | 원본 사용 8 | 원본 사용 6 |
+| `illustration` | 삽화 | 15 | 10 |
+
+2026-11-29 기준 9월 평가원 그림 104장(일반 도형 94장, 삽화 10장)이 실서비스에 반영돼 있다.
 
 ## 구도 태그 (`tags`, 묶음 `composition`)
 
@@ -46,6 +48,8 @@
 
 **그래프**
 - `curve-and-line` 곡선과 직선의 교점 (10)
+- `curve-and-circle` 함수 그래프와 원의 교점 (9월 평가원)
+- `single-function` 좌표축 위에 함수 하나를 그린 그림 (9월 평가원)
 - `piecewise-graph` 구간마다 끊어진 그래프 (6)
 - `polyline-graph` 꺾은선 그래프 (4)
 - `area-between` 곡선 사이 넓이(색칠) (4)
@@ -58,10 +62,12 @@
 
 **이차곡선**
 - `conic-focus-triangle` 초점과 곡선 위 점이 만드는 삼각형 (7)
+- `conic-with-foci` 이차곡선과 두 초점 (9월 평가원)
 - `conic-with-circle` 이차곡선과 원 (3)
 - `two-conics` 두 이차곡선 (3)
 
 **평면도형**
+- `rectangular-grid` 직사각형 격자와 격자점 (9월 평가원)
 - `sector` 부채꼴 (7)
 - `series-repeat` 급수 반복 도형 (6)
 - `theta-limit` 각 θ 로 정해지는 도형(극한) (6)
@@ -81,9 +87,11 @@
 - `cross-section-volume` 밑면 곡선 위에 세운 단면 입체 (7)
 - `section-square` 단면이 정사각형 (5)
 - `section-triangle` 단면이 정삼각형 (2)
+- `section-semicircle` 단면이 반원 (9월 평가원)
 
 **공간도형**
 - `tetrahedron` 사면체 (5)
+- `pyramid-frustum` 각뿔대 (9월 평가원)
 - `sphere` 구 (5)
 - `sphere-and-plane` 구와 평면(단면 원) (2)
 - `line-and-plane` 직선과 평면 (2)
@@ -91,6 +99,9 @@
 - `prism` 각기둥, `cube` 정육면체·직육면체, `cylinder` 원기둥 (각 1)
 - `sphere-in-polyhedron` 다면체 안의 구, `two-planes` 두 평면(이면각), `solid-section` 입체의 단면,
   `orthogonal-projection` 정사영, `folded-figure` 접은 도형, `space-coordinates` 좌표공간 (각 1)
+
+**삽화**
+- `card-flip` 화살표 양쪽에 카드의 앞면과 뒷면을 그린 삽화 (9월 평가원)
 
 ## 곡선 종류 태그 (`tags`, 묶음 `curve`)
 
@@ -165,7 +176,10 @@
 
 - `pyramid`(각뿔): 수능 그림에는 쓰인 곳이 없다. 평가원 그림을 옮길 때 다시 본다
   (`tags.json` 의 `on_hold`).
-- 글줄 안 작은 모양(8장)과 삽화(15장)는 아직 엔진으로 옮기지 않았다. 옮기기로
-  하면 그때 태그를 정한다.
+- 글줄 안 작은 모양(8장)은 아직 엔진으로 옮기지 않았다. 옮기기로 하면 그때
+  태그를 정한다.
+- 삽화(15장)는 부품 묶음(`packages/ygg_figure/figures/parts`)을 조립해 옮겼고,
+  물건 태그(묶음 `object`: `pouch`, `number-card`, `ball`, `dice`, `open-box`,
+  `coin`, `slot-caption`)를 단다. 15장 모두 실서비스에 올렸다(2026-11-27, 승인 상태).
 - 이름표로 그림을 찾는 화면과 "구도 가져오기"는 아직 만들지 않았다. 이름표는
   내보낸 묶음(`asset.json`)까지만 실려 있고, DB 에는 싣지 않았다.

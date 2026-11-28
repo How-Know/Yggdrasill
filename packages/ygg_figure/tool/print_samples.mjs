@@ -6,7 +6,7 @@
 //
 //   node tool/print_samples.mjs <mock|naesin|assignment> [--export <묶음 폴더>] [--out <결과 폴더>] [--ppi 110]
 //                               [--inline-right <그림 이름,...>] [--sizes <크기 표>] [--no-mark] [--no-tikz]
-//                               [--profile <틀>] [--paper <용지>] [--original]
+//                               [--profile <틀>] [--paper <용지>] [--original] [--rows <문항.json>] [--manifest <원본목록.json>]
 //
 // --inline-right 로 적은 그림은 원래 자리와 상관없이 본문 오른쪽 어울림으로 싣는다(크기 기준을 눈으로 보기 위한 것).
 // 적지 않으면 정해 둔 그림 6장을 쓴다. 하나도 바꾸지 않으려면 --inline-right "" 로 준다.
@@ -85,21 +85,21 @@ const sizesFile = path.resolve(arg('--sizes') || path.join(pkg, 'figures/size_ta
 const columnEm = fs.existsSync(sizesFile) ? Number(JSON.parse(fs.readFileSync(sizesFile, 'utf8')).columns?.[format]) : NaN;
 const CLASS_NAMES = { small: '소', medium: '중', large: '대' };
 
-const rowsFile = path.join(pkg, 'reference/work/csat_rows.json');
-if (!fs.existsSync(rowsFile)) {
-  console.error(`샘플 문항 파일이 없습니다: ${rowsFile}`);
-  process.exit(2);
-}
 const load = (rel) => import(pathToFileURL(path.join(root, rel)).href);
 const { renderPdfWithXeLatex } = await load('gateway/src/problem_bank/render_engine/xelatex_v2/renderer.js');
 const { buildEngineFigureRecord, figureSizePosition, storedFigurePosition } = await load('gateway/src/problem_bank/engine_figures.js');
 
-const rows = JSON.parse(fs.readFileSync(rowsFile, 'utf8')).rows;
-const manifest = JSON.parse(fs.readFileSync(path.join(pkg, 'reference/manifest.json'), 'utf8')).figures;
 const bundles = fs.readdirSync(exportDir)
   .filter((name) => fs.existsSync(path.join(exportDir, name, 'asset.json')))
   .map((name) => JSON.parse(fs.readFileSync(path.join(exportDir, name, 'asset.json'), 'utf8')))
   .sort((a, b) => a.id.localeCompare(b.id));
+const months = new Set(bundles.map(b => /^kice-\d{4}-(\d\d)-/.exec(b.id)?.[1] || 'csat'));
+function readCatalogs(option, field, fileForMonth) {
+  const files = arg(option) ? [arg(option)] : [...months].map(m => path.join(pkg, 'reference', fileForMonth(m)));
+  return files.flatMap(file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))[field]);
+}
+const manifest = readCatalogs('--manifest', 'figures', m => m === 'csat' ? 'manifest.json' : `kice-${m}/manifest.json`);
+const rows = readCatalogs('--rows', 'rows', m => m === 'csat' ? 'work/csat_rows.json' : `work/kice_rows_${m}.json`);
 
 // 저장소 흉내: 원본 그림 자리는 시험지에서 꺼낸 원본을, 엔진 그림 자리는 엔진이 낸 PDF 를 돌려준다.
 const localFiles = new Map();

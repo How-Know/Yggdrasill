@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2026-09-calculus-28-1",
+  "kind": "plane",
+  "tags": ["circle-and-chords", "theta-limit"],
+  "params": {"ox": 25.9464, "oy": 31.8569, "u": 12.6388, "angle": 37},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 100.33, "height": 57.78, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "point", "id": "O", "at": [0, 0], "label": {"dir": "S", "dist": 0.65}},
+    {"type": "circle", "id": "c", "center": "O", "radius": 2},
+    {"type": "point", "id": "A", "at": [5, 0], "label": {"dir": "S", "dist": 0.65}},
+    {"type": "point", "id": "B", "at": [2, 0], "label": {"dir": "SE", "dist": 0.65}},
+    {"type": "on", "id": "P", "of": "c", "angle": "angle", "label": {"dir": "NE", "dist": 0.7}},
+    {"type": "segment", "id": "ray", "from": "A", "to": "P", "draw": false},
+    {"type": "intersect", "id": "Q", "of": ["c", "ray"], "near": [-1, 1.8], "label": {"dir": "N", "dist": 0.7}},
+    {"type": "fill", "path": ["P", {"arc": "O", "to": "B"}, "A"], "shade": 0.83},
+    {"type": "segment", "from": "O", "to": "A"},
+    {"type": "segment", "from": "O", "to": "P"},
+    {"type": "segment", "from": ["A.x+2.06*(P.x-A.x)", "2.06*P.y"], "to": ["A.x-.25*(P.x-A.x)", "-.25*P.y"]},
+    {"type": "angle", "at": "P", "from": "Q", "to": "O", "radius": 3, "label": {"text": "f(t)", "dist": 4.75}},
+    {"type": "label", "text": "t", "at": [3.082, 0.3704], "offset": [0, 0]},
+    {"type": "label", "text": "C", "at": [-1.5476, -1.7196], "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"O": [0.085, -0.339], "A": [0, -0.424], "B": [0.593, -0.678], "P": [0.084, 0.339], "Q": [-0.508, 0.085], "#12": [-2.626, -0.339], "#13": [0, -0.424], "#14": [0.254, 0.424]}
+}

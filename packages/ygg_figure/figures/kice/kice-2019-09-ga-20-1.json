@@ -1,0 +1,33 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2019-09-ga-20-1",
+  "kind": "plane",
+  "tags": ["theta-limit", "sector", "tangent-line"],
+  "params": {"ox": 3.5597, "oy": 39.3047, "u": 36.9099, "theta": 0.875},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 62.65, "height": 44.03, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "point", "id": "O", "at": [0, 0], "label": {"dir": "SW", "dist": 0.65}},
+    {"type": "point", "id": "A", "at": [1, 0], "label": {"dir": "S", "dist": 0.65}},
+    {"type": "point", "id": "B", "at": [0, 1], "label": {"dir": "W", "dist": 0.65}},
+    {"type": "arc", "id": "c", "center": "O", "radius": 1, "angles": [0, 90]},
+    {"type": "on", "id": "P", "of": "c", "angle": "deg(theta)", "label": {"dir": "NE", "dist": 0.7}},
+    {"type": "point", "id": "H", "at": ["P.x", 0], "label": {"dir": "S", "dist": 0.65}},
+    {"type": "point", "id": "Q", "at": ["1/P.x", 0], "label": {"dir": "S", "dist": 0.65}},
+    {"type": "segment", "id": "tangent", "from": "Q", "to": "P", "draw": false},
+    {"type": "circle", "id": "qc", "center": "Q", "through": "A", "draw": false},
+    {"type": "intersect", "id": "R", "of": ["qc", "tangent"], "near": "P", "label": {"dir": "NE", "dist": 0.7}},
+    {"type": "fill", "path": ["O", "H", "P"], "shade": 0.83},
+    {"type": "fill", "path": ["Q", "A", {"arc": "Q", "to": "R"}], "shade": 0.83},
+    {"type": "polyline", "points": ["B", "O", "Q", "P", "O"], "line": "main"},
+    {"type": "segment", "from": "P", "to": "H"},
+    {"type": "arc", "center": "Q", "from": "R", "to": "A"},
+    {"type": "right_angle", "at": "H", "from": "O", "to": "P", "size": 1.6},
+    {"type": "angle", "at": "O", "from": "A", "to": "P", "radius": 3.8, "label": {"text": "\\theta", "dist": 5.55}},
+    {"type": "label", "text": "f(\\theta)", "at": [0.4676, 0.2761], "offset": [0, 0]},
+    {"type": "label", "text": "g(\\theta)", "at": [1.2056, 0.1465], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"O": [0.254, -0.17], "A": [0.0, -0.593], "P": [-0.17, 0.424], "H": [-0.17, -0.678], "Q": [-0.17, -0.593], "R": [-0.339, 0.339], "#17": [0.763, 0.509], "#18": [-0.593, 0.339], "#19": [0.085, -1.017]}
+}

@@ -1,0 +1,61 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2016-09-na-16-1",
+  "kind": "plane",
+  "tags": ["series-repeat", "sector"],
+  "params": {"ox": 0.0421, "oy": 0.0394, "u": 0.3403},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 102.24, "height": 47.63, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "use", "part": "squareWithSectors", "at": [17, -105], "scale": 95.5, "with": {"i": 1, "j": 2}},
+    {"type": "use", "part": "outerNames", "at": [17, -105], "scale": 95.5, "with": {"i": 1, "j": 2}},
+    {"type": "use", "part": "squareWithSectors", "at": [167.3, -105], "scale": 95.5, "with": {"i": 1, "j": 2}},
+    {"type": "use", "part": "squareWithSectors", "at": [195.27130239668472, -77.0286976033153], "scale": 39.55739520663059, "with": {"i": 1, "j": 2}},
+    {"type": "use", "part": "outerNames", "at": [167.3, -105], "scale": 95.5, "with": {"i": 1, "j": 2}, "override": {"innerA": {"dir": "N", "dist": 2.65}, "innerC": {"dir": "S", "dist": 2.3}}},
+    {"type": "label", "text": "R_1", "at": [65, -128], "size": 11},
+    {"type": "label", "text": "R_2", "at": [215, -128], "size": 11},
+    {"type": "label", "text": "\\cdots", "at": [292, -58], "size": 10},
+    {"type": "label", "text": "\\cdots", "at": [292, -128], "size": 10}
+  ],
+  "size": {"variant": "large"},
+  "parts": {
+    "squareWithSectors": [
+      {"type": "point", "id": "A", "at": [0, 1]},
+      {"type": "point", "id": "B", "at": [0, 0]},
+      {"type": "point", "id": "C", "at": [1, 0]},
+      {"type": "point", "id": "D", "at": [1, 1]},
+      {"type": "polygon", "points": ["A", "B", "C", "D"], "line": "thin", "width": 0.2},
+      {"type": "point", "id": "U", "at": ["1-sqrt(.5)", "sqrt(.5)"]},
+      {"type": "point", "id": "V", "at": ["sqrt(.5)", "1-sqrt(.5)"]},
+      {"type": "point", "id": "E", "at": [0, "sqrt(.5)"]},
+      {"type": "point", "id": "F", "at": [1, "1-sqrt(.5)"]},
+      {"type": "arc", "center": "A", "from": "B", "to": "D", "dir": "ccw", "line": "thin", "width": 0.185},
+      {"type": "arc", "center": "C", "from": "D", "to": "B", "dir": "ccw", "line": "thin", "width": 0.185},
+      {"type": "fill", "path": ["A", "E", "U"], "shade": 0.83},
+      {"type": "fill", "path": ["C", "F", "V"], "shade": 0.83},
+      {"type": "polyline", "points": ["A", "U", "E"], "line": "thin", "width": 0.23},
+      {"type": "polyline", "points": ["C", "V", "F"], "line": "thin", "width": 0.23}
+    ],
+    "outerNames": [
+      {"type": "point", "id": "A", "at": [0, 1]},
+      {"type": "point", "id": "B", "at": [0, 0]},
+      {"type": "point", "id": "C", "at": [1, 0]},
+      {"type": "point", "id": "D", "at": [1, 1]},
+      {"type": "polygon", "points": ["A", "B", "C", "D"], "line": "thin", "width": 0.2},
+      {"type": "point", "id": "U", "at": ["1-sqrt(.5)", "sqrt(.5)"]},
+      {"type": "point", "id": "V", "at": ["sqrt(.5)", "1-sqrt(.5)"]},
+      {"type": "point", "id": "E", "at": [0, "sqrt(.5)"]},
+      {"type": "point", "id": "F", "at": [1, "1-sqrt(.5)"]},
+      {"type": "label", "at": "A", "text": "\\mathrm{A}_{#{i}}", "dir": "W", "dist": 0.24, "size": 9.5},
+      {"type": "label", "at": "B", "text": "\\mathrm{B}_{#{i}}", "dir": "W", "dist": 0.24, "size": 9.5},
+      {"type": "label", "at": "C", "text": "\\mathrm{C}_{#{i}}", "dir": "E", "dist": 0.24, "size": 9.5},
+      {"type": "label", "at": "D", "text": "\\mathrm{D}_{#{i}}", "dir": "E", "dist": 0.24, "size": 9.5},
+      {"type": "label", "at": "E", "text": "\\mathrm{E}_{#{i}}", "dir": "W", "dist": 0.24, "size": 9.5},
+      {"type": "label", "at": "F", "text": "\\mathrm{F}_{#{i}}", "dir": "E", "dist": 0.24, "size": 9.5},
+      {"type": "label", "at": "U", "text": "\\mathrm{A}_{2}", "dir": "SE", "dist": 0.2, "size": 9.5, "id": "innerA"},
+      {"type": "label", "at": "V", "text": "\\mathrm{C}_{2}", "dir": "NW", "dist": 0.2, "size": 9.5, "id": "innerC"}
+    ]
+  },
+  "label_nudge": {"#2/#10": [-0.339, 0.0], "#2/#11": [-0.169, -0.169], "#2/#12": [0.847, -0.085], "#2/#13": [1.101, -0.085], "#2/#14": [-0.169, -0.169], "#2/#15": [1.016, -0.424], "#5/#10": [-0.339, 0.0], "#5/#11": [-0.254, -0.169], "#5/#12": [0.762, -0.085], "#5/#13": [1.016, -0.085], "#6": [0.254, -0.085], "#7": [0.254, 0.0], "#8": [-0.085, -0.085], "#9": [-0.085, -0.339], "#2/innerA": [0.762, 0.085], "#2/innerC": [-0.254, 0.169]}
+}

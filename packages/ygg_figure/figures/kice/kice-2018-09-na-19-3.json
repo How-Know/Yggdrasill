@@ -1,0 +1,37 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2018-09-na-19-3",
+  "kind": "plane",
+  "tags": ["series-repeat", "sector"],
+  "params": {"ox": -0.2318, "oy": -0.0734, "u": 0.2746},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 82.13, "height": 74.72, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "use", "part": "rectangleAndArcs", "at": [279.5, -92.5], "scale": 73.15, "with": {"i": 1, "j": 2}},
+    {"type": "label", "text": "\\mathrm{O}", "at": [288, -92.5], "size": 10},
+    {"type": "use", "part": "rectangleAndArcs", "at": [279.5, -219.3], "scale": 73.15, "with": {"i": 1, "j": 2}, "override": {"D": {"label": {"text": "\\mathrm{D}_1", "dir": "SW", "dist": 0.45, "size": 9.5}}}},
+    {"type": "use", "part": "rectangleAndArcs", "at": [279.5, -219.3], "scale": 46.26412216826339, "with": {"i": 2, "j": 3}, "override": {"C": {"label": {"text": "\\mathrm{C}_2", "dir": "SE", "dist": 0.45, "size": 9.5}}, "B": {"label": {"text": "\\mathrm{B}_2", "dir": "NE", "dist": 1.05, "size": 9.5, "offset": [1.5, 0]}}}},
+    {"type": "label", "text": "\\mathrm{O}", "at": [288, -219.3], "size": 10},
+    {"type": "label", "text": "R_1", "at": [10, -57], "size": 11},
+    {"type": "label", "text": "R_2", "at": [10, -185], "size": 11},
+    {"type": "label", "text": "\\vdots", "at": [10, -264], "size": 10},
+    {"type": "label", "text": "\\vdots", "at": [169, -264], "size": 10}
+  ],
+  "size": {"variant": "large"},
+  "parts": {
+    "rectangleAndArcs": [
+      {"type": "point", "id": "O", "at": [0, 0]},
+      {"type": "point", "id": "A", "at": [0, 1], "label": {"text": "\\mathrm{A}_{#{i}}", "dir": "E", "dist": 0.24, "size": 9.5}},
+      {"type": "point", "id": "B", "at": [-3, 1], "label": {"text": "\\mathrm{B}_{#{i}}", "dir": "NW", "dist": 0.24, "size": 9.5}},
+      {"type": "point", "id": "C", "at": [-3, 0], "label": {"text": "\\mathrm{C}_{#{i}}", "dir": "W", "dist": 0.24, "size": 9.5}},
+      {"type": "point", "id": "D", "at": [-2, 0], "label": {"text": "\\mathrm{D}_{#{i}}", "dir": "SE", "dist": 0.24, "size": 9.5}},
+      {"type": "point", "id": "E", "at": ["-sqrt(3)", 1], "label": {"text": "\\mathrm{E}_{#{i}}", "dir": "N", "dist": 0.24, "size": 9.5}},
+      {"type": "polygon", "points": ["O", "A", "B", "C"], "line": "thin"},
+      {"type": "fill", "path": ["B", {"arc": "C", "to": "D"}, {"arc": "O", "to": "E"}], "shade": 0.83},
+      {"type": "arc", "center": "C", "from": "B", "to": "D", "dir": "cw", "line": "thin"},
+      {"type": "arc", "center": "O", "from": "D", "to": "E", "dir": "cw", "line": "thin"}
+    ]
+  },
+  "label_nudge": {"#2": [0.0, 0.085], "#5": [0.0, 0.085], "#6": [0.507, 0.085], "#7": [0.507, 0.507], "#8": [0.254, -0.169], "#9": [0.254, -0.169], "#1/A": [0.93, 0.423], "#3/A": [0.93, 0.423], "#4/A": [1.015, 0.085], "#1/B": [-0.761, -1.015], "#3/B": [-0.761, -1.1], "#1/C": [-0.423, 0.507], "#3/C": [-0.423, 0.507], "#1/D": [-0.93, -1.184], "#4/D": [-0.677, -1.184], "#1/E": [0.846, 0.592], "#3/E": [0.846, 0.592], "#4/E": [0.338, 0.507]}
+}

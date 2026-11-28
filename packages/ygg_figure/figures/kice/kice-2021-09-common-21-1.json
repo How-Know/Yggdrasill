@@ -1,0 +1,27 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2021-09-common-21-1",
+  "kind": "graph",
+  "tags": ["area-between", "triangle-on-graph", "exp-log-curve"],
+  "params": {"ox": 8.4732, "oy": 59.9897, "u": 12.7326, "a": 6.25},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 85.94, "height": 70.49, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-0.6308, 6.0511], "y": [-0.6842, 4.5825]},
+    {"type": "function", "id": "f", "expr": "a^(x-1)", "domain": [-0.62, 1.812]},
+    {"type": "function", "id": "g", "expr": "ln(x-1)/ln(a)", "domain": [1.285, 6.04]},
+    {"type": "function", "id": "l", "expr": "4-x", "domain": [-0.43, 4.7]},
+    {"type": "intersect", "id": "A", "of": ["f", "l"], "near": [1.5, 2.5], "label": {"dir": "NE", "dist": 0.65}},
+    {"type": "intersect", "id": "B", "of": ["g", "l"], "near": [3.5, 0.5], "label": {"dir": "NE", "dist": 0.65}},
+    {"type": "point", "id": "C", "at": [0, "1/a"], "label": {"dir": "NW", "dist": 0.65}},
+    {"type": "fill", "path": ["A", "B", "C"], "shade": 0.8},
+    {"type": "polygon", "points": ["A", "B", "C"]},
+    {"type": "label", "text": "y=a^{x-1}", "at": [2.3765, 4.2746], "offset": [0, 0]},
+    {"type": "label", "text": "y=\\log_a(x-1)", "at": [5.1079, 1.0692], "offset": [0, 0]},
+    {"type": "label", "text": "y=-x+4", "at": [3.8438, -0.6464], "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"axes:x": [-0.424, 0.254], "axes:y": [0.339, -0.508], "axes:origin": [0.0, -0.085], "A": [0.424, -0.339], "C": [0.169, -0.085], "B": [-0.2, 0.2], "#12": [-0.4, -0.2]},
+  "snap_skip": ["B", "#12"]
+}

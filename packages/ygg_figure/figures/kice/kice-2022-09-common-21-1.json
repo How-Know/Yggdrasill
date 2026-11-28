@@ -1,0 +1,26 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2022-09-common-21-1",
+  "kind": "graph",
+  "tags": ["points-on-curve", "curve-and-line", "exp-log-curve"],
+  "params": {"ox": 24.9029, "oy": 61.4217, "u": 8.606, "a": 0.2222222222222222, "b": 2.2222222222222223, "m": 1.749793559364175},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 86.15, "height": 75.78, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-2.7778, 6.9666], "y": [-1.5585, 6.7502]},
+    {"type": "function", "id": "f", "expr": "2^x", "domain": [-2.8, 2.74]},
+    {"type": "point", "id": "P", "at": ["a", "2^a"], "label": {"dir": "SE", "dist": 0.65}},
+    {"type": "point", "id": "Q", "at": ["b", "2^b"], "label": {"dir": "E", "dist": 0.65}},
+    {"type": "point", "id": "A", "at": ["4*a", 0], "label": {"dir": "SW", "dist": 0.65}},
+    {"type": "point", "id": "B", "at": [0, "4*m*a"], "label": {"dir": "W", "dist": 0.65}},
+    {"type": "point", "id": "C", "at": ["b+2^b/m", 0], "label": {"dir": "SE", "dist": 0.65}},
+    {"type": "function", "id": "sec", "expr": "m*(x-a)+2^a", "domain": [-1.34, 3.3]},
+    {"type": "function", "id": "lP", "expr": "m*(a-x)+2^a", "domain": [-2.8, 1.77]},
+    {"type": "function", "id": "lQ", "expr": "m*(b-x)+2^b", "domain": [1.12, 5.77]},
+    {"type": "label", "text": "y=2^x", "at": [2.9042, 6.619], "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"axes:x": [0.085, 0.0], "axes:y": [0.424, -0.254], "axes:origin": [0.0, -0.085], "P": [1.186, 0.932], "Q": [0.339, -0.593], "A": [1.101, -0.339], "B": [0.169, -0.678], "C": [2.287, -0.339], "#11": [0.0, 1.0]},
+  "snap_skip": ["#11"]
+}

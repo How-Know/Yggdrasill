@@ -1,0 +1,23 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2016-09-na-29-1",
+  "kind": "graph",
+  "tags": ["piecewise-graph", "polynomial-curve"],
+  "params": {"ox": 15.4541, "oy": 45.042, "u": 7.3557},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 86.15, "height": 59.27, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-2.0046, 9.4931], "y": [-1.8606, 5.8353]},
+    {"type": "function", "expr": "-x*(x-4)", "domain": [0, 4]},
+    {"type": "segment", "from": [4, 0], "to": [8, 4]},
+    {"type": "segment", "from": [0, 4], "to": [8, 4], "line": "dashed"},
+    {"type": "segment", "from": [8, 4], "to": [8, 0], "line": "dashed"},
+    {"type": "label", "text": "4", "at": [0, 4], "offset": [-1.6917, 0.0254]},
+    {"type": "label", "text": "4", "at": [4, 0], "offset": [-0.313, -2.5375]},
+    {"type": "label", "text": "8", "at": [8, 0], "offset": [-0.0338, -2.5375]},
+    {"type": "label", "text": "y=f(x)", "at": [6.9758, 4.5795], "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"axes:x": [-0.508, 0.0], "axes:y": [0.254, -0.169], "axes:origin": [0.0, -0.254], "#6": [0.085, 0.0], "#7": [0.085, 0.0], "#8": [0.0, 0.085]}
+}

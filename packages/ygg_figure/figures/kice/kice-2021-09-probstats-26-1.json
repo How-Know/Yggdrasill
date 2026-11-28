@@ -1,0 +1,210 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2021-09-probstats-26-1",
+  "kind": "illustration",
+  "tags": [
+    "pouch",
+    "dice",
+    "ball"
+  ],
+  "canvas": {
+    "width": 95.04,
+    "height": 38.99,
+    "origin": [
+      0,
+      38.99
+    ],
+    "unit": 1
+  },
+  "objects": [
+    {
+      "type": "use",
+      "id": "pouchA",
+      "part": "pouch",
+      "at": [
+        26.4149,
+        5.6446
+      ],
+      "stretch": [
+        0.8104,
+        0.811
+      ]
+    },
+    {
+      "type": "use",
+      "id": "pouchB",
+      "part": "pouch",
+      "at": [
+        63.0003,
+        5.6446
+      ],
+      "stretch": [
+        0.8104,
+        0.811
+      ]
+    },
+    {
+      "type": "use",
+      "id": "dice",
+      "part": "dice",
+      "at": [
+        8.9666,
+        21.0357
+      ],
+      "stretch": [
+        1.4075,
+        1.4128
+      ]
+    },
+    {
+      "type": "circle",
+      "center": [
+        41.3436,
+        24.8422
+      ],
+      "radius": 2.5123,
+      "fill": "white",
+      "width": 0.15
+    },
+    {
+      "type": "circle",
+      "center": [
+        40.8572,
+        18.0115
+      ],
+      "radius": 2.5123,
+      "fill": "white",
+      "width": 0.15
+    },
+    {
+      "type": "circle",
+      "center": [
+        50.1833,
+        22.4948
+      ],
+      "radius": 2.5123,
+      "fill": 0,
+      "width": 0.15
+    },
+    {
+      "type": "circle",
+      "center": [
+        32.9269,
+        14.7971
+      ],
+      "radius": 2.5123,
+      "fill": 0,
+      "width": 0.15
+    },
+    {
+      "type": "circle",
+      "center": [
+        51.9597,
+        14.2473
+      ],
+      "radius": 2.5123,
+      "fill": 0,
+      "width": 0.15
+    },
+    {
+      "type": "circle",
+      "center": [
+        43.7545,
+        11.2232
+      ],
+      "radius": 2.5123,
+      "fill": 0,
+      "width": 0.15
+    },
+    {
+      "type": "circle",
+      "center": [
+        75.6874,
+        23.1927
+      ],
+      "radius": 2.5123,
+      "fill": "white",
+      "width": 0.15
+    },
+    {
+      "type": "circle",
+      "center": [
+        85.9651,
+        23.4042
+      ],
+      "radius": 2.5123,
+      "fill": "white",
+      "width": 0.15
+    },
+    {
+      "type": "circle",
+      "center": [
+        79.8535,
+        17.2714
+      ],
+      "radius": 2.5123,
+      "fill": "white",
+      "width": 0.15
+    },
+    {
+      "type": "circle",
+      "center": [
+        69.5546,
+        14.3953
+      ],
+      "radius": 2.5123,
+      "fill": 0,
+      "width": 0.15
+    },
+    {
+      "type": "circle",
+      "center": [
+        88.2068,
+        14.5645
+      ],
+      "radius": 2.5123,
+      "fill": 0,
+      "width": 0.15
+    },
+    {
+      "type": "circle",
+      "center": [
+        80.2976,
+        10.5887
+      ],
+      "radius": 2.5123,
+      "fill": 0,
+      "width": 0.15
+    },
+    {
+      "type": "label",
+      "text": "\\mathrm{A}",
+      "at": [
+        42.3376,
+        2.5315
+      ],
+      "offset": [
+        0,
+        0
+      ],
+      "size": 11.5
+    },
+    {
+      "type": "label",
+      "text": "\\mathrm{B}",
+      "at": [
+        78.8807,
+        2.5315
+      ],
+      "offset": [
+        0,
+        0
+      ],
+      "size": 11.5
+    }
+  ],
+  "library": [
+    "csat-illust"
+  ]
+}

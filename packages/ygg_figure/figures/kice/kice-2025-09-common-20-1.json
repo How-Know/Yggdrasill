@@ -1,0 +1,22 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2025-09-common-20-1",
+  "kind": "plane",
+  "tags": ["quadrilateral-in-circle", "circle-and-chords"],
+  "params": {"ox": 3.8038, "oy": 32.0475, "u": 5.1961},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 80.86, "height": 52.71, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "point", "id": "P", "at": [0, 0], "label": {"dir": "W", "dist": 0.65}},
+    {"type": "point", "id": "B", "at": [6, "sqrt(13)"], "label": {"dir": "NW", "dist": 0.65}},
+    {"type": "point", "id": "A", "at": ["60/7", "10*sqrt(13)/7"], "label": {"dir": "N", "dist": 0.65}},
+    {"type": "point", "id": "C", "at": [5, 0], "label": {"dir": "SW", "dist": 0.65}},
+    {"type": "point", "id": "D", "at": [14, 0], "label": {"dir": "E", "dist": 0.65}},
+    {"type": "circle", "through3": ["A", "B", "C"]},
+    {"type": "polyline", "points": ["A", "P", "D", "A"], "line": "main"},
+    {"type": "segment", "from": "B", "to": "C"}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"P": [-0.169, -0.339], "B": [0.169, 0.423], "A": [0.169, 0.677], "C": [0.085, -1.016], "D": [0.423, -0.339]}
+}

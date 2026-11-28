@@ -1,0 +1,25 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2018-09-ga-19-1",
+  "kind": "graph",
+  "tags": ["points-on-circle", "triangle-on-graph"],
+  "params": {"ox": 35.3445, "oy": 35.8953, "u": 6.8891, "n": 2},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 74.08, "height": 69.64, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-5.04, 5.5015], "y": [-4.7938, 5.1077]},
+    {"type": "point", "id": "O", "at": [0, 0]},
+    {"type": "point", "id": "P", "at": ["2^n", 0], "label": {"dir": "SE", "dist": 0.8}},
+    {"type": "circle", "id": "C", "center": "O", "through": "P", "line": "thin"},
+    {"type": "rotate", "id": "Q", "of": "P", "about": "O", "angle": "180/(2^n)", "label": {"dir": "NE", "dist": 0.65}},
+    {"type": "foot", "id": "H", "from": "Q", "to": ["O", "P"], "label": {"dir": "S", "dist": 0.75}},
+    {"type": "segment", "from": "O", "to": "Q", "line": "thin"},
+    {"type": "segment", "from": "Q", "to": "H", "line": "thin"},
+    {"type": "segment", "from": "Q", "to": "P", "line": "thin"},
+    {"type": "right_angle", "at": "H", "from": "P", "to": "Q", "size": 2},
+    {"type": "label", "text": "C", "at": [-2.9969, 3.1508], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"axes:x": [-0.17, 0.17], "axes:y": [0.339, -0.17], "axes:origin": [-0.085, -0.509], "P": [0.424, -0.848], "Q": [0.17, -1.187], "H": [0.0, -0.678]}
+}

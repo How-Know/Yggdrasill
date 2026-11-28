@@ -1,0 +1,32 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2017-09-na-30-1",
+  "kind": "graph",
+  "tags": ["piecewise-graph", "polynomial-curve", "polyline-graph"],
+  "params": {"ox": 11.8789, "oy": 26.4554, "u": 13.0418, "s": 4.383561643835616, "a": 0.54},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 107.1, "height": 33.49, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-0.83, 2.83], "y": [-0.5, 1.89]},
+    {"type": "axes", "id": "gaxis", "origin": ["s", 0], "x": ["s-.83", "s+2.85"], "y": [-0.5, 1.89]},
+    {"type": "segment", "from": [-0.83, 0], "to": [0, 0]},
+    {"type": "segment", "from": [0, 0], "to": [1.54, 1.54]},
+    {"type": "segment", "from": ["a", 0], "to": ["a+1.54", 1.54], "line": "dashed"},
+    {"type": "function", "id": "g", "expr": "(x-s)*(2-x+s)", "domain": ["s", "s+2"]},
+    {"type": "segment", "from": ["s-.83", 0], "to": ["s", 0]},
+    {"type": "segment", "from": ["s+2", 0], "to": ["s+2.85", 0]},
+    {"type": "segment", "from": ["s", 1], "to": ["s+1", 1], "line": "dashed"},
+    {"type": "segment", "from": ["s+1", 0], "to": ["s+1", 1], "line": "dashed"},
+    {"type": "label", "text": "a", "at": [0.5479, -0.1918], "offset": [0, 0]},
+    {"type": "label", "text": "y=f(x)", "at": [0.6849, 1.3151], "offset": [0, 0]},
+    {"type": "label", "text": "y=f(x-a)", "at": [2.1644, 0.5205], "offset": [0, 0]},
+    {"type": "label", "text": "y=g(x)", "at": [6.5479, 0.9863], "offset": [0, 0]},
+    {"type": "label", "text": "1", "at": [4.1918, 1.0137], "offset": [0, 0]},
+    {"type": "label", "text": "1", "at": [5.3973, -0.2192], "offset": [0, 0]},
+    {"type": "label", "text": "2", "at": [6.411, -0.2192], "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"axes:y": [0.508, -0.169], "axes:origin": [0.085, -0.254], "gaxis:x": [-0.339, 0.254], "gaxis:y": [0.508, -0.254], "gaxis:origin": [0.085, -0.254], "#11": [0.085, 0.423], "#15": [1.016, -0.254], "#16": [0.0, 0.508], "#17": [-0.339, 0.593], "#12": [0.0, 1.4]},
+  "snap_skip": ["#12"]
+}

@@ -1,0 +1,43 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2021-09-calculus-27-3",
+  "kind": "plane",
+  "tags": ["series-repeat", "triangle-inner-lines"],
+  "params": {"ox": -0.0092, "oy": 0.0243, "u": 0.3009},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 90.17, "height": 114.52, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "use", "part": "rectangle", "at": [51.5, -148.5], "scale": 114.5, "with": {"i": 1, "j": 2, "markRadius": 0.105941}},
+    {"type": "label", "text": "\\mathrm{A}", "at": [44, -34], "size": 9.5},
+    {"type": "use", "part": "rectangle", "at": [51.5, -341], "scale": 114.5, "with": {"i": 1, "j": 2, "markRadius": 0.105941}},
+    {"type": "use", "part": "rectangle", "at": [51.5, -274.89339417778785], "scale": 48.393394177787854, "with": {"i": 2, "j": 3, "markRadius": 0.25066}, "override": {"E": {"label": false}, "F": {"label": false}, "G": {"label": false}, "H": {"label": false}, "squareAtF": {"size": 2.0}}},
+    {"type": "label", "text": "\\mathrm{A}", "at": [44, -226.5], "size": 9.5},
+    {"type": "label", "text": "R_1", "at": [9, -90], "size": 11},
+    {"type": "label", "text": "R_2", "at": [9, -283], "size": 11},
+    {"type": "label", "text": "\\vdots", "at": [9, -374], "size": 10},
+    {"type": "label", "text": "\\vdots", "at": [166, -374], "size": 10}
+  ],
+  "size": {"variant": "large"},
+  "parts": {
+    "rectangle": [
+      {"type": "point", "id": "A", "at": [0, 1]},
+      {"type": "point", "id": "B", "at": [0, 0], "label": {"text": "\\mathrm{B}_{#{i}}", "dir": "SW", "dist": 0.24, "size": 10.5}},
+      {"type": "point", "id": "C", "at": [2, 0], "label": {"text": "\\mathrm{C}_{#{i}}", "dir": "E", "dist": 0.24, "size": 10.5}},
+      {"type": "point", "id": "D", "at": [2, 1], "label": {"text": "\\mathrm{D}_{#{i}}", "dir": "E", "dist": 0.24, "size": 10.5}},
+      {"type": "point", "id": "E", "at": ["2-sqrt(3)", 0], "label": {"text": "\\mathrm{E}_{#{i}}", "dir": "S", "dist": 0.24, "size": 10.5}},
+      {"type": "point", "id": "F", "at": ["2-1/sqrt(3)", 0], "label": {"text": "\\mathrm{F}_{#{i}}", "dir": "S", "dist": 0.24, "size": 10.5}},
+      {"type": "point", "id": "G", "at": ["F.x", "F.x-E.x"], "label": {"text": "\\mathrm{G}_{#{i}}", "dir": "N", "dist": 0.24, "size": 10.5}},
+      {"type": "point", "id": "H", "at": ["F.x", "(F.x-E.x)/(2-E.x)"], "label": {"text": "\\mathrm{H}_{#{i}}", "dir": "SW", "dist": 0.24, "size": 10.5}},
+      {"type": "polygon", "points": ["A", "B", "C", "D"], "line": "main"},
+      {"type": "fill", "path": ["G", "E", "H"], "shade": 0.79},
+      {"type": "fill", "path": ["H", "F", "D"], "shade": 0.79},
+      {"type": "polyline", "points": ["G", "E", "D", "F", "G"], "line": "main"},
+      {"type": "right_angle", "at": "F", "from": "E", "to": "G", "size": 2.45, "id": "squareAtF"},
+      {"type": "dot", "at": ["D.x+markRadius*cos(rad(195))", "D.y+markRadius*sin(rad(195))"], "size": 0.33},
+      {"type": "dot", "at": ["D.x+markRadius*cos(rad(225))", "D.y+markRadius*sin(rad(225))"], "size": 0.33},
+      {"type": "dot", "at": ["D.x+markRadius*cos(rad(255))", "D.y+markRadius*sin(rad(255))"], "size": 0.33}
+    ]
+  },
+  "label_nudge": {"#2": [-0.339, 0.593], "#5": [-0.339, 0.593], "#6": [0.169, -0.085], "#7": [0.169, 0.0], "#8": [0.085, 1.016], "#9": [0.0, 1.016], "#1/B": [-0.339, 0.931], "#3/B": [-0.339, 1.016], "#4/B": [-0.508, 0.677], "#1/C": [1.016, -0.593], "#3/C": [1.016, -0.593], "#4/C": [0.593, -1.355], "#1/D": [1.101, -0.085], "#3/D": [1.101, -0.085], "#4/D": [-1.947, 2.455], "#1/E": [0.169, -1.27], "#3/E": [0.169, -1.355], "#1/F": [0.423, -1.185], "#3/F": [0.423, -1.185], "#1/G": [0.254, 0.085], "#3/G": [0.254, 0.085], "#1/H": [-0.8, -3.7], "#3/H": [-0.8, -3.7]}
+}

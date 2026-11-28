@@ -1,0 +1,141 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2020-09-na-19-1",
+  "kind": "illustration",
+  "tags": [
+    "pouch",
+    "number-card"
+  ],
+  "canvas": {
+    "width": 40.64,
+    "height": 42.33,
+    "origin": [
+      0,
+      42.33
+    ],
+    "unit": 1
+  },
+  "objects": [
+    {
+      "type": "use",
+      "id": "pouch",
+      "part": "pouch_long_cord",
+      "at": [
+        0,
+        0
+      ]
+    },
+    {
+      "type": "use",
+      "id": "token2",
+      "part": "card_bevel",
+      "at": [
+        11.1125,
+        19.1313
+      ],
+      "stretch": [
+        1.0138,
+        1.0396
+      ],
+      "with": {
+        "n": 1,
+        "pt": 11.5,
+        "dy": -0.06
+      }
+    },
+    {
+      "type": "use",
+      "id": "token3",
+      "part": "card_bevel",
+      "at": [
+        20.2988,
+        19.1313
+      ],
+      "stretch": [
+        1.0138,
+        1.0396
+      ],
+      "with": {
+        "n": 2,
+        "pt": 11.5,
+        "dy": -0.06
+      }
+    },
+    {
+      "type": "use",
+      "id": "token4",
+      "part": "card_bevel",
+      "at": [
+        29.4852,
+        19.1313
+      ],
+      "stretch": [
+        1.0138,
+        1.0396
+      ],
+      "with": {
+        "n": 3,
+        "pt": 11.5,
+        "dy": -0.06
+      }
+    },
+    {
+      "type": "use",
+      "id": "token5",
+      "part": "card_bevel",
+      "at": [
+        11.1125,
+        8.8867
+      ],
+      "stretch": [
+        1.0138,
+        1.0396
+      ],
+      "with": {
+        "n": 4,
+        "pt": 11.5,
+        "dy": -0.06
+      }
+    },
+    {
+      "type": "use",
+      "id": "token6",
+      "part": "card_bevel",
+      "at": [
+        20.2988,
+        8.8867
+      ],
+      "stretch": [
+        1.0138,
+        1.0396
+      ],
+      "with": {
+        "n": 5,
+        "pt": 11.5,
+        "dy": -0.06
+      }
+    },
+    {
+      "type": "use",
+      "id": "token7",
+      "part": "card_bevel",
+      "at": [
+        29.4852,
+        8.8867
+      ],
+      "stretch": [
+        1.0138,
+        1.0396
+      ],
+      "with": {
+        "n": 6,
+        "pt": 11.5,
+        "dy": -0.06
+      }
+    }
+  ],
+  "library": [
+    "csat-illust"
+  ]
+}

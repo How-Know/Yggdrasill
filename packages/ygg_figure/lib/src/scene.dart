@@ -46,9 +46,8 @@ class Scene {
       items: [
         for (final it in items)
           switch (it) {
-            PathItem() => PathItem(it.path.map((p) => p + by), stroke: it.stroke, fill: it.fill, layer: it.layer, source: it.source),
-            TextItem() => TextItem(it.pos + by, it.tex,
-                anchorDeg: it.anchorDeg, sizePt: it.sizePt, background: it.background, raw: it.raw, source: it.source, key: it.key),
+            PathItem() => it.moved((p) => p + by),
+            TextItem() => it.movedTo(it.pos + by),
           },
       ],
     );
@@ -73,19 +72,75 @@ class Stroke {
 }
 
 class PathItem extends SceneItem {
-  PathItem(this.path, {this.stroke, this.fill, required int layer, String? source}) : super(layer, source);
+  PathItem(this.path, {this.stroke, this.fill, this.evenOdd = false, required int layer, String? source}) : super(layer, source);
   final Path2 path;
   final Stroke? stroke;
 
   /// 채움 밝기(0=검정, 1=흰색). null 이면 채우지 않는다.
   final double? fill;
+
+  /// 길이 여러 고리로 이루어졌을 때 안쪽 고리를 구멍으로 본다(홀짝 규칙). 본뜬 그림 조각에 쓴다.
+  final bool evenOdd;
+
+  /// 같은 조각을 자리만 옮긴 것.
+  PathItem moved(P Function(P) f) =>
+      PathItem(path.map(f), stroke: stroke, fill: fill, evenOdd: evenOdd, layer: layer, source: source);
+
+  /// 같은 조각을 그리는 순서만 [by] 만큼 위로 올린 것.
+  PathItem raised(int by) =>
+      PathItem(path, stroke: stroke, fill: fill, evenOdd: evenOdd, layer: layer + by, source: source);
+
+  /// 같은 조각을 선 굵기까지 통째로 [k] 배 한 것.
+  PathItem scaled(double k) {
+    final s = stroke;
+    return PathItem(path.map((p) => p * k),
+        stroke: s == null ? null : Stroke(s.width * k, dash: s.dash?.map((d) => d * k).toList(), roundCap: s.roundCap),
+        fill: fill,
+        evenOdd: evenOdd,
+        layer: layer,
+        source: source);
+  }
 }
 
 class TextItem extends SceneItem {
   TextItem(this.pos, this.tex,
-      {this.anchorDeg, required this.sizePt, this.background = false, this.raw = false, this.key = '', String? source})
-      : super(40, source);
+      {this.anchorDeg,
+      required this.sizePt,
+      this.background = false,
+      this.raw = false,
+      this.key = '',
+      this.gray,
+      this.rotateDeg = 0,
+      int layer = 40,
+      String? source})
+      : super(layer, source);
   final P pos;
+
+  /// 글자 밝기(0=검정, 1=흰색). null 이면 검정. 검은 공 위의 흰 숫자처럼 어두운 바탕 위의 글자에 쓴다.
+  final double? gray;
+
+  /// 글자를 돌린 각(도, 화면에서 반시계가 +). 기울여 놓인 카드 위의 숫자에 쓴다.
+  final double rotateDeg;
+
+  TextItem _copy({P? pos, double? sizePt, int? layer}) => TextItem(pos ?? this.pos, tex,
+      anchorDeg: anchorDeg,
+      sizePt: sizePt ?? this.sizePt,
+      background: background,
+      raw: raw,
+      key: key,
+      gray: gray,
+      rotateDeg: rotateDeg,
+      layer: layer ?? this.layer,
+      source: source);
+
+  /// 같은 글자를 자리만 옮긴 것.
+  TextItem movedTo(P at) => _copy(pos: at);
+
+  /// 같은 글자를 그리는 순서만 [by] 만큼 위로 올린 것.
+  TextItem raised(int by) => _copy(layer: layer + by);
+
+  /// 같은 글자를 자리와 크기까지 통째로 [k] 배 한 것.
+  TextItem scaled(double k) => _copy(pos: pos * k, sizePt: sizePt * k);
 
   /// 이 글자를 가리키는 열쇠. 그림 파일의 label_nudge 에 이 열쇠로 미세 이동을 적는다.
   final String key;

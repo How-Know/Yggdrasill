@@ -7,6 +7,7 @@
 // 출력: reference/images/<id>.png, reference/manifest.json
 //
 //   dart run tool/reference/extract_originals.dart [--pdf-dir <폴더>]
+//   dart run tool/reference/extract_originals.dart --kice-month 9 --rows reference/work/kice_rows_09.json
 //
 // pdftocairo, pdftoppm(TeX Live 또는 poppler)이 PATH 에 있어야 한다.
 import 'dart:convert';
@@ -15,6 +16,7 @@ import 'dart:math' as math;
 
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
+import 'package:ygg_figure/src/io/reference_catalog.dart';
 
 const _refPxPerPt = 600 / 72;
 
@@ -37,9 +39,14 @@ class _Rect {
 
 Future<void> main(List<String> args) async {
   final root = Directory.current.path;
-  final rowsFile = File(p.join(root, 'reference', 'work', 'csat_rows.json'));
+  final monthArg = _argValue(args, '--kice-month');
+  final month = monthArg == null ? null : int.parse(monthArg);
+  final manifestFile = File(referenceCatalog('manifest', kiceMonth: month));
+  final monthText = month?.toString().padLeft(2, '0');
+  final rowsFile = File(_argValue(args, '--rows') ??
+      p.join(root, 'reference', 'work', month == null ? 'csat_rows.json' : 'kice_rows_$monthText.json'));
   if (!rowsFile.existsSync()) {
-    stderr.writeln('reference/work/csat_rows.json 이 없습니다. csat_figures.sql 을 먼저 돌리세요.');
+    stderr.writeln('문항 목록이 없습니다: ${rowsFile.path}');
     exit(2);
   }
   final pdfDir = _argValue(args, '--pdf-dir') ??
@@ -53,11 +60,17 @@ Future<void> main(List<String> args) async {
   }
 
   final rows = (_readJson(rowsFile)['rows'] as List).cast<Map<String, dynamic>>();
+  if (rows.isEmpty || rows.any((r) => month == null
+      ? (r['org'] ?? 'csat') != 'csat'
+      : r['org'] != 'kice' || r['exam_month'] != month)) {
+    throw FormatException('문항 목록의 출제 기관과 시행 월을 확인하세요: ${rowsFile.path}');
+  }
   final imagesDir = Directory(p.join(root, 'reference', 'images'))..createSync(recursive: true);
   final workDir = Directory(p.join(root, 'reference', 'work', 'pages'))..createSync(recursive: true);
 
   final pageCache = <String, ({List<_Placed> images, double width, double height})>{};
-  final itemIdToEntryIds = <String, List<String>>{};
+  final itemIdToEntryIds = <String, Map<int, String>>{};
+  final seenIds = <String>{};
   final entries = <Map<String, dynamic>>[];
   final problems = <String>[];
 
@@ -72,10 +85,12 @@ Future<void> main(List<String> args) async {
       problems.add('$year $section $number: PDF 없음 ($fileName)');
       continue;
     }
-    var order = 0;
-    for (final asset in assets) {
-      order += 1;
-      final id = 'csat-$year-$section-$number-$order';
+    for (final indexed in assets.indexed) {
+      final asset = indexed.$2;
+      final order = (asset['figure_index'] as num?)?.toInt() ?? indexed.$1 + 1;
+      final prefix = month == null ? 'csat-$year' : 'kice-$year-$monthText';
+      final id = '$prefix-$section-$number-$order';
+      if (!seenIds.add(id)) throw StateError('서로 다른 문항이 같은 그림 이름을 씁니다: $id');
       // 추출이 자른 그림은 source_page·bbox_1k, 검수에서 원본을 다시 자른 그림은 raw_page·crop_region_1k 를 쓴다.
       final page = ((asset['source_page'] ?? asset['raw_page'] ?? row['raw_page']) as num).toInt();
       final bbox = ((asset['bbox_1k'] ?? asset['crop_region_1k']) as List?)
@@ -123,10 +138,12 @@ Future<void> main(List<String> args) async {
       } else {
         imageFile.writeAsBytesSync(img.encodePng(out));
       }
-      itemIdToEntryIds.putIfAbsent('${row['item_id']}', () => []).add(id);
+      itemIdToEntryIds.putIfAbsent('${row['item_id']}', () => {})[order] = id;
       entries.add({
         'id': id,
         'exam_year': year,
+        if (month != null) 'exam_month': month,
+        if (month != null) 'school_year': row['school_year'],
         'section': section,
         'problem_number': number,
         'figure_order': order,
@@ -152,8 +169,7 @@ Future<void> main(List<String> args) async {
   for (final e in entries) {
     final twin = e['same_as_item_id'];
     final twinIds = twin == null ? null : itemIdToEntryIds['$twin'];
-    final order = (e['figure_order'] as int) - 1;
-    e['same_as'] = (twinIds != null && order < twinIds.length) ? twinIds[order] : null;
+    e['same_as'] = twinIds?[e['figure_order']];
     e.remove('same_as_item_id');
   }
   // 짝 가운데 그림이 찍힌 쪽을 기준으로 삼는다.
@@ -173,11 +189,11 @@ Future<void> main(List<String> args) async {
 
   final manifest = {
     'version': 1,
-    'note': '수능 문제지 PDF 에서 꺼낸 원본 그림 목록. 그림 파일은 reference/images 에 있고 저장소에는 넣지 않는다.',
+    'note': '${month == null ? '수능' : '평가원 $month월'} 문제지 PDF 에서 꺼낸 원본 그림 목록. 그림 파일은 reference/images 에 있고 저장소에는 넣지 않는다.',
     'figures': entries,
   };
-  File(p.join(root, 'reference', 'manifest.json'))
-      .writeAsStringSync('${const JsonEncoder.withIndent('  ').convert(manifest)}\n');
+  manifestFile.parent.createSync(recursive: true);
+  manifestFile.writeAsStringSync('${const JsonEncoder.withIndent('  ').convert(manifest)}\n');
 
   final bySource = <String, int>{};
   for (final e in entries) {
@@ -192,7 +208,9 @@ Future<void> main(List<String> args) async {
 
 String? _argValue(List<String> args, String name) {
   final i = args.indexOf(name);
-  return i >= 0 && i + 1 < args.length ? args[i + 1] : null;
+  if (i < 0) return null;
+  if (i + 1 == args.length || args[i + 1].startsWith('--')) throw FormatException('$name 값이 필요합니다');
+  return args[i + 1];
 }
 
 Map<String, dynamic> _readJson(File file) {

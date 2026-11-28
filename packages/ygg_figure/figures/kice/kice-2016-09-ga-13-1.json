@@ -1,0 +1,161 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2016-09-ga-13-1",
+  "kind": "graph",
+  "tags": [
+    "area-between",
+    "trig-curve"
+  ],
+  "params": {
+    "ox": 14.319249999999998,
+    "oy": 51.79483333333333,
+    "u": 38.1,
+    "height": 0.978
+  },
+  "fit": [
+    "ox",
+    "oy"
+  ],
+  "canvas": {
+    "width": 58,
+    "height": 65.19,
+    "origin": [
+      "ox",
+      "oy"
+    ],
+    "unit": "u"
+  },
+  "objects": [
+    {
+      "type": "axes",
+      "id": "axes",
+      "x": [
+        -0.3615,
+        1.1313
+      ],
+      "y": [
+        -0.3348,
+        1.3014
+      ]
+    },
+    {
+      "type": "function",
+      "id": "f",
+      "expr": "height*cos(2*x)",
+      "domain": [
+        -0.114,
+        0.83
+      ]
+    },
+    {
+      "type": "point",
+      "id": "O",
+      "at": [
+        0,
+        0
+      ]
+    },
+    {
+      "type": "point",
+      "id": "T",
+      "at": [
+        0,
+        "height"
+      ]
+    },
+    {
+      "type": "point",
+      "id": "A",
+      "at": [
+        "pi/12",
+        "height*cos(pi/6)"
+      ]
+    },
+    {
+      "type": "point",
+      "id": "H",
+      "at": [
+        "pi/12",
+        0
+      ]
+    },
+    {
+      "type": "fill",
+      "path": [
+        "O",
+        "T",
+        {
+          "curve": "f",
+          "to": "A"
+        },
+        "H"
+      ],
+      "shade": 0.84
+    },
+    {
+      "type": "segment",
+      "from": [
+        "pi/12",
+        -0.21
+      ],
+      "to": [
+        "pi/12",
+        1.185
+      ],
+      "line": "thin"
+    },
+    {
+      "type": "label",
+      "text": "x=\\dfrac{\\pi}{12}",
+      "at": [
+        0.443,
+        1.1502
+      ],
+      "offset": [
+        0,
+        0
+      ]
+    },
+    {
+      "type": "label",
+      "text": "y=\\cos{2x}",
+      "at": [
+        0.8265,
+        0.564
+      ],
+      "offset": [
+        0,
+        0
+      ]
+    }
+  ],
+  "size": {
+    "variant": "small"
+  },
+  "label_nudge": {
+    "axes:x": [
+      -0.423,
+      0
+    ],
+    "axes:y": [
+      0.254,
+      -0.169
+    ],
+    "axes:origin": [
+      -0.169,
+      -0.169
+    ],
+    "#10": [
+      -0.847,
+      0
+    ],
+    "#9": [
+      1,
+      0
+    ]
+  },
+  "snap_skip": [
+    "#9"
+  ]
+}

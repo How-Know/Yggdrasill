@@ -8,12 +8,13 @@ import 'dart:io';
 
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
+import 'package:ygg_figure/src/io/reference_catalog.dart';
 
 void main(List<String> args) {
   final root = Directory.current.path;
   final id = _arg(args, '--id')!;
   final file = _arg(args, '--file') ?? p.join(root, 'reference', 'images', '$id.png');
-  final manifest = jsonDecode(File(p.join(root, 'reference', 'manifest.json')).readAsStringSync()) as Map;
+  final manifest = jsonDecode(File(referenceCatalog('manifest', id: id)).readAsStringSync()) as Map;
   final entry = (manifest['figures'] as List).cast<Map>().firstWhere((f) => f['id'] == id);
   final pxPerMm = (entry['ppi'] as num).toDouble() / 25.4;
   final src = img.decodePng(File(file).readAsBytesSync())!;

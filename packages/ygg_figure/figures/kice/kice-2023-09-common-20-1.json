@@ -1,0 +1,219 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2023-09-common-20-1",
+  "kind": "plane",
+  "tags": [
+    "two-circles",
+    "quadrilateral-in-circle"
+  ],
+  "params": {
+    "ox": 53.7238,
+    "oy": 31.5081,
+    "u": 16.6136,
+    "h": 1.3228756555322954
+  },
+  "fit": [
+    "ox",
+    "oy",
+    "u"
+  ],
+  "canvas": {
+    "width": 92.29,
+    "height": 63.75,
+    "origin": [
+      "ox",
+      "oy"
+    ],
+    "unit": "u"
+  },
+  "objects": [
+    {
+      "type": "point",
+      "id": "D",
+      "at": [
+        0,
+        "h"
+      ],
+      "label": {
+        "dir": "N",
+        "dist": 0.65
+      }
+    },
+    {
+      "type": "point",
+      "id": "B",
+      "at": [
+        0,
+        "-h"
+      ],
+      "label": {
+        "dir": "S",
+        "dist": 0.65
+      }
+    },
+    {
+      "type": "point",
+      "id": "M1",
+      "at": [
+        "-h",
+        0
+      ],
+      "dot": "filled",
+      "dot_size": 0.61
+    },
+    {
+      "type": "point",
+      "id": "M2",
+      "at": [
+        "h/sqrt(3)",
+        0
+      ],
+      "dot": "filled",
+      "dot_size": 0.61
+    },
+    {
+      "type": "circle",
+      "id": "r1",
+      "center": "M1",
+      "through": "D"
+    },
+    {
+      "type": "circle",
+      "id": "r2",
+      "center": "M2",
+      "through": "D"
+    },
+    {
+      "type": "point",
+      "id": "A",
+      "at": [
+        "-sqrt(3/7)",
+        "3/(2*sqrt(7))"
+      ]
+    },
+    {
+      "type": "label",
+      "at": "A",
+      "text": "\\mathrm{A}",
+      "dir": "W",
+      "dist": 0.65
+    },
+    {
+      "type": "on",
+      "id": "C",
+      "of": "r1",
+      "angle": -14,
+      "label": {
+        "dir": "E",
+        "dist": 0.7
+      }
+    },
+    {
+      "type": "polygon",
+      "points": [
+        "A",
+        "D",
+        "C",
+        "B"
+      ],
+      "line": "main"
+    },
+    {
+      "type": "segment",
+      "from": "D",
+      "to": "B"
+    },
+    {
+      "type": "angle",
+      "at": "A",
+      "from": "B",
+      "to": "D",
+      "radius": 2,
+      "label": {
+        "text": "\\dfrac{2}{3}\\pi",
+        "dist": 3.75
+      }
+    },
+    {
+      "type": "angle",
+      "at": "C",
+      "from": "D",
+      "to": "B",
+      "radius": 2,
+      "label": {
+        "text": "\\dfrac{3}{4}\\pi",
+        "dist": 3.75
+      }
+    },
+    {
+      "type": "segment",
+      "from": "M1",
+      "to": [
+        "-h-h*sqrt(2)",
+        0
+      ],
+      "line": "thin"
+    },
+    {
+      "type": "dimension",
+      "id": "radiusM1",
+      "from": "M1",
+      "to": [
+        "-h-h*sqrt(2)",
+        0
+      ],
+      "bulge": -3.55,
+      "label": "R_1"
+    },
+    {
+      "type": "segment",
+      "from": "M2",
+      "to": [
+        "h/sqrt(3)+2*h/sqrt(3)",
+        0
+      ],
+      "line": "thin"
+    },
+    {
+      "type": "dimension",
+      "id": "radiusM2",
+      "from": "M2",
+      "to": [
+        "h/sqrt(3)+2*h/sqrt(3)",
+        0
+      ],
+      "bulge": 2.85,
+      "label": "R_2"
+    }
+  ],
+  "size": {
+    "variant": "large"
+  },
+  "label_nudge": {
+    "D": [
+      0.762,
+      0.762
+    ],
+    "B": [
+      0.677,
+      -1.524
+    ],
+    "#8": [
+      -0.085,
+      0.931
+    ],
+    "C": [
+      -0.085,
+      -1.101
+    ],
+    "#12": [
+      1.524,
+      -0.593
+    ],
+    "#13": [
+      -1.27,
+      -0.508
+    ]
+  }
+}

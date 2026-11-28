@@ -12,6 +12,8 @@ import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:ygg_figure/src/compare.dart';
 import 'package:ygg_figure/src/io/print.dart';
+import 'package:ygg_figure/src/io/library.dart';
+import 'package:ygg_figure/src/io/reference_catalog.dart';
 import 'package:ygg_figure/src/raster/gray_map.dart';
 import 'package:ygg_figure/ygg_figure.dart';
 
@@ -19,11 +21,14 @@ Future<void> main(List<String> args) async {
   final root = Directory.current.path;
   final dir = Directory(p.join(root, _arg(args, '--dir') ?? p.join('figures', 'csat')));
   final perSheet = int.parse(_arg(args, '--per-sheet') ?? '4');
-  final manifest = jsonDecode(File(p.join(root, 'reference', 'manifest.json')).readAsStringSync()) as Map;
-  final kinds = (jsonDecode(File(p.join(root, 'reference', 'kinds.json')).readAsStringSync()) as Map)['kinds'] as Map;
+  loadPartLibraries(Directory('figures/parts'));
+  final monthArg = _arg(args, '--kice-month');
+  final month = monthArg == null ? null : int.parse(monthArg);
+  final manifest = jsonDecode(File(referenceCatalog('manifest', kiceMonth: month)).readAsStringSync()) as Map;
+  final kinds = (jsonDecode(File(referenceCatalog('kinds', kiceMonth: month)).readAsStringSync()) as Map)['kinds'] as Map;
   final refs = {for (final f in (manifest['figures'] as List).cast<Map>()) f['id'] as String: f};
   final work = Directory(p.join(root, 'build', 'figures'));
-  final out = Directory(p.join(root, 'build', 'proof'))..createSync(recursive: true);
+  final out = Directory(p.join(root, 'build', month == null ? 'proof' : 'proof-kice-$month'))..createSync(recursive: true);
 
   final files = dir.listSync().whereType<File>().where((f) => f.path.endsWith('.json')).toList()
     ..sort((a, b) => a.path.compareTo(b.path));
@@ -32,6 +37,7 @@ Future<void> main(List<String> args) async {
   for (final file in files) {
     final doc = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
     final id = doc['ref'] as String;
+    if (month != null && !refs.containsKey(id)) continue; // 다른 달과 해설 전용 그림 제외
     final ref = refs[id]!;
     final ppi = (ref['ppi'] as num).toDouble();
     final original = GrayMap.readPng(p.join(root, 'reference', 'images', '$id.png'));

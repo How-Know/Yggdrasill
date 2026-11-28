@@ -1,0 +1,32 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2018-09-na-6-1",
+  "kind": "graph",
+  "tags": ["piecewise-graph", "polyline-graph"],
+  "params": {"ox": 19.9259, "oy": 34.9802, "u": 11.0486},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 69.85, "height": 45.55, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-1.7538, 4.4308], "y": [-0.9, 3.1231]},
+    {"type": "polyline", "points": [[-1.6, -0.6], [0, 1], [1, 1]]},
+    {"type": "segment", "from": [1, 0], "to": [2, 2]},
+    {"type": "segment", "from": [2, 1], "to": [3.62, 2.62]},
+    {"type": "segment", "from": [1, 0], "to": [1, 1], "line": "dashed"},
+    {"type": "segment", "from": [1, 1], "to": [2, 1], "line": "dashed"},
+    {"type": "segment", "from": [2, 0], "to": [2, 2], "line": "dashed"},
+    {"type": "segment", "from": [0, 2], "to": [2, 2], "line": "dashed"},
+    {"type": "dot", "at": [1, 0], "kind": "open"},
+    {"type": "dot", "at": [1, 1], "kind": "filled"},
+    {"type": "dot", "at": [2, 1], "kind": "open"},
+    {"type": "dot", "at": [2, 2], "kind": "filled"},
+    {"type": "label", "text": "-1", "at": [-1, 0], "offset": [0.4654, -2.5807]},
+    {"type": "label", "text": "1", "at": [1, 0], "offset": [-0.0423, -2.4961]},
+    {"type": "label", "text": "2", "at": [2, 0], "offset": [-0.0846, -2.4538]},
+    {"type": "label", "text": "1", "at": [0, 1], "offset": [-1.9461, 1.2269]},
+    {"type": "label", "text": "2", "at": [0, 2], "offset": [-1.8615, 0.0846]},
+    {"type": "label", "text": "y=f(x)", "at": [3.6077, 2.8615], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"axes:x": [-0.254, 0.254], "axes:y": [0.423, -0.254], "axes:origin": [0.0, -0.508], "#13": [0.338, 0.085], "#14": [0.085, -0.085], "#15": [0.169, 0.0], "#16": [0.169, 0.0], "#17": [0.169, -0.085]}
+}

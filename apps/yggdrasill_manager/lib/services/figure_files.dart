@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:ygg_figure/io.dart';
 import 'package:ygg_figure/ygg_figure.dart';
 
 /// 그림 편집기가 여는 폴더: 그림 파일(.json)들과 크기 표 하나.
@@ -35,6 +36,7 @@ FigureSizeTable defaultFigureSizeTable() => FigureSizeTable([
 
 FigureFolder openFigureFolder(String path) {
   final dir = Directory(path);
+  loadPartLibraries(Directory(p.join(dir.parent.path, 'parts')));
   final files = <String>[];
   for (final f in dir.listSync().whereType<File>()) {
     final name = p.basename(f.path);

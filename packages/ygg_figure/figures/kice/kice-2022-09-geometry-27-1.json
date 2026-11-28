@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2022-09-geometry-27-1",
+  "kind": "solid",
+  "tags": ["cylinder"],
+  "params": {"ox": 31.761601666666664, "oy": 35.75493466666667, "u": 0.22296666666666667, "r": 4, "h": 3, "alpha": 124.8369, "beta": 76.8945, "rx": 34.4584, "ry": 9.5082, "vz": 32.7883},
+  "fit": ["rx", "ry", "vz", "alpha", "beta"],
+  "canvas": {"width": 66.89, "height": 48.05, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "parametric", "id": "bottomFront", "var": "s", "t": [180, 360], "x": "r*cos(rad(s))", "y": "r*sin(rad(s))", "z": "0", "line": "main"},
+    {"type": "parametric", "id": "bottomBack", "var": "s", "t": [0, 180], "x": "r*cos(rad(s))", "y": "r*sin(rad(s))", "z": "0", "line": "dashed"},
+    {"type": "parametric", "id": "top", "var": "s", "t": [0, 360], "x": "r*cos(rad(s))", "y": "r*sin(rad(s))", "z": "h", "line": "main"},
+    {"type": "segment", "from": [-4, 0, 0], "to": [-4, 0, "h"]},
+    {"type": "segment", "from": [4, 0, 0], "to": [4, 0, "h"]},
+    {"type": "point", "id": "A", "at": ["r*cos(rad(alpha))", "r*sin(rad(alpha))", 0], "label": {"dir": "NW", "dist": 0.65}},
+    {"type": "point", "id": "B", "at": ["r*cos(rad(alpha+180))", "r*sin(rad(alpha+180))", 0], "label": {"dir": "SE", "dist": 0.65}},
+    {"type": "point", "id": "C", "at": ["r*cos(rad(beta))", "r*sin(rad(beta))", "h"], "label": {"dir": "N", "dist": 0.65}},
+    {"type": "point", "id": "D", "at": ["r*cos(rad(2*alpha+180-beta))", "r*sin(rad(2*alpha+180-beta))", "h"], "label": {"dir": "E", "dist": 0.65}},
+    {"type": "segment", "from": "A", "to": "B"},
+    {"type": "segment", "from": "A", "to": "C"},
+    {"type": "segment", "from": "B", "to": "C"},
+    {"type": "segment", "from": "C", "to": "D"}
+  ],
+  "size": {"variant": "medium"},
+  "projection": {"x": ["rx", 0], "y": [0, "ry"], "z": [0, "vz"]},
+  "label_nudge": {"A": [0.0, 0.085], "B": [-0.931, -0.677], "C": [-0.085, 0.508], "D": [0.254, -0.085]}
+}

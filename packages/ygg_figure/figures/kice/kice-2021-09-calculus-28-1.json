@@ -1,0 +1,22 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2021-09-calculus-28-1",
+  "kind": "graph",
+  "tags": ["points-on-circle", "triangle-in-circle"],
+  "params": {"ox": 37.0607, "oy": 34.4054, "u": 12.9635},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 71.54, "height": 70.02, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-2.8261, 2.6203], "y": [-2.6922, 2.604]},
+    {"type": "circle", "id": "C", "center": [0, 0], "radius": 2},
+    {"type": "point", "id": "A", "at": [2, 0], "label": {"dir": "SE", "dist": 0.65}},
+    {"type": "point", "id": "B", "at": [0, -2], "label": {"dir": "SW", "dist": 0.65}},
+    {"type": "on", "id": "P", "of": "C", "angle": 164.6, "label": {"dir": "W", "dist": 0.65}},
+    {"type": "polyline", "points": ["P", "A", "B"], "line": "main"},
+    {"type": "segment", "from": ["B.x+1.46*(P.x-B.x)", "B.y+1.46*(P.y-B.y)"], "to": ["B.x-.27*(P.x-B.x)", "B.y-.27*(P.y-B.y)"]},
+    {"type": "label", "text": "C", "at": [1.6499, 1.4625], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"axes:x": [-0.169, 0.169], "axes:y": [0.338, -0.254], "axes:origin": [-0.169, -0.677], "A": [0.338, -1.015], "B": [-0.254, -0.508], "P": [0.0, -0.762], "#8": [0.169, -0.169]}
+}

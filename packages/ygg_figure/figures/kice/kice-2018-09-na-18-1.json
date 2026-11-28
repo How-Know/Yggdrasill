@@ -1,0 +1,29 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2018-09-na-18-1",
+  "kind": "graph",
+  "tags": ["piecewise-graph", "polyline-graph"],
+  "params": {"ox": 32.2637, "oy": 31.3634, "u": 25.084},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 67.31, "height": 62.02, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-1.2555, 1.3587], "y": [-1.1929, 1.22]},
+    {"type": "segment", "from": [-1, 0], "to": [0, -1]},
+    {"type": "segment", "from": [0, 0], "to": [1, 0.5]},
+    {"type": "segment", "from": [0, 0.5], "to": [1, 0.5], "line": "dashed"},
+    {"type": "segment", "from": [1, 0], "to": [1, 0.5], "line": "dashed"},
+    {"type": "dot", "at": [-1, 0], "kind": "filled"},
+    {"type": "dot", "at": [0, -1], "kind": "open"},
+    {"type": "dot", "at": [0, 0], "kind": "open"},
+    {"type": "dot", "at": [0, 0.5], "kind": "filled"},
+    {"type": "dot", "at": [1, 0.5], "kind": "filled"},
+    {"type": "label", "text": "-1", "at": [-1, 0], "offset": [-1.5723, -2.8471]},
+    {"type": "label", "text": "1", "at": [1, 0], "offset": [0, -2.7196]},
+    {"type": "label", "text": "-1", "at": [0, -1], "offset": [3.1446, 0.085]},
+    {"type": "label", "text": "\\dfrac{1}{2}", "at": [0, 0.5], "offset": [-2.8046, -0.0212]},
+    {"type": "label", "text": "y=f(x)", "at": [1.0118, 0.6531], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"axes:x": [-0.085, 0.255], "axes:y": [0.34, -0.085], "axes:origin": [0, -0.51], "#11": [0.255, 0.085], "#12": [0.085, 0], "#13": [0.34, 0], "#14": [0.17, 0.085]}
+}

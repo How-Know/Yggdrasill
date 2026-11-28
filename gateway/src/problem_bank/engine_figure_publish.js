@@ -59,6 +59,7 @@ export function planEngineFigurePublish({
   figureIndex,
   originalPath,
   status = 'draft',
+  printAsPdf = false,
   now,
 }) {
   const problems = [];
@@ -103,7 +104,7 @@ export function planEngineFigurePublish({
     if (!one?.pdf) continue;
     const key = `${one.format}/${one.position}`;
     variantPdfPaths[key] = at(one.pdf);
-    if (usableTikz(one.tikz)) variantTikzPaths[key] = at(one.tikz);
+    if (!printAsPdf && usableTikz(one.tikz)) variantTikzPaths[key] = at(one.tikz);
   }
   const record = buildEngineFigureRecord({
     bundle,
@@ -113,7 +114,7 @@ export function planEngineFigurePublish({
     pdfPath: at(bundle.files.pdf),
     pngPath: bundle.files.png ? at(bundle.files.png) : '',
     sourcePath: bundle.files.source ? at(bundle.files.source) : '',
-    tikzPath: usableTikz(bundle.files.tikz) ? at(bundle.files.tikz) : '',
+    tikzPath: !printAsPdf && usableTikz(bundle.files.tikz) ? at(bundle.files.tikz) : '',
     variantPdfPaths,
     variantTikzPaths,
     contentHash,

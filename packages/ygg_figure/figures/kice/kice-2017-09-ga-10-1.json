@@ -1,0 +1,173 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2017-09-ga-10-1",
+  "kind": "illustration",
+  "tags": [
+    "number-card"
+  ],
+  "canvas": {
+    "width": 79.16,
+    "height": 20.74,
+    "origin": [
+      0,
+      20.74
+    ],
+    "unit": 1
+  },
+  "objects": [
+    {
+      "type": "use",
+      "id": "card1",
+      "part": "card_shadow",
+      "at": [
+        5.7211,
+        7.4755
+      ],
+      "rotate": 18,
+      "scale": 1.01,
+      "words": {
+        "n": "\\mathrm{A}"
+      },
+      "with": {
+        "pt": 18.4
+      },
+      "override": {
+        "shadow": {
+          "fill": 0.47
+        },
+        "edge": {
+          "width": 0.23
+        }
+      }
+    },
+    {
+      "type": "use",
+      "id": "card2",
+      "part": "card_shadow",
+      "at": [
+        19.5789,
+        14.9765
+      ],
+      "rotate": -16,
+      "scale": 1.01,
+      "words": {
+        "n": "\\mathrm{A}"
+      },
+      "with": {
+        "pt": 18.4
+      },
+      "override": {
+        "shadow": {
+          "fill": 0.47
+        },
+        "edge": {
+          "width": 0.23
+        }
+      }
+    },
+    {
+      "type": "use",
+      "id": "card3",
+      "part": "card_shadow",
+      "at": [
+        32.7162,
+        7.1365
+      ],
+      "rotate": 5,
+      "scale": 1.01,
+      "words": {
+        "n": "\\mathrm{A}"
+      },
+      "with": {
+        "pt": 18.4
+      },
+      "override": {
+        "shadow": {
+          "fill": 0.47
+        },
+        "edge": {
+          "width": 0.23
+        }
+      }
+    },
+    {
+      "type": "use",
+      "id": "card4",
+      "part": "card_shadow",
+      "at": [
+        46.0231,
+        15.2308
+      ],
+      "rotate": 17,
+      "scale": 1.01,
+      "words": {
+        "n": "\\mathrm{B}"
+      },
+      "with": {
+        "pt": 18.4
+      },
+      "override": {
+        "shadow": {
+          "fill": 0.47
+        },
+        "edge": {
+          "width": 0.23
+        }
+      }
+    },
+    {
+      "type": "use",
+      "id": "card5",
+      "part": "card_shadow",
+      "at": [
+        59.5842,
+        5.8228
+      ],
+      "rotate": -11,
+      "scale": 1.01,
+      "words": {
+        "n": "\\mathrm{B}"
+      },
+      "with": {
+        "pt": 18.4
+      },
+      "override": {
+        "shadow": {
+          "fill": 0.47
+        },
+        "edge": {
+          "width": 0.23
+        }
+      }
+    },
+    {
+      "type": "use",
+      "id": "card6",
+      "part": "card_shadow",
+      "at": [
+        73.103,
+        13.239
+      ],
+      "rotate": -19,
+      "scale": 1.01,
+      "words": {
+        "n": "\\mathrm{C}"
+      },
+      "with": {
+        "pt": 18.4
+      },
+      "override": {
+        "shadow": {
+          "fill": 0.47
+        },
+        "edge": {
+          "width": 0.23
+        }
+      }
+    }
+  ],
+  "library": [
+    "csat-illust"
+  ]
+}

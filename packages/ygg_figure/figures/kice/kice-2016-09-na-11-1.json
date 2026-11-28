@@ -1,0 +1,20 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2016-09-na-11-1",
+  "kind": "graph",
+  "tags": ["pdf-graph", "polyline-graph"],
+  "params": {"ox": 14.5646, "oy": 55.1866, "u": 28.5408},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 59.69, "height": 68.79, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-0.4904, 1.5585], "y": [-0.4504, 1.8548]},
+    {"type": "polyline", "points": [[0, "4/3"], [0.5, "4/3"], [1, 0]]},
+    {"type": "segment", "from": [0.5, 0], "to": [0.5, "4/3"], "line": "dashed"},
+    {"type": "label", "text": "a", "at": [0, 1.3333333333333333], "offset": [-1.7332, 0.0423]},
+    {"type": "label", "text": "\\dfrac{1}{2}", "at": [0.5, 0], "offset": [0.0211, -4.3542]},
+    {"type": "label", "text": "1", "at": [1, 0], "offset": [0, -2.2828]}
+  ],
+  "size": {"variant": "small"},
+  "label_nudge": {"axes:x": [-0.169, 0.169], "axes:y": [0.254, -0.169], "axes:origin": [-0.169, -0.169], "#4": [0.085, 0.0], "#5": [0.084, 0.423], "#6": [0.085, -0.169]}
+}

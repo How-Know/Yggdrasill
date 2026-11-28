@@ -1,0 +1,18 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2022-09-calculus-29-1",
+  "kind": "graph",
+  "tags": ["exp-log-curve", "single-function"],
+  "params": {"ox": 21.17, "oy": 48.7, "u": 7.574},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 62.44, "height": 63.71, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-2.66, 5.29], "y": [-1.85, 6.1]},
+    {"type": "function", "expr": "exp(x)+x", "domain": [-2.0, 1.478]},
+    {"type": "label", "text": "1", "at": [0, 1], "offset": [-1.55, 0.48]},
+    {"type": "label", "text": "f(x)\\!=\\!e^{x}\\!+\\!x", "at": [1.1, "exp(1.10)+1.10"], "offset": [0, 0], "dir": "E", "dist": 1.4}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"axes:x": [0.254, 0.0], "axes:y": [0.339, 0.085], "axes:origin": [-0.085, -0.085], "#3": [-0.085, 0.085]}
+}

@@ -1,0 +1,31 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2019-09-ga-19-1",
+  "kind": "graph",
+  "tags": ["points-on-curve", "polynomial-curve", "sector"],
+  "params": {"ox": 8.1332, "oy": 42.5234, "u": 16.3082},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 69.85, "height": 52.11, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-0.4887, 3.7641], "y": [-0.5667, 2.506]},
+    {"type": "point", "id": "O", "at": [0, 0]},
+    {"type": "arc", "center": "O", "radius": 1, "angles": [0, 90]},
+    {"type": "function", "id": "f", "expr": "(x-2)^2+1", "domain": [2, 3]},
+    {"type": "function", "id": "left", "expr": "(x-2)^2+1", "domain": [1.005, 2], "line": "main_dashed"},
+    {"type": "function", "id": "right", "expr": "(x-2)^2+1", "domain": [3, 3.13], "line": "main_dashed"},
+    {"type": "point", "id": "X", "at": ["cos(rad(63))", "sin(rad(63))"], "label": {"dir": "NE", "dist": 0.65}},
+    {"type": "point", "id": "Y", "at": [2.64, "(2.64-2)^2+1"], "label": {"dir": "N", "dist": 0.65}},
+    {"type": "segment", "from": "O", "to": "X", "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": "O", "to": "Y", "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [2, 0], "to": [2, 1], "line": "dashed"},
+    {"type": "segment", "from": [3, 0], "to": [3, 2], "line": "dashed"},
+    {"type": "label", "text": "1", "at": [-0.1063, 0.9985], "offset": [0, 0]},
+    {"type": "label", "text": "1", "at": [0.9938, -0.1459], "offset": [0, 0]},
+    {"type": "label", "text": "2", "at": [1.9938, -0.1459], "offset": [0, 0]},
+    {"type": "label", "text": "3", "at": [2.9938, -0.1459], "offset": [0, 0]},
+    {"type": "label", "text": "y\\!=\\!(x\\!-\\!2)^2\\!+\\!1", "at": [0.92, 2.18], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"axes:x": [-0.085, 0.169], "axes:origin": [-0.085, -0.338], "X": [-0.423, 0.762], "Y": [-0.677, 0.592], "#13": [0.169, 0.0], "#14": [0.169, 0.0], "#15": [0.169, 0.0], "#16": [0.169, 0.0]}
+}

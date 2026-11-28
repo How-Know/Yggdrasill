@@ -1,0 +1,26 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2022-09-common-13-1",
+  "kind": "plane",
+  "tags": ["semicircle", "circle-and-chords"],
+  "params": {"ox": 45.7087, "oy": 44.0639, "u": 42.9823, "c": 53, "d": 16},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 91.65, "height": 49.11, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "point", "id": "O", "at": [0, 0], "label": {"dir": "S", "dist": 0.65}},
+    {"type": "point", "id": "A", "at": [-1, 0], "label": {"dir": "S", "dist": 0.65}},
+    {"type": "point", "id": "B", "at": [1, 0], "label": {"dir": "S", "dist": 0.65}},
+    {"type": "arc", "id": "rim", "center": "O", "radius": 1, "angles": [0, 180]},
+    {"type": "on", "id": "C", "of": "rim", "angle": "c", "label": {"dir": "NE", "dist": 0.7}},
+    {"type": "on", "id": "D", "of": "rim", "angle": "d", "label": {"dir": "E", "dist": 0.7}},
+    {"type": "segment", "id": "chord", "from": "A", "to": "D", "draw": true, "width": 0.17},
+    {"type": "segment", "id": "ray", "from": "O", "to": "C", "draw": true},
+    {"type": "intersect", "id": "E", "of": ["chord", "ray"], "near": [0.2, 0.2], "label": {"dir": "SE", "dist": 0.7}},
+    {"type": "polyline", "points": ["A", "C", "D"], "line": "thin"},
+    {"type": "segment", "from": "A", "to": "B"},
+    {"type": "angle", "at": "E", "from": "C", "to": "A", "radius": 2, "label": {"text": "\\dfrac{3}{4}\\pi", "dist": 3.75}}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"O": [0.085, -0.085], "A": [-0.169, -0.085], "B": [0.169, -0.169], "C": [-0.762, -0.254], "D": [0.169, -0.085], "E": [-0.169, -0.423], "#12": [-0.592, 2.454]}
+}

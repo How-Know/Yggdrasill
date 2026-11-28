@@ -1,0 +1,189 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2017-09-ga-15-1",
+  "kind": "graph",
+  "tags": [
+    "points-on-curve",
+    "polynomial-curve",
+    "triangle-on-graph"
+  ],
+  "params": {
+    "ox": 8.2558,
+    "oy": 51.4733,
+    "u": 40.7049
+  },
+  "fit": [
+    "ox",
+    "oy",
+    "u"
+  ],
+  "canvas": {
+    "width": 57.79,
+    "height": 59.52,
+    "origin": [
+      "ox",
+      "oy"
+    ],
+    "unit": "u"
+  },
+  "objects": [
+    {
+      "type": "axes",
+      "id": "axes",
+      "x": [
+        -0.1969,
+        1.2172
+      ],
+      "y": [
+        -0.1799,
+        1.232
+      ]
+    },
+    {
+      "type": "function",
+      "id": "f",
+      "expr": "1-x^2",
+      "domain": [
+        0,
+        1
+      ]
+    },
+    {
+      "type": "point",
+      "id": "O",
+      "at": [
+        0,
+        0
+      ]
+    },
+    {
+      "type": "point",
+      "id": "A",
+      "at": [
+        0,
+        1
+      ],
+      "label": {
+        "dir": "W",
+        "dist": 0.65
+      }
+    },
+    {
+      "type": "on",
+      "id": "P",
+      "of": "f",
+      "x": 0.5,
+      "label": {
+        "dir": "NE",
+        "dist": 0.65
+      }
+    },
+    {
+      "type": "foot",
+      "id": "H",
+      "from": "P",
+      "to": [
+        "O",
+        "A"
+      ],
+      "label": {
+        "dir": "W",
+        "dist": 0.65
+      }
+    },
+    {
+      "type": "polyline",
+      "points": [
+        "A",
+        "P",
+        "O"
+      ],
+      "line": "thin"
+    },
+    {
+      "type": "segment",
+      "from": "P",
+      "to": "H",
+      "line": "thin"
+    },
+    {
+      "type": "right_angle",
+      "at": "H",
+      "from": "A",
+      "to": "P",
+      "size": 1.5
+    },
+    {
+      "type": "angle",
+      "at": "P",
+      "from": "A",
+      "to": "H",
+      "radius": 2.8,
+      "label": {
+        "text": "\\theta_1",
+        "dist": 9.5
+      }
+    },
+    {
+      "type": "angle",
+      "at": "P",
+      "from": "H",
+      "to": "O",
+      "radius": 3.3,
+      "label": {
+        "text": "\\theta_2",
+        "dist": 5.05
+      }
+    },
+    {
+      "type": "label",
+      "text": "y=1-x^2",
+      "at": [
+        0.954,
+        0.6106
+      ],
+      "offset": [
+        0,
+        0
+      ]
+    }
+  ],
+  "size": {
+    "variant": "small"
+  },
+  "label_nudge": {
+    "axes:x": [
+      -0.847,
+      0.085
+    ],
+    "axes:y": [
+      0.593,
+      -1.017
+    ],
+    "axes:origin": [
+      0.169,
+      -0.339
+    ],
+    "A": [
+      -0.085,
+      -0.508
+    ],
+    "P": [
+      0.085,
+      0.254
+    ],
+    "H": [
+      -0.085,
+      0.678
+    ],
+    "#11": [
+      -0.169,
+      0.508
+    ]
+  },
+  "snap_skip": [
+    "#10",
+    "#11"
+  ]
+}

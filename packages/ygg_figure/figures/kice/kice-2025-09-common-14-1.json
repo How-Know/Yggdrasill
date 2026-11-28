@@ -1,0 +1,27 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2025-09-common-14-1",
+  "kind": "graph",
+  "tags": ["triangle-on-graph", "trig-curve", "area-between"],
+  "params": {"ox": 10.3769, "oy": 42.1846, "u": 15.6051, "k": 0.9622504486493763, "p": 1.7320508075688772},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 92.07, "height": 81.07, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-0.6329, 5.1938], "y": [-2.4584, 2.5752]},
+    {"type": "function", "id": "first", "expr": "tan(x/k)", "domain": [0, 1.12]},
+    {"type": "function", "id": "second", "expr": "tan(x/k)", "domain": [1.856, 4.14]},
+    {"type": "point", "id": "O", "at": [0, 0]},
+    {"type": "point", "id": "P", "at": [0, "p"], "label": {"dir": "NW", "dist": 0.65}},
+    {"type": "point", "id": "A", "at": ["k*pi/3", "p"], "label": {"dir": "NW", "dist": 0.65}},
+    {"type": "point", "id": "B", "at": ["4*k*pi/3", "p"], "label": {"dir": "NE", "dist": 0.65}},
+    {"type": "point", "id": "C", "at": ["2*k*pi/3", "-p"], "label": {"dir": "SE", "dist": 0.65}},
+    {"type": "fill", "path": ["O", "B", "C"], "shade": 0.83},
+    {"type": "polygon", "points": ["O", "B", "C"]},
+    {"type": "segment", "from": [-0.64, "p"], "to": [5.1, "p"], "line": "thin", "width": 0.285},
+    {"type": "segment", "from": [-0.64, "-p"], "to": [5.1, "-p"], "line": "thin", "width": 0.285},
+    {"type": "label", "text": "y=f(x)", "at": [4.5707, 2.3512], "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"axes:x": [-0.085, -0.085], "axes:y": [0.339, -0.424], "axes:origin": [-0.085, -0.169], "P": [-0.169, 0.678], "A": [-0.085, 0.508], "B": [1.186, 0.593], "C": [-0.339, -0.678], "#13": [1.271, 0.085]}
+}

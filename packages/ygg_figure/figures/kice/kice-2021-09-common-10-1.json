@@ -1,0 +1,26 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2021-09-common-10-1",
+  "kind": "graph",
+  "tags": ["triangle-on-graph", "trig-curve", "area-between"],
+  "params": {"ox": 8.1725, "oy": 38.6571, "u": 9.2083, "a": 2.5, "b": 0.5},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 84.03, "height": 62.31, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-0.8399, 8.1957], "y": [-2.5104, 3.9917]},
+    {"type": "point", "id": "O", "at": [0, 0]},
+    {"type": "point", "id": "A", "at": ["1/(2*b)", "a"]},
+    {"type": "point", "id": "B", "at": ["5/(2*b)", "a"]},
+    {"type": "fill", "path": ["O", "A", "B"], "shade": 0.79},
+    {"type": "function", "id": "f", "expr": "a*sin(b*pi*x)", "domain": [0, "3/b"]},
+    {"type": "polygon", "points": ["O", "A", "B"]},
+    {"type": "segment", "from": [-0.84, "a"], "to": [8, "a"]},
+    {"type": "label", "text": "\\mathrm{A}", "at": [1, 2.5], "offset": [-0.0297, 2.2565]},
+    {"type": "label", "text": "\\mathrm{B}", "at": [5, 2.5], "offset": [-0.1059, 2.2565]},
+    {"type": "label", "text": "y=a", "at": [7.4988, 2.7503], "offset": [0, 0]},
+    {"type": "label", "text": "y=a\\sin{b\\pi x}", "at": [6.9082, 1.3013], "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"axes:x": [-0.254, 0.254], "axes:y": [0.339, -0.254], "axes:origin": [-0.17, -0.678], "#9": [0.17, -0.085], "#10": [0.085, -0.085], "#12": [-0.678, 0.0]}
+}

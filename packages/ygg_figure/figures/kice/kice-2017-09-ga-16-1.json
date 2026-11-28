@@ -1,0 +1,22 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2017-09-ga-16-1",
+  "kind": "graph",
+  "tags": ["curve-and-circle", "exp-log-curve"],
+  "params": {"ox": 9.1174, "oy": 25.0584, "u": 15.0858},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 61.81, "height": 49.57, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-0.5766, 3.4595], "y": [-1.5997, 1.5234]},
+    {"type": "function", "id": "f", "expr": "ln(x)/ln(4)", "domain": [0.113, 3.25]},
+    {"type": "circle", "center": [1.25, 0], "radius": "sqrt(13)/4"},
+    {"type": "point", "id": "P", "at": [2, 0.5], "label": {"dir": "NE", "dist": 0.65}},
+    {"type": "point", "id": "Q", "at": [0.5, -0.5], "label": {"dir": "SE", "dist": 0.65}},
+    {"type": "segment", "from": "Q", "to": "P", "line": "thin"},
+    {"type": "label", "text": "y=\\log_a{x}", "at": [2.9415, 1.0357], "offset": [0, 0]},
+    {"type": "label", "text": "\\left(x-\\dfrac{5}{4}\\right)^2+y^2=\\dfrac{13}{16}", "at": [2.3646, -1.1484], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"axes:y": [0.509, -0.17], "axes:origin": [0.085, -0.254], "P": [-0.678, 0.848], "Q": [-1.696, -1.95], "#7": [-0.763, 0.085]}
+}

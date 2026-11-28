@@ -1,0 +1,24 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2023-09-probstats-24-1",
+  "kind": "plane",
+  "tags": ["rectangular-grid"],
+  "canvas": {"width": 71.97, "height": 31.33, "origin": [4.3654, 28.566], "unit": 1},
+  "objects": [
+    {"type": "segment", "from": [0, 0], "to": [0, "2*dy"]},
+    {"type": "segment", "from": ["1*dx", 0], "to": ["1*dx", "2*dy"]},
+    {"type": "segment", "from": ["2*dx", 0], "to": ["2*dx", "2*dy"]},
+    {"type": "segment", "from": ["3*dx", 0], "to": ["3*dx", "2*dy"]},
+    {"type": "segment", "from": ["4*dx", 0], "to": ["4*dx", "2*dy"]},
+    {"type": "segment", "from": [0, 0], "to": ["4*dx", 0]},
+    {"type": "segment", "from": [0, "1*dy"], "to": ["4*dx", "1*dy"]},
+    {"type": "segment", "from": [0, "2*dy"], "to": ["4*dx", "2*dy"]},
+    {"type": "point", "id": "A", "at": [0, 0], "dot": "filled", "label": {"dir": "W", "dist": 1}},
+    {"type": "point", "id": "B", "at": ["4*dx", "2*dy"], "dot": "filled", "label": {"dir": "E", "dist": 1}},
+    {"type": "point", "id": "P", "at": ["3*dx", "1*dy"], "dot": "filled", "label": {"dir": "SE", "dist": 1}}
+  ],
+  "size": {"variant": "medium"},
+  "params": {"dx": 15.7876, "dy": 12.842},
+  "label_nudge": {"A": [0.17, -0.085], "B": [0.254, -0.085], "P": [0.254, -0.509]}
+}

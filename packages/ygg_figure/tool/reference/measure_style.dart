@@ -10,15 +10,18 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:ygg_figure/src/io/reference_catalog.dart';
 import 'package:ygg_figure/src/raster/gray_map.dart';
 
 void main(List<String> args) {
   final root = Directory.current.path;
-  final manifest = jsonDecode(File(p.join(root, 'reference', 'manifest.json')).readAsStringSync()) as Map;
-  final kinds = (jsonDecode(File(p.join(root, 'reference', 'kinds.json')).readAsStringSync()) as Map)['kinds'] as Map;
+  final monthArg = _arg(args, '--kice-month');
+  final month = monthArg == null ? null : int.parse(monthArg);
+  final idArg = _arg(args, '--id');
+  final manifest = jsonDecode(File(referenceCatalog('manifest', id: idArg, kiceMonth: month)).readAsStringSync()) as Map;
+  final kinds = (jsonDecode(File(referenceCatalog('kinds', id: idArg, kiceMonth: month)).readAsStringSync()) as Map)['kinds'] as Map;
   final yearArg = _arg(args, '--year');
   final kindArg = (_arg(args, '--kinds') ?? 'plane,graph,solid,solid_graph').split(',').toSet();
-  final idArg = _arg(args, '--id');
 
   for (final f in (manifest['figures'] as List).cast<Map>()) {
     final id = f['id'] as String;

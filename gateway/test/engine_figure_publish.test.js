@@ -108,6 +108,19 @@ test('files go under academy/question/index/content hash, and the record points 
   );
 });
 
+test('a PDF print selection keeps all source files and uses the sized vector PDF', () => {
+  const direct = planEngineFigurePublish(inputs());
+  const pdf = planEngineFigurePublish(inputs({ printAsPdf: true }));
+  assert.deepEqual(pdf.uploads, direct.uploads);
+  assert.deepEqual(pdf.warnings, []);
+  assert.ok(!pdf.record.tikz_path);
+  assert.ok(pdf.record.variants.every(v => v.pdf_path && !v.tikz_path));
+  const [parsed] = parseEngineFigures({ engine_figures: [pdf.record] });
+  const selected = pickEngineFigureVariant(parsed, { format: 'assignment', position: 'below-choices' });
+  assert.equal(selected.pdfPath, direct.record.variants[0].pdf_path);
+  assert.ok(!selected.tikzPath);
+});
+
 test('a changed figure gets a new place, the same figure the same place', () => {
   const first = planEngineFigurePublish(inputs());
   const again = planEngineFigurePublish(inputs());

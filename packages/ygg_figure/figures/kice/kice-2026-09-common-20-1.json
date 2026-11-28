@@ -1,0 +1,26 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2026-09-common-20-1",
+  "kind": "graph",
+  "tags": ["trig-curve", "points-on-curve"],
+  "params": {"ox": 9.6465, "oy": 28.3361, "u": 12.8756, "k": 1.3763819204711738},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 101.39, "height": 53.13, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-0.7169, 7.1161], "y": [-1.8897, 2.0582]},
+    {"type": "function", "id": "f", "expr": "sin(x)", "domain": [0, "2*pi"]},
+    {"type": "function", "id": "g", "expr": "-k*cos(x)", "domain": [0, "2*pi"]},
+    {"type": "point", "id": "A", "at": ["7*pi/10", "sin(7*pi/10)"], "label": {"dir": "N", "dist": 0.65}},
+    {"type": "point", "id": "B", "at": ["17*pi/10", "-sin(7*pi/10)"], "label": {"dir": "SE", "dist": 0.65}},
+    {"type": "point", "id": "C", "at": ["13*pi/10", "sin(7*pi/10)"], "label": {"dir": "N", "dist": 0.65}},
+    {"type": "point", "id": "D", "at": ["3*pi/10", "-sin(7*pi/10)"], "label": {"dir": "SE", "dist": 0.65}},
+    {"type": "segment", "from": [-0.71, "A.y"], "to": [6.98, "A.y"]},
+    {"type": "segment", "from": [-0.71, "B.y"], "to": [6.98, "B.y"]},
+    {"type": "label", "text": "2\\pi", "at": [6.4466, -0.1909], "offset": [0, 0]},
+    {"type": "label", "text": "y=f(x)", "at": [0.9321, 1.2339], "offset": [0, 0]},
+    {"type": "label", "text": "y=g(x)", "at": [4.1775, 1.4714], "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"axes:x": [-0.592, 0.169], "axes:y": [0.339, -0.254], "axes:origin": [0.0, -0.085], "A": [-0.423, 1.185], "B": [-1.862, -1.269], "C": [0.762, 0.508], "D": [-0.254, -0.846], "#10": [-0.254, 0.339], "#11": [-0.423, -0.085], "#12": [-0.423, 0.169]}
+}

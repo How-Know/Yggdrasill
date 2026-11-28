@@ -1,0 +1,26 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2024-09-geometry-29-1",
+  "kind": "graph",
+  "tags": ["two-conics", "parabola", "hyperbola", "conic-focus-triangle"],
+  "params": {"ox": 49.0484, "oy": 54.2839, "u": 5.4509, "c": 4},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 105.83, "height": 67.52, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-8.9081, 10.284], "y": [-2.3475, 9.5688]},
+    {"type": "parametric", "id": "hl", "var": "s", "t": [-2.35, 7.21], "x": "-3*sqrt(1+s^2/7)", "y": "s"},
+    {"type": "parametric", "id": "hr", "var": "s", "t": [-2.35, 7.71], "x": "3*sqrt(1+s^2/7)", "y": "s"},
+    {"type": "parametric", "id": "para", "var": "s", "t": [-2.35, 7.75], "x": "2+s^2/8", "y": "s"},
+    {"type": "point", "id": "F", "at": [4, 0], "label": {"dir": "S", "dist": 0.65}, "dot": "small"},
+    {"type": "point", "id": "Fl", "at": [-4, 0], "dot": "small"},
+    {"type": "label", "at": "Fl", "text": "\\mathrm{F}'", "dir": "SW", "dist": 0.65},
+    {"type": "intersect", "id": "P", "of": ["hr", "para"], "near": [9, 7.48], "label": {"dir": "SE", "dist": 0.65}},
+    {"type": "point", "id": "H", "at": [0, "P.y"], "label": {"dir": "W", "dist": 0.65}},
+    {"type": "polyline", "points": ["P", "H", "F"], "line": "main"},
+    {"type": "right_angle", "at": "H", "from": "P", "to": [0, 8], "size": 1.5},
+    {"type": "label", "text": "C", "at": [-7.9658, 7.1588], "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"axes:y": [0.339, -0.339], "axes:origin": [0.0, -0.085], "F": [0.0, -1.102], "#7": [2.034, -0.932], "P": [-0.169, -0.763], "H": [-0.424, -0.424], "#12": [0.339, -0.085]}
+}

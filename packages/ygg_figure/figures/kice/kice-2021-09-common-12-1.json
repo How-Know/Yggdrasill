@@ -1,0 +1,138 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2021-09-common-12-1",
+  "kind": "plane",
+  "tags": [
+    "triangle-in-circle",
+    "quadrilateral-in-circle"
+  ],
+  "params": {
+    "ox": 34.3516,
+    "oy": 34.4446,
+    "u": 6.363,
+    "r": 5.291502622129181
+  },
+  "fit": [
+    "ox",
+    "oy",
+    "u"
+  ],
+  "canvas": {
+    "width": 68.58,
+    "height": 68.75,
+    "origin": [
+      "ox",
+      "oy"
+    ],
+    "unit": "u"
+  },
+  "objects": [
+    {
+      "type": "circle",
+      "id": "c",
+      "center": [
+        0,
+        0
+      ],
+      "radius": "r"
+    },
+    {
+      "type": "on",
+      "id": "A",
+      "of": "c",
+      "angle": 131,
+      "label": {
+        "dir": "NW",
+        "dist": 0.7
+      }
+    },
+    {
+      "type": "on",
+      "id": "B",
+      "of": "c",
+      "angle": 210,
+      "label": {
+        "dir": "SW",
+        "dist": 0.7
+      }
+    },
+    {
+      "type": "on",
+      "id": "C",
+      "of": "c",
+      "angle": 330,
+      "label": {
+        "dir": "E",
+        "dist": 0.7
+      }
+    },
+    {
+      "type": "on",
+      "id": "D",
+      "of": "c",
+      "angle": "210+2*deg(asin(2*sqrt(7)/7))",
+      "label": {
+        "dir": "SE",
+        "dist": 0.7
+      }
+    },
+    {
+      "type": "polygon",
+      "points": [
+        "A",
+        "B",
+        "C"
+      ],
+      "line": "main"
+    },
+    {
+      "type": "polyline",
+      "points": [
+        "B",
+        "D",
+        "C"
+      ],
+      "line": "main"
+    },
+    {
+      "type": "angle",
+      "at": "A",
+      "from": "B",
+      "to": "C",
+      "radius": 3.35,
+      "label": {
+        "text": "\\dfrac{\\pi}{3}",
+        "dist": 7.75
+      }
+    }
+  ],
+  "size": {
+    "variant": "medium"
+  },
+  "label_nudge": {
+    "A": [
+      0,
+      0.423
+    ],
+    "B": [
+      0.169,
+      0.423
+    ],
+    "C": [
+      -0.169,
+      -1.185
+    ],
+    "D": [
+      -0.169,
+      -0.169
+    ],
+    "#8": [
+      -1,
+      -0.35
+    ]
+  },
+  "snap_skip": [
+    "#8"
+  ]
+}

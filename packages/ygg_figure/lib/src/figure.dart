@@ -49,13 +49,67 @@ class CurveEnt extends Ent {
   final List<List<double>> params;
 }
 
+/// 여러 그림이 함께 쓰는 부품 묶음(이름 → 부품들). 그림 파일이 "library" 에 묶음 이름을 적으면 그 안의 부품을
+/// 자기 "parts" 처럼 쓸 수 있다. 엔진은 파일을 읽지 않으므로, 묶음은 쓰는 쪽(명령줄 도구 등)이 미리 넣어 둔다.
+final _partLibraries = <String, Map<String, dynamic>>{};
+
+/// 부품 묶음을 넣어 둔다. [parts] 는 그림 파일의 "parts" 와 같은 모양(부품 이름 → 요소 목록)이다.
+void registerPartLibrary(String name, Map<String, dynamic> parts) => _partLibraries[name] = parts;
+
+/// 부품 묶음에서 가져다 쓴 부품을 그림 파일 안("parts")에 옮겨 적은 사본. 묶음을 쓰지 않는 그림은 그대로 돌려준다.
+///
+/// 이렇게 적은 파일은 부품 묶음 없이도 똑같이 그려진다(실서비스에 올리는 그림 파일에 쓴다).
+Map<String, dynamic> withLibraryParts(Map<String, dynamic> doc) {
+  final wanted = doc['library'];
+  final libs = wanted is List ? wanted : [if (wanted is String) wanted];
+  if (libs.isEmpty) return doc;
+  final own = (doc['parts'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+  final taken = <String, dynamic>{};
+  void see(dynamic objects) {
+    if (objects is! List) return;
+    for (final o in objects) {
+      if (o is! Map || o['type'] != 'use') continue;
+      final name = '${o['part']}';
+      if (own.containsKey(name)) {
+        final part = own[name];
+        if (!taken.containsKey('=$name')) {
+          taken['=$name'] = true;
+          see(part is Map ? part['objects'] : part);
+        }
+        continue;
+      }
+      if (taken.containsKey(name)) continue;
+      for (final lib in libs) {
+        final parts = _partLibraries['$lib'];
+        if (parts == null) throw FigureError('부품 묶음 "$lib" 을(를) 읽어 두지 않았습니다');
+        final part = parts[name];
+        if (part == null) continue;
+        taken[name] = part;
+        see(part is Map ? part['objects'] : part);
+        break;
+      }
+    }
+  }
+
+  see(doc['objects']);
+  taken.removeWhere((key, _) => key.startsWith('='));
+  return {
+    for (final e in doc.entries)
+      if (e.key != 'library' && e.key != 'parts') e.key: e.value,
+    'parts': {...own, ...taken},
+  };
+}
+
 /// 그림 파일(JSON)을 읽어 관계를 풀고, 그릴 조각 목록([Scene])을 만든다.
 ///
-/// 같은 파일·같은 판이면 언제나 같은 결과를 낸다(시각·난수 등을 쓰지 않는다).
+/// 같은 파일·같은 판·같은 부품 묶음이면 언제나 같은 결과를 낸다(시각·난수 등을 쓰지 않는다).
 ///
 /// [scale] 은 도형의 배율이다. 도형(점·선·곡선의 자리)과 그림판만 커지거나 작아지고,
 /// 글자 크기·선 굵기·점 크기·글자와 도형 사이 간격은 그대로다. 같은 그림을 다른 크기로
 /// 실어도 그림 속 글자가 본문과 같은 크기로 남게 하는 데 쓴다.
+///
+/// 삽화("kind": "illustration")만은 통째로 커지거나 작아진다. 카드 위의 숫자나 주머니의 선은 그 물건의
+/// 일부라서, 물건만 커지고 숫자가 그대로면 그림이 달라지기 때문이다.
 Scene buildFigure(Map<String, dynamic> doc, {Map<String, double>? params, double scale = 1}) {
   if (!(scale > 0) || scale.isInfinite) throw FigureError('배율은 0보다 커야 합니다');
   return _Builder(doc, params, scale).build();
@@ -75,11 +129,11 @@ FigureLayout layoutFigure(Map<String, dynamic> doc, {Map<String, double>? params
   };
   return FigureLayout(
     scene: scene,
-    origin: b._shift,
-    unit: b._baseUnit,
+    origin: b._shift * b._whole,
+    unit: b._baseUnit * b._whole,
     points: {
       for (final e in b.ents.entries)
-        if (e.value is PointEnt && top.contains(e.key)) e.key: b.mm((e.value as PointEnt).p) + b._shift,
+        if (e.value is PointEnt && top.contains(e.key)) e.key: (b.mm((e.value as PointEnt).p) + b._shift) * b._whole,
     },
   );
 }
@@ -111,7 +165,10 @@ Map<String, double> figureParams(Map<String, dynamic> doc) {
 const _compass = {'E': 0.0, 'NE': 45.0, 'N': 90.0, 'NW': 135.0, 'W': 180.0, 'SW': 225.0, 'S': 270.0, 'SE': 315.0};
 
 class _Builder {
-  _Builder(this.doc, Map<String, double>? override, this.scale) : style = FigureStyle.byName(doc['style'] as String?) {
+  _Builder(this.doc, Map<String, double>? override, double scale)
+      : style = FigureStyle.byName(doc['style'] as String?),
+        scale = doc['kind'] == 'illustration' ? 1 : scale,
+        _whole = doc['kind'] == 'illustration' ? scale : 1 {
     params.addAll(figureParams(doc));
     if (override != null) params.addAll(override);
   }
@@ -121,6 +178,9 @@ class _Builder {
 
   /// 도형의 배율. 수학 단위의 길이와 그림판에만 곱한다.
   final double scale;
+
+  /// 그림 전체의 배율(삽화에만 쓴다). 다 그린 뒤에 선 굵기·글자 크기까지 통째로 곱한다.
+  final double _whole;
   final params = <String, double>{};
   final ents = <String, Ent>{};
   final items = <SceneItem>[];
@@ -136,10 +196,18 @@ class _Builder {
   // 지금 그리는 부품의 자리: 배율, 돌린 각(라디안, 반시계), 부품 원점의 자리(원점 기준 mm).
   double _tScale = 1, _tRot = 0;
   P _tOff = const P(0, 0);
+
+  // 지금 그리는 부품을 가로·세로로 따로 늘린 배율(부품 자기 좌표 기준, 돌리기 전에 곱한다).
+  double _tSx = 1, _tSy = 1;
+
+  // 선 굵기·글자 크기에 곱할 배율. 통째로 커지는 부품("whole": true) 안에서만 부품 배율을 따라간다.
+  double _tLine = 1;
+  bool _tWhole = false;
   String _keyPrefix = '';
   int _depth = 0;
   double? width, height, ox, oy;
   List<P>? proj;
+  Expr? sectionScale;
 
   /// 원점 기준 mm → 그림판 위 자리로 옮긴 양([build] 뒤에 정해진다).
   P _shift = const P(0, 0);
@@ -198,6 +266,13 @@ class _Builder {
   P project(List<double> c) {
     final m = proj;
     if (m == null) throw FigureError('공간 좌표를 쓰려면 projection 이 있어야 합니다', _current);
+    final scaleAtX = sectionScale;
+    if (scaleAtX != null) {
+      // 단면의 실제 y, z와 길이 관계를 보존하면서 종이 위의 깊이만 조절한다.
+      final s = scaleAtX.eval((name) => name == 'x' ? c[0] : _lookup(name));
+      if (!s.isFinite || s <= 0) throw FigureError('단면의 투영 배율은 양수여야 합니다', _current);
+      return m[0] * c[0] + (m[1] * c[1] + m[2] * c[2]) * s;
+    }
     return m[0] * c[0] + m[1] * c[1] + m[2] * c[2];
   }
 
@@ -227,7 +302,8 @@ class _Builder {
 
   /// 수학 좌표 → 원점 기준 mm(y 는 아래로).
   P mm(P m) {
-    final q = (_tRot == 0 ? m : m.rotate(_tRot)) * unit;
+    final s = (_tSx == 1 && _tSy == 1) ? m : P(m.x * _tSx, m.y * _tSy);
+    final q = (_tRot == 0 ? s : s.rotate(_tRot)) * unit;
     return P(q.x, -q.y) + _tOff;
   }
 
@@ -239,7 +315,8 @@ class _Builder {
     var x0 = double.infinity, y0 = double.infinity, x1 = -double.infinity, y1 = -double.infinity;
     for (final c in [P(-ox!, -oy!), P(width! - ox!, -oy!), P(width! - ox!, height! - oy!), P(-ox!, height! - oy!)]) {
       final d = c - _tOff;
-      final m = P(d.x, -d.y).rotate(-_tRot) * (1 / unit);
+      final r = P(d.x, -d.y).rotate(-_tRot) * (1 / unit);
+      final m = P(r.x / _tSx, r.y / _tSy);
       x0 = math.min(x0, m.x);
       y0 = math.min(y0, m.y);
       x1 = math.max(x1, m.x);
@@ -266,6 +343,8 @@ class _Builder {
     if (projection is Map) {
       P axis(String k) => P(n((projection[k] as List)[0]), n((projection[k] as List)[1]));
       proj = [axis('x'), axis('y'), axis('z')];
+      final expression = projection['section_scale'];
+      if (expression != null) sectionScale = Expr.parse(expression.toString());
     }
 
     final objects = (doc['objects'] as List? ?? const []).cast<Map>();
@@ -315,14 +394,28 @@ class _Builder {
     final placed = <SceneItem>[
       for (final it in items)
         switch (it) {
-          PathItem() => PathItem(it.path.map((p) => p + shift), stroke: it.stroke, fill: it.fill, layer: it.layer, source: it.source),
-          TextItem() => TextItem(it.pos + shift, it.tex,
-              anchorDeg: it.anchorDeg, sizePt: it.sizePt, background: it.background, raw: it.raw, source: it.source, key: it.key),
+          PathItem() => it.moved((p) => p + shift),
+          TextItem() => it.movedTo(it.pos + shift),
         },
     ];
     // 같은 층 안에서는 파일에 적힌 순서를 지킨다.
     final order = {for (var i = 0; i < placed.length; i++) placed[i]: i};
     placed.sort((a, b) => a.layer != b.layer ? a.layer.compareTo(b.layer) : order[a]!.compareTo(order[b]!));
+    if (_whole != 1) {
+      return Scene(
+        width: _r(w * _whole),
+        height: _r(h * _whole),
+        items: [
+          for (final it in placed)
+            switch (it) {
+              PathItem() => it.scaled(_whole),
+              TextItem() => it.scaled(_whole),
+            },
+        ],
+        style: style.name,
+        engine: engineVersion,
+      );
+    }
     return Scene(width: _r(w), height: _r(h), items: placed, style: style.name, engine: engineVersion);
   }
 
@@ -490,6 +583,24 @@ class _Builder {
         items.add(PathItem(_tracePath(o['path'] as List, close: true).map(mm), fill: gray, layer: 0, source: id));
       case 'path':
         _draw(o, _tracePath(o['path'] as List, close: o['close'] == true), 'main');
+      case 'shape':
+        // 원본을 본떠 얻은 조각(삽화 부품). 고리 여러 개를 한 번에 칠하고 안쪽 고리는 구멍으로 둔다.
+        //   선은 따로 적을 때만 긋는다.
+        var shape = _shapePath(o['d'] as String? ?? '').map(mm);
+        // 종이 위에서 비켜 놓기("cast": [오른쪽, 위] mm): 부품을 돌려도 같은 쪽으로 떨어지는 그림자에 쓴다.
+        final cast = o['cast'] as List?;
+        if (cast != null) {
+          final by = P(n(cast[0]), -n(cast[1])) * _tLine;
+          shape = shape.map((p) => p + by);
+        }
+        final fill = o['fill'];
+        if (fill != null && fill != false) {
+          items.add(PathItem(shape, fill: _gray(fill), evenOdd: true, layer: nOr(o['fill_layer'], 0).round(), source: id));
+        }
+        final stroke = _stroke(o, 'none');
+        if (stroke != null) items.add(PathItem(shape, stroke: stroke, layer: nOr(o['layer'], 20).round(), source: id));
+      case 'shade':
+        _shade(o);
 
       // ---- 표시 ----
       case 'axes':
@@ -521,7 +632,7 @@ class _Builder {
   /// 부품 안의 점·선은 부품 자기 좌표로 풀고, 그릴 때만 자리를 옮긴다. 그래서 부품 밖의 요소는 부품 안의 점을 쓸 수 없다.
   void _use(Map<String, dynamic> o) {
     final name = o['part'];
-    final raw = (doc['parts'] as Map?)?[name];
+    final raw = (doc['parts'] as Map?)?[name] ?? _libraryPart(name);
     final list = raw is Map ? raw['objects'] : raw;
     if (list is! List) throw FigureError('부품 "$name" 을(를) 찾을 수 없습니다', _current);
     if (_depth >= 8) throw FigureError('부품이 너무 깊이 겹쳤습니다(자기 자신을 부르고 있는지 확인하세요)', _current);
@@ -534,12 +645,32 @@ class _Builder {
     final count = nOr(o['count'], 1).round(), from = nOr(o['from'], 1).round();
     final index = o['index'] as String? ?? 'k';
     final given = (o['with'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+    final givenWords = (o['words'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
     final override = (o['override'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+    // 가로·세로를 따로 늘린다(시험지가 같은 삽화를 문항마다 다른 비율로 늘려 싣는 것을 그대로 따라가는 데 쓴다).
+    final stretch = o['stretch'] as List?;
+    final sx = stretch == null ? 1.0 : n(stretch[0], '가로 배율'), sy = stretch == null ? 1.0 : n(stretch[1], '세로 배율');
+    if ((_tSx != 1 || _tSy != 1) && (rot != 0 || stepRot != 0)) {
+      throw FigureError('가로·세로를 따로 늘린 부품 안에서는 부품을 돌릴 수 없습니다', _current);
+    }
+
+    // 통째로 커지는 부품("whole": true): 부품을 키우면 선 굵기와 글자도 함께 커진다. 그 안에 든 부품도 따라간다.
+    // 적지 않으면 여느 그림처럼 모양만 커지고 선 굵기·글자는 그대로다.
+    final savedWhole = _tWhole;
+    final whole = savedWhole || (raw is Map && raw['whole'] == true) || o['whole'] == true;
+    // 그리는 순서를 통째로 올린다(서로 가리는 물건: 앞의 공이 뒤의 공의 테두리와 숫자를 덮는다).
+    final raise = nOr(o['z'], 0).round();
+    final firstItem = items.length;
 
     final savedEnts = Map<String, Ent>.of(ents), savedParams = Map<String, double>.of(params);
-    final savedScale = _tScale, savedRot = _tRot, savedOff = _tOff;
+    final savedScale = _tScale, savedRot = _tRot, savedOff = _tOff, savedSx = _tSx, savedSy = _tSy, savedLine = _tLine;
     final savedPrefix = _keyPrefix, savedKey = _key, savedCurrent = _current;
-    final values = <String, double>{for (final e in given.entries) e.key: n(e.value, '부품에 넘기는 값')};
+    // 부품이 정해 둔 기본값("defaults", 예: 숫자 크기) 위에, 쓰는 쪽이 넘긴 값을 덮는다.
+    final defaults = raw is Map ? (raw['defaults'] as Map?)?.cast<String, dynamic>() : null;
+    final values = <String, double>{
+      for (final e in (defaults ?? const <String, dynamic>{}).entries) e.key: n(e.value, '부품의 기본값'),
+      for (final e in given.entries) e.key: n(e.value, '부품에 넘기는 값'),
+    };
     _depth++;
     try {
       for (var i = 0; i < count; i++) {
@@ -549,13 +680,23 @@ class _Builder {
         _tScale = savedScale;
         _tRot = savedRot;
         _tOff = savedOff;
+        _tSx = savedSx;
+        _tSy = savedSy;
         final off = mm(origin);
         _tOff = off;
         _tScale = savedScale * s;
         _tRot = savedRot + r;
+        _tSx = savedSx * sx;
+        _tSy = savedSy * sy;
+        _tLine = whole ? savedLine * s : savedLine;
+        _tWhole = whole;
 
         final vars = {...values, index: (from + i).toDouble()};
-        final words = {for (final e in vars.entries) e.key: e.value == e.value.roundToDouble() ? '${e.value.round()}' : '${e.value}'};
+        // 글로 넘기는 값("words": {"n": "A"}): 숫자가 아닌 글자를 #{이름} 자리에 넣는다(글자 카드).
+        final words = {
+          for (final e in vars.entries) e.key: e.value == e.value.roundToDouble() ? '${e.value.round()}' : '${e.value}',
+          for (final e in givenWords.entries) e.key: '${e.value}',
+        };
         ents.clear();
         params
           ..clear()
@@ -584,11 +725,145 @@ class _Builder {
       _tScale = savedScale;
       _tRot = savedRot;
       _tOff = savedOff;
+      _tSx = savedSx;
+      _tSy = savedSy;
+      _tLine = savedLine;
+      _tWhole = savedWhole;
       _keyPrefix = savedPrefix;
       _key = savedKey;
       _current = savedCurrent;
     }
+    if (raise != 0) {
+      for (var i = firstItem; i < items.length; i++) {
+        items[i] = switch (items[i]) {
+          final PathItem it => it.raised(raise),
+          final TextItem it => it.raised(raise),
+        };
+      }
+    }
   }
+
+  /// 그림 파일의 "library" 에 적힌 부품 묶음에서 부품을 찾는다. 없으면 null.
+  dynamic _libraryPart(dynamic name) {
+    final wanted = doc['library'];
+    for (final lib in wanted is List ? wanted : [if (wanted is String) wanted]) {
+      final parts = _partLibraries['$lib'];
+      if (parts == null) throw FigureError('부품 묶음 "$lib" 을(를) 읽어 두지 않았습니다', _current);
+      final part = parts[name];
+      if (part != null) return part;
+    }
+    return null;
+  }
+
+  /// 본뜬 그림 조각("shape")의 길 글자열을 읽는다. SVG 의 길 글자열과 같은 꼴이며 M·L·C·Z 와
+  /// 그 소문자(앞 점 기준의 이동량)만 쓴다. 좌표는 부품 좌표(y 는 위로)다.
+  Path2 _shapePath(String d) {
+    final path = Path2();
+    final tokens = RegExp(r'[MLCZmlcz]|-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?').allMatches(d).map((m) => m[0]!).toList();
+    var i = 0;
+    var cur = const P(0, 0), start = const P(0, 0);
+    String? cmd;
+    double num() {
+      if (i >= tokens.length) throw FigureError('길 글자열이 중간에 끝났습니다', _current);
+      final v = double.tryParse(tokens[i++]);
+      if (v == null) throw FigureError('길 글자열의 숫자를 읽을 수 없습니다', _current);
+      return v;
+    }
+
+    P point(bool relative) {
+      final p = P(num(), num());
+      return relative ? cur + p : p;
+    }
+
+    while (i < tokens.length) {
+      final t = tokens[i];
+      if (RegExp(r'^[MLCZmlcz]$').hasMatch(t)) {
+        cmd = t;
+        i++;
+        if (t == 'Z' || t == 'z') {
+          path.close();
+          cur = start;
+          cmd = null;
+        }
+        continue;
+      }
+      if (path.isEmpty && cmd != 'M' && cmd != 'm') throw FigureError('길 글자열은 M 으로 시작해야 합니다', _current);
+      switch (cmd) {
+        case 'M' || 'm':
+          cur = start = point(cmd == 'm');
+          path.moveTo(cur);
+          // 첫 점 뒤에 이어지는 좌표는 선으로 잇는다.
+          cmd = cmd == 'm' ? 'l' : 'L';
+        case 'L' || 'l':
+          cur = point(cmd == 'l');
+          path.lineTo(cur);
+        case 'C' || 'c':
+          final rel = cmd == 'c';
+          final c1 = point(rel), c2 = point(rel), end = point(rel);
+          path.cubicTo(c1, c2, end);
+          cur = end;
+        default:
+          throw FigureError('길 글자열의 Z 뒤에는 M·L·C 가 와야 합니다', _current);
+      }
+    }
+    return path;
+  }
+
+  /// 원판 음영(공의 입체감): 원("of") 안을, 한 점("center")에서 멀어질수록 밝기가 바뀌게 칠한다.
+  ///
+  /// "stops" 는 [거리, 밝기] 의 목록이고 그 사이는 고르게 잇는다. 밝기가 조금씩 다른 띠 "steps" 개를 바깥부터
+  /// 덧칠하며, 띠는 원 밖으로 나가지 않게 원과 겹치는 부분만 그린다.
+  void _shade(Map<String, dynamic> o) {
+    final disk = ent(o['of'], '원');
+    if (disk is! CircleEnt) throw FigureError('shade 의 of 는 원이어야 합니다', _current);
+    final h = o['center'] == null ? disk.c : pt(o['center'], '밝기의 중심');
+    final stops = [
+      for (final s in (o['stops'] as List? ?? const []))
+        (n((s as List)[0], '거리'), _gray(s[1])),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    if (stops.isEmpty) throw FigureError('shade 에는 stops 가 있어야 합니다', _current);
+    double gray(double r) {
+      if (r <= stops.first.$1) return stops.first.$2;
+      for (var i = 1; i < stops.length; i++) {
+        final (r0, g0) = stops[i - 1];
+        final (r1, g1) = stops[i];
+        if (r <= r1) return r1 == r0 ? g1 : g0 + (g1 - g0) * (r - r0) / (r1 - r0);
+      }
+      return stops.last.$2;
+    }
+
+    final steps = nOr(o['steps'], 20).round().clamp(1, 200);
+    final layer = nOr(o['fill_layer'], 0).round();
+    final d = h.distanceTo(disk.c), far = d + disk.r;
+    final toward = d == 0 ? 0.0 : (disk.c - h).angle;
+    double? last;
+    for (var k = steps; k >= 1; k--) {
+      final g = (gray(far * (k - 0.5) / steps) * 1000).round() / 1000;
+      // 바로 앞(더 큰) 띠와 밝기가 같으면 이미 칠해져 있다.
+      if (g == last) continue;
+      last = g;
+      final r = far * k / steps;
+      final path = Path2();
+      if (r >= far - 1e-9) {
+        path.arc(disk.c, disk.r, 0, 2 * math.pi);
+      } else if (r <= disk.r - d) {
+        path.arc(h, r, 0, 2 * math.pi);
+      } else {
+        // 두 원이 겹친 렌즈 모양: 밝기 원의 호(원판 안쪽 부분)와 원판의 호(밝기 원 안쪽 부분)를 잇는다.
+        final a = (d * d + r * r - disk.r * disk.r) / (2 * d);
+        final half1 = math.acos((a / r).clamp(-1.0, 1.0)), half0 = math.acos(((d - a) / disk.r).clamp(-1.0, 1.0));
+        path.arc(h, r, toward - half1, toward + half1);
+        path.arc(disk.c, disk.r, toward + math.pi - half0, toward + math.pi + half0, continuing: true);
+      }
+      path.close();
+      items.add(PathItem(path.map(mm), fill: g, layer: layer, source: o['id'] as String?));
+    }
+  }
+
+  /// 채움 밝기 값을 읽는다: true·"light"·"dark"·"white"·"black" 또는 0(검정)~1(흰색).
+  double _gray(dynamic v) => v == true || v == 'light'
+      ? style.lightGray
+      : (v == 'dark' ? style.darkGray : (v == 'white' ? 1.0 : (v == 'black' ? 0.0 : n(v, '밝기'))));
 
   /// 글 안의 #{이름} 을 넘겨받은 값으로 바꾼다(예: "P#{k}" → "P2"). TeX 의 {k} 와 헷갈리지 않게 # 을 붙인다.
   static dynamic _fill(dynamic v, Map<String, String> words) {
@@ -618,7 +893,7 @@ class _Builder {
   PointEnt _combine(PointEnt a, PointEnt b, double t) {
     final a3 = a.p3, b3 = b.p3;
     final p3 = (a3 != null && b3 != null) ? [for (var i = 0; i < 3; i++) a3[i] + (b3[i] - a3[i]) * t] : null;
-    return PointEnt(a.p + (b.p - a.p) * t, p3);
+    return PointEnt(p3 != null && sectionScale != null ? project(p3) : a.p + (b.p - a.p) * t, p3);
   }
 
   PointEnt _foot(PointEnt from, dynamic to) {
@@ -759,7 +1034,7 @@ class _Builder {
     final name = o['line'] as String? ?? fallback;
     final w = o['width'] == null ? null : n(o['width']);
     final dash = [style.dashOn, style.dashOff];
-    return switch (name) {
+    final stroke = switch (name) {
       'none' => null,
       'main' => Stroke(w ?? style.mainLine),
       'thin' => Stroke(w ?? style.thinLine),
@@ -769,6 +1044,8 @@ class _Builder {
       'main_dashed' => Stroke(w ?? style.mainLine, dash: [style.dashOn * 1.6, style.dashOff * 1.6], roundCap: false),
       _ => throw FigureError('모르는 선 종류입니다: $name', _current),
     };
+    if (stroke == null || _tLine == 1) return stroke;
+    return Stroke(stroke.width * _tLine, dash: stroke.dash?.map((d) => d * _tLine).toList(), roundCap: stroke.roundCap);
   }
 
   void _draw(Map<String, dynamic> o, Path2 path, String fallback) {
@@ -780,7 +1057,7 @@ class _Builder {
         : (fill == true || fill == 'light' ? style.lightGray : (fill == 'dark' ? style.darkGray : (fill == 'white' ? 1.0 : n(fill))));
     final id = o['id'] as String?;
     final shape = path.map(mm);
-    if (gray != null) items.add(PathItem(shape, fill: gray, layer: 0, source: id));
+    if (gray != null) items.add(PathItem(shape, fill: gray, layer: nOr(o['fill_layer'], 0).round(), source: id));
     if (stroke != null) {
       items.add(PathItem(shape, stroke: stroke, layer: nOr(o['layer'], stroke.width >= style.mainLine ? 20 : 10).round(), source: id));
     }
@@ -1051,7 +1328,14 @@ class _Builder {
       pos = pos + P(math.cos(rad), -math.sin(rad)) * dist;
       anchorDeg = (dir + 180) % 360;
     }
-    if (offset != null) pos = pos + P(n(offset[0]), -n(offset[1]));
+    // 물건에 붙은 글자("attach": true, 카드·공 위의 숫자): 부품을 돌리면 글자도 함께 돈다.
+    // 글자 크기는 부품을 키워도 그대로이고(시험지도 카드만 키우고 숫자는 따로 정한다), 통째로 커지는 부품 안에서만 함께 커진다.
+    final attach = o['attach'] == true;
+    if (offset != null) {
+      final by = P(n(offset[0]), n(offset[1])) * _tLine;
+      final turned = attach ? by.rotate(_tRot) : by;
+      pos = pos + P(turned.x, -turned.y);
+    }
     // 손으로(또는 원본 맞춤으로) 옮긴 만큼. 관계와 따로 적어 두어, 관계를 고쳐도 옮긴 값이 남는다.
     final key = '$_keyPrefix$_key$part';
     final nudge = (doc['label_nudge'] as Map?)?[key] as List?;
@@ -1059,9 +1343,12 @@ class _Builder {
     items.add(TextItem(pos, text,
         key: key,
         anchorDeg: anchorDeg,
-        sizePt: nOr(o['size'], style.labelPt),
+        sizePt: nOr(o['size'], style.labelPt) * _tLine,
         background: o['bg'] == true,
         raw: raw != null,
+        gray: o['color'] == null ? null : _gray(o['color']),
+        rotateDeg: nOr(o['rotate'], 0) + (attach ? _tRot * 180 / math.pi : 0),
+        layer: nOr(o['layer'], 40).round(),
         source: source));
   }
 

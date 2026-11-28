@@ -19,6 +19,7 @@
 // 저장소와 기록 기능은 supabase/migrations/20261126233000_problem_engine_figures.sql 에 있다.
 //
 // 옵션: --export <묶음 폴더> --manifest <원본 목록> --rows <문항 목록> --out <기록 폴더> --only <이름,이름>
+// --pdf-for <이름,이름>은 지정한 그림만 엔진의 양식별 벡터 PDF로 인쇄한다. 원본 소스와 TikZ 파일도 함께 보관한다.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -45,6 +46,7 @@ const manifestFile = path.resolve(arg('--manifest', path.join(pkg, 'reference', 
 const rowsFile = path.resolve(arg('--rows', path.join(pkg, 'reference', 'work', 'csat_rows.json')));
 const outDir = path.resolve(arg('--out', path.join(pkg, 'build', 'publish')));
 const only = new Set(String(arg('--only', '')).split(',').map((s) => s.trim()).filter(Boolean));
+const pdfFor = new Set(String(arg('--pdf-for', '')).split(',').map((s) => s.trim()).filter(Boolean));
 const status = arg('--status', 'draft') === 'approved' ? 'approved' : 'draft';
 const apply = flag('--apply');
 const remove = flag('--remove');
@@ -101,6 +103,7 @@ for (const name of names) {
     figureIndex: entry.figure_order,
     originalPath,
     status,
+    printAsPdf: pdfFor.has(name),
   });
   plans.push({
     id: name,

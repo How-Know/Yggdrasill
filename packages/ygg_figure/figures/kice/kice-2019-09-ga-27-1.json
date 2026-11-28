@@ -1,0 +1,21 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2019-09-ga-27-1",
+  "kind": "graph",
+  "tags": ["conic-focus-triangle", "parabola"],
+  "params": {"ox": 9.3833, "oy": 36.1524, "u": 4.047},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 69.64, "height": 50.38, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-2.2612, 14.8337], "y": [-3.4441, 8.5108]},
+    {"type": "parametric", "id": "f", "var": "s", "t": [-3.25, 7.64], "x": "s^2/4", "y": "s"},
+    {"type": "point", "id": "F", "at": [1, 0], "label": {"dir": "S", "dist": 0.65}},
+    {"type": "point", "id": "A", "at": [6, "2*sqrt(6)"], "label": {"dir": "N", "dist": 0.65}},
+    {"type": "point", "id": "B", "at": [11, "2*sqrt(11)"], "label": {"dir": "N", "dist": 0.65}},
+    {"type": "polyline", "points": ["A", "F", "B"], "line": "thin"},
+    {"type": "label", "text": "y^2=4x", "at": [13.1253, 6.0194], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"axes:x": [-0.254, 0.254], "axes:y": [0.423, -0.169], "axes:origin": [-0.169, -0.254], "F": [0.0, -0.423], "A": [-0.761, 0.169]}
+}

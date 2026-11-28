@@ -1,0 +1,294 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2026-09-probstats-28-1",
+  "kind": "illustration",
+  "tags": [
+    "number-card",
+    "slot-caption"
+  ],
+  "canvas": {
+    "width": 83.61,
+    "height": 28.41,
+    "origin": [
+      0,
+      28.41
+    ],
+    "unit": 1
+  },
+  "objects": [
+    {
+      "type": "use",
+      "id": "card1",
+      "part": "card_flip_face",
+      "at": [
+        6.0477,
+        20.6757
+      ],
+      "stretch": [
+        0.77,
+        0.7666
+      ],
+      "words": {
+        "face": "A"
+      },
+      "override": {
+        "rim": {
+          "width": 0.2
+        },
+        "letter": {
+          "size": 14.8
+        }
+      }
+    },
+    {
+      "type": "use",
+      "id": "slot1",
+      "part": "slot_caption_large",
+      "at": [
+        6.0477,
+        10.6258
+      ],
+      "with": {
+        "n": 1,
+        "pt": 8.45,
+        "y1": -4.51,
+        "y2": -8.25,
+        "x1": -0.05
+      },
+      "override": {
+        "arrow": {
+          "scale": 1.04
+        }
+      }
+    },
+    {
+      "type": "use",
+      "id": "card2",
+      "part": "card_flip_face",
+      "at": [
+        20.3421,
+        20.6757
+      ],
+      "stretch": [
+        0.77,
+        0.7666
+      ],
+      "words": {
+        "face": "A"
+      },
+      "override": {
+        "rim": {
+          "width": 0.2
+        },
+        "letter": {
+          "size": 14.8
+        }
+      }
+    },
+    {
+      "type": "use",
+      "id": "slot2",
+      "part": "slot_caption_large",
+      "at": [
+        20.3421,
+        10.6258
+      ],
+      "with": {
+        "n": 2,
+        "pt": 8.45,
+        "y1": -4.51,
+        "y2": -8.25,
+        "x1": -0.05
+      },
+      "override": {
+        "arrow": {
+          "scale": 1.04
+        }
+      }
+    },
+    {
+      "type": "use",
+      "id": "card3",
+      "part": "card_flip_face",
+      "at": [
+        34.6366,
+        20.6757
+      ],
+      "stretch": [
+        0.77,
+        0.7666
+      ],
+      "words": {
+        "face": "A"
+      },
+      "override": {
+        "rim": {
+          "width": 0.2
+        },
+        "letter": {
+          "size": 14.8
+        }
+      }
+    },
+    {
+      "type": "use",
+      "id": "slot3",
+      "part": "slot_caption_large",
+      "at": [
+        34.6366,
+        10.6258
+      ],
+      "with": {
+        "n": 3,
+        "pt": 8.45,
+        "y1": -4.51,
+        "y2": -8.25,
+        "x1": -0.05
+      },
+      "override": {
+        "arrow": {
+          "scale": 1.04
+        }
+      }
+    },
+    {
+      "type": "use",
+      "id": "card4",
+      "part": "card_flip_face",
+      "at": [
+        48.9522,
+        20.6757
+      ],
+      "stretch": [
+        0.773,
+        0.7666
+      ],
+      "words": {
+        "face": "B"
+      },
+      "override": {
+        "rim": {
+          "width": 0.2
+        },
+        "letter": {
+          "size": 14.8
+        }
+      }
+    },
+    {
+      "type": "use",
+      "id": "slot4",
+      "part": "slot_caption_large",
+      "at": [
+        48.9522,
+        10.6258
+      ],
+      "with": {
+        "n": 4,
+        "pt": 8.45,
+        "y1": -4.51,
+        "y2": -8.25,
+        "x1": -0.05
+      },
+      "override": {
+        "arrow": {
+          "scale": 1.04
+        }
+      }
+    },
+    {
+      "type": "use",
+      "id": "card5",
+      "part": "card_flip_face",
+      "at": [
+        63.2679,
+        20.6757
+      ],
+      "stretch": [
+        0.77,
+        0.7666
+      ],
+      "words": {
+        "face": "B"
+      },
+      "override": {
+        "rim": {
+          "width": 0.2
+        },
+        "letter": {
+          "size": 14.8
+        }
+      }
+    },
+    {
+      "type": "use",
+      "id": "slot5",
+      "part": "slot_caption_large",
+      "at": [
+        63.2679,
+        10.6258
+      ],
+      "with": {
+        "n": 5,
+        "pt": 8.45,
+        "y1": -4.51,
+        "y2": -8.25,
+        "x1": -0.05
+      },
+      "override": {
+        "arrow": {
+          "scale": 1.04
+        }
+      }
+    },
+    {
+      "type": "use",
+      "id": "card6",
+      "part": "card_flip_face",
+      "at": [
+        77.5623,
+        20.6757
+      ],
+      "stretch": [
+        0.77,
+        0.7666
+      ],
+      "words": {
+        "face": "B"
+      },
+      "override": {
+        "rim": {
+          "width": 0.2
+        },
+        "letter": {
+          "size": 14.8
+        }
+      }
+    },
+    {
+      "type": "use",
+      "id": "slot6",
+      "part": "slot_caption_large",
+      "at": [
+        77.5623,
+        10.6258
+      ],
+      "with": {
+        "n": 6,
+        "pt": 8.45,
+        "y1": -4.51,
+        "y2": -8.25,
+        "x1": -0.05
+      },
+      "override": {
+        "arrow": {
+          "scale": 1.04
+        }
+      }
+    }
+  ],
+  "library": [
+    "csat-illust"
+  ]
+}

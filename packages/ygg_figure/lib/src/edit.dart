@@ -234,8 +234,11 @@ String formatFigureJson(Map<String, dynamic> doc) {
     } else if (keys[i] == 'parts' && value is Map && value.isNotEmpty) {
       // 되풀이 조각도 도형 하나에 한 줄씩 적는다.
       b.write('{\n');
+      // 부품 묶음에서 옮겨 온 부품(기본값 등을 함께 가진 것)은 한 줄로 적는다.
       b.write(value.entries
-          .map((e) => '    ${jsonEncode(e.key)}: [\n${(e.value as List).map((o) => '      ${_inline(o)}').join(',\n')}\n    ]')
+          .map((e) => e.value is List
+              ? '    ${jsonEncode(e.key)}: [\n${(e.value as List).map((o) => '      ${_inline(o)}').join(',\n')}\n    ]'
+              : '    ${jsonEncode(e.key)}: ${_inline(e.value)}')
           .join(',\n'));
       b.write('\n  }');
     } else {

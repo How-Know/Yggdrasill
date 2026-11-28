@@ -3,9 +3,17 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:test/test.dart';
+import 'package:ygg_figure/src/io/library.dart';
 import 'package:ygg_figure/ygg_figure.dart';
 
 double _eval(String source, [Map<String, double> vars = const {}]) => Expr.parse(source).eval((n) => vars[n]);
+
+Iterable<File> _examFigures() sync* {
+  for (final group in ['csat', 'kice']) {
+    final dir = Directory('figures/$group');
+    if (dir.existsSync()) yield* dir.listSync().whereType<File>().where((f) => f.path.endsWith('.json'));
+  }
+}
 
 Map<String, dynamic> _doc(List<Map<String, dynamic>> objects, {Map<String, dynamic>? params}) => {
       'format': figureFormat,
@@ -23,6 +31,9 @@ Map<String, dynamic> _doc(List<Map<String, dynamic>> objects, {Map<String, dynam
 P _first(Scene scene, String source) => scene.items.whereType<PathItem>().firstWhere((i) => i.source == source).path.pts.first;
 
 void main() {
+  // 수능 삽화는 저장소의 부품 묶음(figures/parts)을 쓴다.
+  setUpAll(() => loadPartLibraries(Directory('figures/parts')));
+
   group('수식', () {
     test('사칙연산과 우선순위', () {
       expect(_eval('1+2*3'), 7);
@@ -103,6 +114,24 @@ void main() {
       expect(a.y, closeTo(20 - 15, 1e-6));
     });
 
+    test('단면의 투영 배율은 공간에서 구한 중점과 함수의 실제 좌표를 보존한다', () {
+      final doc = _doc([
+        {'type': 'point', 'id': 'A', 'at': [0, 0, 0]},
+        {'type': 'point', 'id': 'B', 'at': [2, 2, 2]},
+        {'type': 'midpoint', 'id': 'M', 'of': ['A', 'B']},
+        {'type': 'point', 'id': 'N', 'at': ['M.x', 'M.y', 'M.z']},
+        {'type': 'parametric', 'id': 'edge', 'x': 't', 'y': 't', 'z': 't', 't': [1, 2]},
+      ])..['projection'] = {
+        'x': [1, 0], 'y': [0.5, 0], 'z': [0, 1], 'section_scale': '1-x/4',
+      };
+      final layout = layoutFigure(doc);
+      final m = layout.points['M']!;
+      expect(m.x, closeTo(33.75, 1e-6));
+      expect(m.y, closeTo(12.5, 1e-6));
+      expect(layout.points['N']!.distanceTo(m), lessThan(1e-6));
+      expect(_first(layout.scene, 'edge').distanceTo(m), lessThan(1e-6));
+    });
+
     test('성립하지 않는 관계는 어느 요소인지 알려 준다', () {
       expect(
         () => buildFigure(_doc([
@@ -115,6 +144,26 @@ void main() {
   });
 
   group('출력', () {
+    test('2021년 9월 미적분 27번의 각 삼등분점과 직각 표시는 축소해도 읽을 수 있다', () {
+      final doc = jsonDecode(File('figures/kice/kice-2021-09-calculus-27-3.json').readAsStringSync()) as Map<String, dynamic>;
+      for (final scale in [1.0, 0.78]) {
+        final scene = buildFigure(doc, scale: scale);
+        final paths = scene.items.whereType<PathItem>();
+        // R₁의 한 꼭짓점과 R₂의 두 꼭짓점에 각각 세 개씩 찍는다.
+        expect(paths.where((p) => p.fill == 0 && p.stroke == null), hasLength(9));
+        final squares = paths.where((p) => p.source == 'squareAtF').toList();
+        expect(squares, hasLength(3));
+        for (final mark in squares) {
+          final points = mark.path.flatten(0.1).single;
+          final side = points.map((p) => p.x).reduce(math.max) - points.map((p) => p.x).reduce(math.min);
+          expect(side, greaterThanOrEqualTo(1.99));
+        }
+        final labels = scene.items.whereType<TextItem>().map((t) => t.tex).toList();
+        expect(labels.where((s) => s == r'\mathrm{D}_{2}'), hasLength(1));
+        expect(labels, isNot(contains(r'\mathrm{H}_{2}')));
+      }
+    });
+
     test('같은 그림은 언제나 같은 글자열이 된다', () {
       final doc = _doc([
         {'type': 'axes', 'x': [-1.8, 1.8], 'y': [-1.8, 1.8]},
@@ -236,6 +285,337 @@ void main() {
     });
   });
 
+  group('삽화 부품', () {
+    test('본뜬 조각(shape)은 고리를 한 번에 칠하고 안쪽 고리는 구멍으로 둔다', () {
+      final scene = buildFigure(_doc([
+        {'id': 'ring', 'type': 'shape', 'fill': 0.5, 'd': 'M -1 -1 L 1 -1 1 1 -1 1 Z m 0.5 0.5 l 1 0 0 1 -1 0 z'},
+      ]));
+      final item = scene.items.whereType<PathItem>().single;
+      expect(item.evenOdd, isTrue);
+      expect(item.stroke, isNull);
+      expect(item.path.cmds.where((c) => c == Cmd.move).length, 2);
+      expect(item.path.cmds.where((c) => c == Cmd.close).length, 2);
+      // 둘째 고리는 첫 고리의 시작점(-1,-1)에서 (0.5,0.5)만큼 간 곳에서 시작해 오른쪽으로 1 간다.
+      expect(item.path.pts[4].x, closeTo(15, 1e-9));
+      expect(item.path.pts[4].y, closeTo(25, 1e-9));
+      expect(item.path.pts[5].x, closeTo(25, 1e-9));
+      expect(sceneToTikz(scene), contains('even odd rule'));
+    });
+
+    test('shape 의 굽은 길은 앞 점을 기준으로 읽는다', () {
+      final scene = buildFigure(_doc([
+        {'id': 'bow', 'type': 'shape', 'line': 'thin', 'd': 'M 0 0 c 0 1 1 1 1 0'},
+      ]));
+      final item = scene.items.whereType<PathItem>().single;
+      expect(item.fill, isNull);
+      expect(item.path.cmds, [Cmd.move, Cmd.cubic]);
+      expect(item.path.pts.last.x, closeTo(30, 1e-9));
+      expect(item.path.pts.last.y, closeTo(20, 1e-9));
+      expect(item.path.pts[1].y, closeTo(10, 1e-9));
+    });
+
+    test('M 으로 시작하지 않는 길은 오류', () {
+      expect(
+        () => buildFigure(_doc([
+          {'type': 'shape', 'fill': 0.5, 'd': 'L 1 1'},
+        ])),
+        throwsA(isA<FigureError>()),
+      );
+    });
+
+    Map<String, dynamic> withBar(List<Map<String, dynamic>> objects) => {
+          ..._doc(objects),
+          'parts': {
+            'bar': [
+              {'id': 's', 'type': 'segment', 'from': [0, 0], 'to': [1, 1]},
+            ],
+            'turned': [
+              {'id': 'inner', 'type': 'use', 'part': 'bar', 'rotate': 30},
+            ],
+          },
+        };
+
+    test('부품을 가로·세로 따로 늘릴 수 있다', () {
+      final scene = buildFigure(withBar([
+        {'id': 'u', 'type': 'use', 'part': 'bar', 'at': [1, 0], 'stretch': [0.5, 2]},
+      ]));
+      final pts = scene.items.whereType<PathItem>().firstWhere((i) => i.source == 's').path.pts;
+      expect(pts.first.x, closeTo(30, 1e-9));
+      expect(pts.first.y, closeTo(20, 1e-9));
+      expect(pts.last.x, closeTo(35, 1e-9));
+      expect(pts.last.y, closeTo(0, 1e-9));
+    });
+
+    test('따로 늘린 부품 안에서 돌리면 오류', () {
+      expect(
+        () => buildFigure(withBar([
+          {'id': 'u', 'type': 'use', 'part': 'turned', 'stretch': [0.5, 2]},
+        ])),
+        throwsA(isA<FigureError>()),
+      );
+    });
+
+    test('부품 묶음에 넣어 둔 부품을 여러 그림이 함께 쓴다', () {
+      registerPartLibrary('test-lib', {
+        'tag': {
+          'objects': [
+            {'id': 'box', 'type': 'shape', 'fill': 'white', 'line': 'thin', 'd': 'M 0 0 L 1 0 1 1 0 1 Z'},
+            {'id': 'number', 'type': 'label', 'at': [0.5, 0.5], 'text': '#{n}', 'color': 'white'},
+          ],
+        },
+      });
+      final doc = {
+        ..._doc([
+          {'id': 'a', 'type': 'use', 'part': 'tag', 'with': {'n': 7}},
+          {'id': 'b', 'type': 'use', 'part': 'tag', 'at': [1, 0], 'with': {'n': 8}, 'override': {'number': {'offset': [0, 1]}}},
+        ]),
+        'library': ['test-lib'],
+      };
+      final scene = buildFigure(doc);
+      final texts = scene.items.whereType<TextItem>().toList();
+      expect(texts.map((t) => t.tex), ['7', '8']);
+      expect(texts.map((t) => t.gray), [1.0, 1.0]);
+      // 둘째 것만 숫자를 1mm 올렸다(그 자리의 것만 고친다).
+      expect(texts[0].pos.y, closeTo(15, 1e-9));
+      expect(texts[1].pos.y, closeTo(14, 1e-9));
+      expect(sceneToTikz(scene), contains('text=white'));
+      // 묶음을 적지 않은 그림에서는 그 부품이 보이지 않는다.
+      expect(() => buildFigure(doc..remove('library')), throwsA(isA<FigureError>()));
+    });
+
+    test('읽어 두지 않은 부품 묶음을 적으면 오류', () {
+      expect(
+        () => buildFigure({
+          ..._doc([
+            {'type': 'use', 'part': 'tag'},
+          ]),
+          'library': 'no-such-lib',
+        }),
+        throwsA(isA<FigureError>()),
+      );
+    });
+
+    test('원판 음영(shade)은 원 밖으로 나가지 않고 바깥 띠부터 칠한다', () {
+      final scene = buildFigure(_doc([
+        {'id': 'rim', 'type': 'circle', 'center': [0, 0], 'radius': 1, 'draw': false},
+        {
+          'id': 'glow',
+          'type': 'shade',
+          'of': 'rim',
+          'center': [-0.4, 0.3],
+          'steps': 10,
+          'stops': [
+            [0, 0.4],
+            [1.5, 0.1],
+          ],
+        },
+      ]));
+      final bands = scene.items.whereType<PathItem>().where((i) => i.source == 'glow').toList();
+      expect(bands.length, 10);
+      // 밝기의 중심에서 멀수록 어둡고, 먼 띠가 먼저(아래에) 칠해진다.
+      for (var i = 1; i < bands.length; i++) {
+        expect(bands[i].fill!, greaterThan(bands[i - 1].fill!));
+      }
+      // 어느 띠도 원(가운데 (20,20)mm, 반지름 10mm) 밖으로 나가지 않는다.
+      for (final band in bands) {
+        for (final ring in band.path.flatten(0.5)) {
+          for (final p in ring) {
+            expect(p.distanceTo(const P(20, 20)), lessThan(10.01));
+          }
+        }
+      }
+      // 맨 아래 띠는 원 전체를 덮는다.
+      final xs = bands.first.path.flatten(0.5).expand((r) => r).map((p) => p.x);
+      expect(xs.reduce(math.min), closeTo(10, 0.01));
+      expect(xs.reduce(math.max), closeTo(30, 0.01));
+    });
+
+    test('밝기가 같은 띠는 한 번만 칠한다', () {
+      final scene = buildFigure(_doc([
+        {'id': 'rim', 'type': 'circle', 'center': [0, 0], 'radius': 1, 'draw': false},
+        {
+          'id': 'flat',
+          'type': 'shade',
+          'of': 'rim',
+          'steps': 10,
+          'stops': [
+            [0.8, 1],
+            [1, 0.9],
+          ],
+        },
+      ]));
+      final bands = scene.items.whereType<PathItem>().where((i) => i.source == 'flat').toList();
+      // 0.8 안쪽 여덟 띠는 모두 흰색이라 하나로 줄어든다.
+      expect(bands.length, 3);
+      expect(bands.last.fill, 1.0);
+    });
+
+    Map<String, dynamic> withCard(List<Map<String, dynamic>> objects, {Map<String, dynamic>? more}) => {
+          ..._doc(objects),
+          ...?more,
+          'parts': {
+            'card': {
+              'defaults': {'pt': 14, 'n': 0},
+              'objects': [
+                {'id': 'edge', 'type': 'shape', 'fill': 'white', 'line': 'thin', 'd': 'M -1 -1 L 1 -1 1 1 -1 1 Z'},
+                {'id': 'number', 'type': 'label', 'at': [0, 0], 'text': '#{n}', 'size': 'pt', 'offset': [1, 0], 'attach': true},
+              ],
+            },
+          },
+        };
+
+    test('물건에 붙은 글자는 부품과 함께 돌고, 크기는 부품을 키워도 그대로다', () {
+      final scene = buildFigure(withCard([
+        {'id': 'a', 'type': 'use', 'part': 'card', 'with': {'n': 3}},
+        {'id': 'b', 'type': 'use', 'part': 'card', 'scale': 2, 'rotate': 90, 'with': {'n': 4, 'pt': 12}},
+      ]));
+      final texts = scene.items.whereType<TextItem>().toList();
+      final edges = scene.items.whereType<PathItem>().where((i) => i.stroke != null).toList();
+      expect(texts.map((t) => t.tex), ['3', '4']);
+      // 부품에 적어 둔 기본값(14pt)과 그 자리에서 준 값(12pt).
+      expect(texts.map((t) => t.sizePt), [14.0, 12.0]);
+      expect(texts.map((t) => t.rotateDeg), [0.0, closeTo(90, 1e-9)]);
+      // 오른쪽으로 1mm 비켜 둔 글자가, 90도 돌린 카드에서는 위로 1mm 간다(배율과 상관없이 1mm).
+      expect(texts[0].pos.x, closeTo(21, 1e-9));
+      expect(texts[1].pos.x, closeTo(20, 1e-9));
+      expect(texts[1].pos.y, closeTo(19, 1e-9));
+      // 카드 모양은 두 배가 되지만 선 굵기는 그대로다.
+      expect(edges[1].stroke!.width, edges[0].stroke!.width);
+      expect(sceneToTikz(scene), contains('rotate=90'));
+    });
+
+    test('통째로 키우는 부품("whole")은 선 굵기와 글자도 함께 커진다', () {
+      final scene = buildFigure(withCard([
+        {'id': 'a', 'type': 'use', 'part': 'card', 'with': {'n': 3}},
+        {'id': 'b', 'type': 'use', 'part': 'card', 'scale': 2, 'whole': true, 'with': {'n': 4}},
+      ]));
+      final texts = scene.items.whereType<TextItem>().toList();
+      final edges = scene.items.whereType<PathItem>().where((i) => i.stroke != null).toList();
+      expect(texts.map((t) => t.sizePt), [14.0, 28.0]);
+      expect(texts[1].pos.x, closeTo(22, 1e-9));
+      expect(edges[1].stroke!.width, closeTo(edges[0].stroke!.width * 2, 1e-9));
+    });
+
+    test('"z" 를 준 부품은 뒤에 적은 것보다 위에 그려진다', () {
+      final scene = buildFigure(withCard([
+        {'id': 'top', 'type': 'use', 'part': 'card', 'z': 100, 'with': {'n': 1}},
+        {'id': 'under', 'type': 'use', 'part': 'card', 'with': {'n': 2}},
+      ]));
+      // 그리는 순서: 아래 카드의 모양과 글자가 먼저, 위 카드의 모양과 글자가 나중.
+      expect(scene.items.whereType<TextItem>().map((t) => t.tex), ['2', '1']);
+      expect(scene.items.last, isA<TextItem>());
+      expect(scene.items.indexWhere((i) => i is PathItem && i.layer > 100), greaterThan(scene.items.indexWhere((i) => i is TextItem && i.tex == '2')));
+    });
+
+    test('글로 넘기는 값("words")은 숫자 대신 글자를 카드에 넣는다', () {
+      final scene = buildFigure(withCard([
+        {'id': 'a', 'type': 'use', 'part': 'card', 'words': {'n': 'A'}},
+        {'id': 'b', 'type': 'use', 'part': 'card', 'with': {'n': 2}},
+      ]));
+      expect(scene.items.whereType<TextItem>().map((t) => t.tex), ['A', '2']);
+    });
+
+    test('글자의 "layer" 는 그리는 순서를 올리고, 모양의 "cast" 는 부품을 돌려도 종이 기준으로 민다', () {
+      Map<String, dynamic> doc(num rotate) => {
+            ..._doc([
+              {'id': 'u', 'type': 'use', 'part': 'tile', 'rotate': rotate},
+            ]),
+            'parts': {
+              'tile': [
+                {'id': 'shadow', 'type': 'shape', 'fill': 0.5, 'd': 'M -1 -1 L 1 -1 1 1 -1 1 Z', 'cast': [0.5, -0.25]},
+                {'id': 'face', 'type': 'shape', 'fill': 'white', 'd': 'M -1 -1 L 1 -1 1 1 -1 1 Z'},
+                {'id': 'name', 'type': 'label', 'at': [0, 0], 'text': 'A', 'layer': 900},
+              ],
+            },
+          };
+      P centre(Scene s, int index) {
+        final pts = s.items.whereType<PathItem>().toList()[index].path.pts;
+        final xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+        return P((xs.reduce(math.min) + xs.reduce(math.max)) / 2, (ys.reduce(math.min) + ys.reduce(math.max)) / 2);
+      }
+
+      for (final rotate in [0, 90]) {
+        final scene = buildFigure(doc(rotate));
+        final shadow = centre(scene, 0), face = centre(scene, 1);
+        // 오른쪽으로 0.5mm, 아래로 0.25mm(종이에서는 y 가 아래로 커진다).
+        expect(shadow.x - face.x, closeTo(0.5, 1e-9));
+        expect(shadow.y - face.y, closeTo(0.25, 1e-9));
+        expect(scene.items.whereType<TextItem>().single.layer, 900);
+      }
+    });
+
+    test('점이 아주 많은 그림만 칠하기 길을 빠른 명령으로 적는다', () {
+      String ring(int count) {
+        final b = StringBuffer();
+        for (var i = 0; i < count; i++) {
+          final a = 2 * math.pi * i / count;
+          b.write('${i == 0 ? 'M' : 'L'} ${math.cos(a).toStringAsFixed(4)} ${math.sin(a).toStringAsFixed(4)} ');
+        }
+        return '${b}Z';
+      }
+
+      Map<String, dynamic> doc(int count) => _doc([
+            {'id': 'blob', 'type': 'shape', 'fill': 0.5, 'd': ring(count)},
+            {'id': 'edge', 'type': 'segment', 'from': [0, 0], 'to': [1, 0]},
+          ]);
+      final light = sceneToTikz(buildFigure(doc(200))), heavy = sceneToTikz(buildFigure(doc(7000)));
+      expect(light, isNot(contains('pgfusepathqfill')));
+      expect(light, contains(r'\path[fill=black!50,even odd rule]'));
+      // 무거운 그림: 칠하기는 빠른 명령으로, 선은 여느 때처럼. 첫 점 (1, 0) 은 그림판의 (30mm, 20mm) 이고 세로 부호가 바뀐다.
+      expect(heavy, contains(r'\begin{pgfscope}\pgfsetfillcolor{black!50}\pgfseteorule\pgfpathqmoveto{30mm}{-20mm}\pgfpathqlineto{'));
+      expect(heavy, contains(r'\pgfpathclose\pgfusepathqfill\end{pgfscope}'));
+      expect(heavy, contains(r'\path[draw,'));
+      expect(RegExp(r'\\path\[fill').hasMatch(heavy), isFalse);
+    });
+
+    test('삽화는 크기를 바꾸면 글자와 선 굵기까지 통째로 커진다', () {
+      final doc = withCard([
+        {'id': 'a', 'type': 'use', 'part': 'card', 'at': [1, 0], 'with': {'n': 3}},
+      ], more: {'kind': 'illustration'});
+      final one = buildFigure(doc), two = buildFigure(doc, scale: 2);
+      expect(two.width, one.width * 2);
+      expect(two.height, one.height * 2);
+      final t1 = one.items.whereType<TextItem>().single, t2 = two.items.whereType<TextItem>().single;
+      expect(t2.sizePt, t1.sizePt * 2);
+      expect(t2.pos.x, closeTo(t1.pos.x * 2, 1e-9));
+      final e1 = one.items.whereType<PathItem>().firstWhere((i) => i.stroke != null), e2 = two.items.whereType<PathItem>().firstWhere((i) => i.stroke != null);
+      expect(e2.stroke!.width, closeTo(e1.stroke!.width * 2, 1e-9));
+      expect(e2.path.pts.first.x, closeTo(e1.path.pts.first.x * 2, 1e-9));
+      // 화면용 크기 어림도 너비 비율 그대로다.
+      final fitted = sizedSceneEstimate(doc, widthMm: 60);
+      expect(fitted.scale, closeTo(1.5, 1e-9));
+      expect(fitted.heightMm, closeTo(60, 1e-9));
+    });
+
+    test('묶음의 부품을 그림 파일 안으로 옮겨 적으면 묶음 없이도 같은 그림이 된다', () {
+      registerPartLibrary('test-lib2', {
+        'pair': [
+          {'id': 'l', 'type': 'use', 'part': 'unit'},
+          {'id': 'r', 'type': 'use', 'part': 'unit', 'at': [1, 0]},
+        ],
+        'unit': [
+          {'id': 's', 'type': 'segment', 'from': [0, 0], 'to': [0, 1]},
+        ],
+        'unused': [
+          {'id': 's', 'type': 'segment', 'from': [0, 0], 'to': [1, 0]},
+        ],
+      });
+      final doc = {
+        ..._doc([
+          {'id': 'p', 'type': 'use', 'part': 'pair'},
+        ]),
+        'library': ['test-lib2'],
+      };
+      final packed = withLibraryParts(doc);
+      expect(packed.containsKey('library'), isFalse);
+      // 쓰인 부품과 그 부품이 쓰는 부품만 옮겨 적는다.
+      expect((packed['parts'] as Map).keys, unorderedEquals(['pair', 'unit']));
+      expect(sceneToTikz(buildFigure(packed)), sceneToTikz(buildFigure(doc)));
+      // 원래 그림 파일은 그대로다.
+      expect(doc.containsKey('parts'), isFalse);
+    });
+  });
+
   test('호 끝에 화살촉을 달 수 있다', () {
     final scene = buildFigure(_doc([
       {'id': 'c', 'type': 'arc', 'center': [0, 0], 'radius': 1, 'angles': [0, 90], 'arrow': 'end'},
@@ -335,10 +715,12 @@ void main() {
       );
       // 저장소의 크기 표가 읽히고, 수능 그림마다 부류가 적혀 있다.
       final repo = FigureSizeTable.fromJson(jsonDecode(File('figures/size_table.json').readAsStringSync()) as Map<String, dynamic>);
-      for (final f in Directory('figures/csat').listSync().whereType<File>().where((f) => f.path.endsWith('.json'))) {
+      for (final f in _examFigures()) {
         final doc = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
-        expect(figureSizeClasses, contains((doc['size'] as Map)['variant']), reason: f.path);
         expect(doc['kind'], isA<String>(), reason: f.path);
+        // 삽화는 크기 부류 없이 본래 크기로 찍는다(본문 글자 크기에 맞춰 통째로 커진다).
+        if (doc['kind'] == 'illustration') continue;
+        expect(figureSizeClasses, contains((doc['size'] as Map)['variant']), reason: f.path);
         expect(repo.slotFor(doc, 'assignment', 'below-stem'), isNotNull);
       }
     });
@@ -403,9 +785,9 @@ void main() {
     });
 
     test('이름 붙이기와 저장 모양은 그림을 바꾸지 않는다', () {
-      final names = Directory('figures/csat').listSync().whereType<File>().map((f) => f.uri.pathSegments.last.replaceAll('.json', ''));
-      for (final name in names) {
-        final doc = load(name);
+      for (final file in _examFigures()) {
+        final name = file.path;
+        final doc = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
         final before = sceneToTikz(buildFigure(doc));
         ensureObjectIds(doc);
         expect(sceneToTikz(buildFigure(doc)), before, reason: name);
@@ -423,8 +805,7 @@ void main() {
   });
 
   test('저장소의 그림 파일은 모두 그려진다', () {
-    final dir = Directory('figures/csat');
-    final files = dir.listSync().whereType<File>().where((f) => f.path.endsWith('.json')).toList();
+    final files = _examFigures().toList();
     expect(files, isNotEmpty);
     for (final file in files) {
       final doc = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
@@ -453,7 +834,7 @@ void main() {
       for (final entry in (vocabulary['tags'] as Map).entries) {
         expect((vocabulary['groups'] as Map).containsKey((entry.value as Map)['group']), isTrue, reason: '${entry.key}');
       }
-      final files = Directory('figures/csat').listSync().whereType<File>().where((f) => f.path.endsWith('.json'));
+      final files = _examFigures();
       for (final file in files) {
         final doc = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
         expect(checkFigureTags(doc, vocabulary), isEmpty, reason: file.path);

@@ -1,0 +1,32 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2017-09-ga-27-1",
+  "kind": "graph",
+  "tags": ["conic-focus-triangle", "two-conics", "parabola", "ellipse"],
+  "params": {"ox": 34.959, "oy": 35.8598, "u": 5.2569, "a": 1.3228756555322954, "c": 3.3228756555322954},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 72.81, "height": 68.66, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-6.5625, 7.1067], "y": [-6.1483, 6.4082]},
+    {"type": "ellipse", "id": "oval", "center": [0, 0], "a": "2*a+2.5", "b": "sqrt((2*a+2.5)^2-c^2)"},
+    {"type": "parametric", "id": "par", "var": "s", "t": [-5.57, 5.57], "x": "s^2/(4*a)", "y": "s"},
+    {"type": "point", "id": "F", "at": ["c", 0], "label": {"dir": "S", "dist": 0.65}},
+    {"type": "point", "id": "Fl", "at": ["-c", 0]},
+    {"type": "label", "at": "Fl", "text": "\\mathrm{F}'", "dir": "S", "dist": 0.65},
+    {"type": "point", "id": "A", "at": ["a", 0], "label": {"dir": "S", "dist": 0.65}},
+    {"type": "point", "id": "P", "at": ["a+1", "2*sqrt(a*(a+1))"], "label": {"dir": "N", "dist": 0.65}},
+    {"type": "polyline", "points": ["Fl", "P", "A"], "line": "thin"},
+    {"type": "segment", "from": "P", "to": "F", "line": "thin"},
+    {"type": "divide", "id": "MA1", "of": ["P", "A"], "t": 0.48},
+    {"type": "segment", "from": ["MA1.x-.12", "MA1.y-.12*(P.x-A.x)/(A.y-P.y)"], "to": ["MA1.x+.12", "MA1.y+.12*(P.x-A.x)/(A.y-P.y)"], "line": "thin"},
+    {"type": "divide", "id": "MA2", "of": ["P", "A"], "t": 0.51},
+    {"type": "segment", "from": ["MA2.x-.12", "MA2.y-.12*(P.x-A.x)/(A.y-P.y)"], "to": ["MA2.x+.12", "MA2.y+.12*(P.x-A.x)/(A.y-P.y)"], "line": "thin"},
+    {"type": "divide", "id": "MF1", "of": ["P", "F"], "t": 0.48},
+    {"type": "segment", "from": ["MF1.x-.12", "MF1.y-.12*(P.x-F.x)/(F.y-P.y)"], "to": ["MF1.x+.12", "MF1.y+.12*(P.x-F.x)/(F.y-P.y)"], "line": "thin"},
+    {"type": "divide", "id": "MF2", "of": ["P", "F"], "t": 0.51},
+    {"type": "segment", "from": ["MF2.x-.12", "MF2.y-.12*(P.x-F.x)/(F.y-P.y)"], "to": ["MF2.x+.12", "MF2.y+.12*(P.x-F.x)/(F.y-P.y)"], "line": "thin"}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"axes:x": [-0.424, 0.254], "axes:y": [0.424, -0.254], "axes:origin": [0.0, -0.17], "F": [0.085, -0.339], "#6": [0.085, -0.085], "A": [0.085, -0.254], "P": [0.0, 0.424]}
+}

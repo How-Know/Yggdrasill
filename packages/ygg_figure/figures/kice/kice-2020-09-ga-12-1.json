@@ -1,0 +1,20 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2020-09-ga-12-1",
+  "kind": "plane",
+  "tags": ["triangle-inner-lines"],
+  "params": {"ox": 13.0214, "oy": 5.2811, "u": 5.1002},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 32.38, "height": 57.15, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "point", "id": "A", "at": [0, 0], "label": {"dir": "N", "dist": 0.7}},
+    {"type": "point", "id": "B", "at": ["-sqrt(15)/2", "-sqrt(36-15/4)"], "label": {"dir": "W", "dist": 0.7}},
+    {"type": "point", "id": "C", "at": ["5/3*sqrt(15)/2", "-5/3*sqrt(36-15/4)"], "label": {"dir": "SE", "dist": 0.7}},
+    {"type": "divide", "id": "D", "of": ["A", "C"], "ratio": [3, 2], "label": {"dir": "E", "dist": 0.7}},
+    {"type": "polygon", "points": ["A", "B", "C"]},
+    {"type": "segment", "from": "B", "to": "D"}
+  ],
+  "size": {"variant": "small"},
+  "label_nudge": {"A": [0.17, 0.595], "B": [0.68, 0.085], "C": [-0.765, 0.425], "D": [0.34, 0.085]}
+}

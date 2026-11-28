@@ -1,0 +1,27 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2017-09-na-3-1",
+  "kind": "mapping",
+  "tags": ["mapping-arrows"],
+  "canvas": {"width": 41.49, "height": 38.74, "origin": [0, 38.74], "unit": 1},
+  "objects": [
+    {"type": "ellipse", "id": "set1", "center": [8.0433, 16.8113], "a": 7.493, "b": 16.256, "angles": [104, 436]},
+    {"type": "label", "text": "X", "at": [8.0433, 33.4483], "offset": [0, 0], "size": 13},
+    {"type": "label", "text": "1", "at": [8.0433, 26.675], "offset": [0, 0], "size": 12},
+    {"type": "label", "text": "2", "at": [8.0433, 16.5997], "offset": [0, 0], "size": 12},
+    {"type": "label", "text": "3", "at": [8.0433, 6.5243], "offset": [0, 0], "size": 12},
+    {"type": "ellipse", "id": "set2", "center": [33.4433, 16.8113], "a": 7.493, "b": 16.256, "angles": [104, 436]},
+    {"type": "label", "text": "Y", "at": [33.4433, 33.4483], "offset": [0, 0], "size": 13},
+    {"type": "label", "text": "4", "at": [33.4433, 26.675], "offset": [0, 0], "size": 12},
+    {"type": "label", "text": "5", "at": [33.4433, 16.5997], "offset": [0, 0], "size": 12},
+    {"type": "label", "text": "6", "at": [33.4433, 6.5243], "offset": [0, 0], "size": 12},
+    {"type": "segment", "from": [12.827, 33.4907], "to": [28.575, 33.4907], "arrow": "end"},
+    {"type": "label", "text": "f", "at": [20.7433, 35.8613], "offset": [0, 0]},
+    {"type": "segment", "from": [9.8213, 26.675], "to": [31.4537, 16.5997], "line": "thin", "width": 0.17, "arrow": "end"},
+    {"type": "segment", "from": [9.8213, 16.5997], "to": [31.4537, 6.5243], "line": "thin", "width": 0.17, "arrow": "end"},
+    {"type": "segment", "from": [9.8213, 6.5243], "to": [31.4537, 26.675], "line": "thin", "width": 0.17, "arrow": "end"}
+  ],
+  "size": {"variant": "small"},
+  "label_nudge": {"#2": [0.0, -0.085], "#4": [-0.085, 0.0], "#5": [0.0, -0.085], "#7": [0.339, -0.085], "#10": [0.0, -0.085], "#12": [-0.169, -0.085]}
+}

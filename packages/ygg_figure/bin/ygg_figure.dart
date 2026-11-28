@@ -26,8 +26,10 @@ import 'dart:io';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:ygg_figure/src/compare.dart';
+import 'package:ygg_figure/src/io/library.dart';
 import 'package:ygg_figure/src/io/overlap.dart';
 import 'package:ygg_figure/src/io/print.dart';
+import 'package:ygg_figure/src/io/reference_catalog.dart';
 import 'package:ygg_figure/src/io/sized.dart';
 import 'package:ygg_figure/src/raster/gray_map.dart';
 import 'package:ygg_figure/ygg_figure.dart';
@@ -40,6 +42,8 @@ Future<void> main(List<String> args) async {
     exit(64);
   }
   final command = args[0];
+  // 여러 그림이 함께 쓰는 부품 묶음(삽화의 주머니·카드·공 등)을 읽어 둔다.
+  loadPartLibraries(Directory(p.join(Directory.current.path, 'figures', 'parts')));
   if (command == 'export') {
     await _exportAll(args);
     return;
@@ -161,7 +165,8 @@ Future<Map<String, dynamic>> exportFigure(
   if (tex.existsSync()) tex.deleteSync();
   // 그리는 글(TikZ)도 함께 낸다. 인쇄 문서가 이것을 직접 조판하면 그림 속 글자가 그 문서의 본문 글꼴로 찍힌다.
   File(p.join(outDir.path, 'figure.tikz')).writeAsStringSync(sceneToTikz(scene));
-  File(p.join(outDir.path, 'figure.json')).writeAsStringSync(formatFigure(doc));
+  // 부품 묶음의 부품을 쓴 그림은 그 부품까지 함께 적어 둔다. 나중에 묶음이 바뀌어도 이 파일만으로 같은 그림이 나온다.
+  File(p.join(outDir.path, 'figure.json')).writeAsStringSync(formatFigure(withLibraryParts(doc)));
   final shot = GrayMap.readPng(png.path);
   final emMm = style.bodyPt * _mmPerPt;
   final asset = <String, dynamic>{
@@ -185,7 +190,9 @@ Future<Map<String, dynamic>> exportFigure(
     'height_px': shot.height,
     'files': {'pdf': 'figure.pdf', 'png': 'figure.png', 'source': 'figure.json', 'tikz': 'figure.tikz'},
   };
-  if (sizes != null) {
+  // 삽화는 크기 표를 따르지 않고 제 크기 그림 하나만 낸다. 인쇄 문서가 그 그림을 본문 글자 크기에 비례해
+  // 통째로 싣고(본문 너비를 넘으면 본문 너비에 맞춘다), 그래서 어느 양식에서나 원본 시험지와 같은 비율이 된다.
+  if (sizes != null && doc['kind'] != 'illustration') {
     // 크기가 같은 칸(예: 본문 아래와 선지 아래)은 한 번만 그리고 같은 파일을 가리키게 한다.
     final drawn = <String, Map<String, dynamic>>{};
     final variants = <Map<String, dynamic>>[];
@@ -356,7 +363,13 @@ String formatFigure(Map<String, dynamic> doc) {
       b.write('{\n');
       final names = v.keys.toList();
       for (var j = 0; j < names.length; j++) {
-        final list = v[names[j]] as List;
+        final part = v[names[j]];
+        if (part is! List) {
+          // 부품 묶음에서 옮겨 온 부품(기본값 등을 함께 가진 것)은 한 줄로 적는다.
+          b.write('    ${jsonEncode(names[j])}: ${_inline(part)}${j + 1 < names.length ? ',' : ''}\n');
+          continue;
+        }
+        final list = part;
         b.write('    ${jsonEncode(names[j])}: [\n');
         for (var m = 0; m < list.length; m++) {
           b.write('      ${_inline(list[m])}${m + 1 < list.length ? ',' : ''}\n');
@@ -382,7 +395,7 @@ String _inline(dynamic v) {
 _Ref _reference(String? id) {
   if (id == null) throw FigureError('겹쳐 볼 원본을 모릅니다. --ref 나 파일의 "ref" 에 원본 id 를 적어 주세요');
   final root = Directory.current.path;
-  final manifest = jsonDecode(File(p.join(root, 'reference', 'manifest.json')).readAsStringSync()) as Map;
+  final manifest = jsonDecode(File(referenceCatalog('manifest', id: id)).readAsStringSync()) as Map;
   final entry = (manifest['figures'] as List).cast<Map>().firstWhere(
         (f) => f['id'] == id,
         orElse: () => throw FigureError('원본 목록에 없는 id 입니다: $id'),

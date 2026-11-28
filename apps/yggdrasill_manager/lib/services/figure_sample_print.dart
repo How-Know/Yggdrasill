@@ -59,8 +59,9 @@ Future<FigureSampleResult> printFigureSamples({
   void Function(String step)? onStep,
 }) async {
   final pkg = p.join(repoRoot, 'packages', 'ygg_figure');
-  final exportDir = p.join(pkg, 'build', 'export');
-  final out = p.join(pkg, 'build', 'samples', format);
+  final isKice = p.equals(p.normalize(figureFolder), p.join(pkg, 'figures', 'kice'));
+  final exportDir = p.join(pkg, 'build', isKice ? 'export-kice-editor' : 'export');
+  final out = p.join(pkg, 'build', isKice ? 'samples-kice-editor' : 'samples', format);
 
   onStep?.call('그림을 이 양식의 크기로 다시 그리는 중… (2분쯤)');
   final export = await Process.run(

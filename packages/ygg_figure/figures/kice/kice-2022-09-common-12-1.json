@@ -1,0 +1,26 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2022-09-common-12-1",
+  "kind": "graph",
+  "tags": ["points-on-curve", "curve-and-line", "polynomial-curve"],
+  "params": {"ox": 36.8037, "oy": 61.6031, "u": 14.6414, "t": 1.11},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 84.46, "height": 70.49, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-2.4388, 2.4244], "y": [-0.5298, 4.0195]},
+    {"type": "function", "id": "f", "expr": "x^2", "domain": [-1.92, 1.92]},
+    {"type": "function", "id": "l", "expr": "x+t", "domain": [-1.62, 2.17]},
+    {"type": "intersect", "id": "A", "of": ["f", "l"], "near": [1.7, 2.8], "label": {"dir": "SE", "dist": 0.65}},
+    {"type": "intersect", "id": "B", "of": ["f", "l"], "near": [-0.65, 0.4], "label": {"dir": "W", "dist": 0.65}},
+    {"type": "point", "id": "C", "at": ["-A.x", "A.y"], "label": {"dir": "SW", "dist": 0.65}},
+    {"type": "point", "id": "H", "at": ["B.x", "A.y"], "label": {"dir": "N", "dist": 0.65}},
+    {"type": "segment", "from": [-2.44, "A.y"], "to": [2.29, "A.y"]},
+    {"type": "segment", "from": "B", "to": "H", "line": "thin", "width": 0.285},
+    {"type": "right_angle", "at": "H", "from": "C", "to": "B", "size": 1.45},
+    {"type": "label", "text": "y=x^2", "at": [2.0352, 3.8475], "offset": [0, 0]},
+    {"type": "label", "text": "y=x+t", "at": [2.6099, 3.426], "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"axes:x": [0.169, 0.0], "axes:y": [0.338, -0.169], "axes:origin": [-0.085, -0.169], "A": [-0.338, -0.423], "B": [-0.846, 0.254], "C": [0.254, -0.423], "H": [0.169, 0.338], "#12": [1.269, 0.254]}
+}

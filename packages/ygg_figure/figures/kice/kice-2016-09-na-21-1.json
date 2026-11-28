@@ -1,0 +1,22 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2016-09-na-21-1",
+  "kind": "graph",
+  "tags": ["piecewise-graph", "polynomial-curve"],
+  "params": {"ox": 15.3632, "oy": 50.0512, "u": 14.2254, "verticalScale": 0.661},
+  "fit": ["verticalScale"],
+  "canvas": {"width": 75.78, "height": 63.92, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-1.0237, 4.1751], "y": [-0.9258, 3.3501]},
+    {"type": "function", "expr": "verticalScale*abs(x*(x-2)*(x-3))", "domain": [-0.532, 0]},
+    {"type": "function", "expr": "verticalScale*abs(x*(x-2)*(x-3))", "domain": [0, 2]},
+    {"type": "function", "expr": "verticalScale*abs(x*(x-2)*(x-3))", "domain": [2, 3]},
+    {"type": "function", "expr": "verticalScale*abs(x*(x-2)*(x-3))", "domain": [3, 3.723]},
+    {"type": "label", "text": "y=\\left|x(x-2)(x-3)\\right|", "at": [2.1899, 2.6944], "offset": [0, 0]},
+    {"type": "label", "text": "2", "at": [2, 0], "offset": [-0.2119, -2.5005]},
+    {"type": "label", "text": "3", "at": [3, 0], "offset": [-0.0424, -2.5005]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"axes:x": [0.0, 0.0], "axes:y": [-0.17, 1.187], "axes:origin": [-0.2, -0.17]}
+}

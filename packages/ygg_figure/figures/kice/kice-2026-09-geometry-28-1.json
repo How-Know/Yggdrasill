@@ -1,0 +1,20 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2026-09-geometry-28-1",
+  "kind": "solid",
+  "tags": ["sphere"],
+  "params": {"ox": 31.216, "oy": 31.1942, "u": 10.1907},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 62.44, "height": 62.44, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "point", "id": "O", "at": [0, 0], "dot": "filled", "label": {"dir": "S", "dist": 0.8}},
+    {"type": "circle", "id": "sphere", "center": "O", "radius": 3},
+    {"type": "shade", "of": "sphere", "center": [-0.8400000000000001, 0.6000000000000001], "stops": [[0, 0.995], [1.3800000000000001, 0.972], [3, 0.939], [4.050000000000001, 0.916]], "steps": 16},
+    {"type": "ellipse", "center": "O", "a": 3, "b": 1.2244, "angles": [0, 180], "line": "dashed"},
+    {"type": "ellipse", "center": "O", "a": 3, "b": 1.2244, "angles": [180, 360], "line": "thin"},
+    {"type": "label", "text": "S", "at": [2.1334, 2.5131], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"O": [0.0, -0.509]}
+}

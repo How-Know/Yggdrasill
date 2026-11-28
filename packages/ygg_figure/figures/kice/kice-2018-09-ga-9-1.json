@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2018-09-ga-9-1",
+  "kind": "graph",
+  "tags": ["area-between", "trig-curve", "exp-log-curve"],
+  "params": {"ox": 12.5828, "oy": 37.5172, "u": 21.8462},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 76.62, "height": 47.24, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-0.5451, 2.902], "y": [-0.4054, 1.678], "labels": {"origin": {"offset": [2, -2]}}},
+    {"type": "function", "id": "f", "expr": "2^x-1", "domain": [-0.475, 1.344]},
+    {"type": "function", "id": "g", "expr": "abs(sin(pi*x/2))", "domain": [-0.475, 2.39]},
+    {"type": "point", "id": "O", "at": [0, 0]},
+    {"type": "point", "id": "P", "at": [1, 1]},
+    {"type": "fill", "path": ["O", {"curve": "f", "to": "P"}, {"curve": "g", "to": "O"}], "shade": 0.84},
+    {"type": "segment", "from": [0, 1], "to": [1, 1], "line": "dashed"},
+    {"type": "segment", "from": [1, 0], "to": [1, 1], "line": "dashed"},
+    {"type": "label", "text": "1", "at": [0, 1], "offset": [-1.4833, -0.1059]},
+    {"type": "label", "text": "1", "at": [1, 0], "offset": [-0.0636, -2.119]},
+    {"type": "label", "text": "2", "at": [2, 0], "offset": [0.0424, -2.119]},
+    {"type": "label", "text": "y=2^x-1", "at": [1.6916, 1.42], "offset": [0, 0]},
+    {"type": "label", "text": "y=\\left|\\sin{\\dfrac{\\pi}{2}x}\\right|", "at": [2.3686, 0.8419], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"axes:x": [-0.17, 0.254], "axes:y": [0.339, -0.17], "axes:origin": [0.085, -0.254], "#9": [0.0, 0.085], "#12": [0.4, -0.4]},
+  "snap_skip": ["#12"]
+}

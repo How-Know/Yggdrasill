@@ -1,0 +1,33 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2020-09-na-15-1",
+  "kind": "graph",
+  "tags": ["area-between", "curve-and-line", "exp-log-curve"],
+  "params": {"ox": 11.9793, "oy": 52.5596, "u": 4.452, "a": 0.3333333333333333, "b": 0.3333333333333333},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 66.46, "height": 63.71, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-2.607, 11.5224], "y": [-2.4167, 11.3606], "labels": {"origin": {"offset": [2.1, -2.1]}}},
+    {"type": "point", "id": "A", "at": [2, 2]},
+    {"type": "point", "id": "B", "at": [8, 8]},
+    {"type": "foot", "id": "C", "from": "A", "to": [[0, 0], [1, 0]]},
+    {"type": "foot", "id": "D", "from": "B", "to": [[0, 0], [1, 0]]},
+    {"type": "fill", "path": ["A", "C", "D", "B"], "shade": 0.79},
+    {"type": "segment", "from": [-1.46, -1.46], "to": [10.9, 10.9]},
+    {"type": "function", "expr": "2^(a*x+b)", "domain": [-1.72, 9.01]},
+    {"type": "segment", "from": "A", "to": "C", "line": "thin"},
+    {"type": "segment", "from": "D", "to": "B", "line": "thin"},
+    {"type": "segment", "from": "C", "to": "D", "line": "thin"},
+    {"type": "right_angle", "at": "C", "from": "D", "to": "A", "size": 2.4},
+    {"type": "right_angle", "at": "D", "from": "C", "to": "B", "size": 2.4},
+    {"type": "label", "text": "\\mathrm{A}", "at": [2, 2], "offset": [-2.1238, 2.0223]},
+    {"type": "label", "text": "\\mathrm{B}", "at": [8, 8], "offset": [-1.853, 1.743]},
+    {"type": "label", "text": "\\mathrm{C}", "at": [2, 0], "offset": [0.0762, -2.3269]},
+    {"type": "label", "text": "\\mathrm{D}", "at": [8, 0], "offset": [-0.0338, -2.3692]},
+    {"type": "label", "text": "y=2^{ax+b}", "at": [7.2122, 9.9905], "offset": [0, 0]},
+    {"type": "label", "text": "y=x", "at": [11.2274, 9.8953], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"axes:x": [-0.169, 0.254], "axes:y": [0.423, -0.169], "axes:origin": [-0.085, -0.085], "#14": [0.169, 0.169], "#15": [0.085, 0.0], "#17": [0.169, 0.0]}
+}

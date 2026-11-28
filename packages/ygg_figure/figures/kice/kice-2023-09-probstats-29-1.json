@@ -1,0 +1,77 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2023-09-probstats-29-1",
+  "kind": "illustration",
+  "tags": [
+    "number-card",
+    "card-flip"
+  ],
+  "library": [
+    "csat-illust"
+  ],
+  "canvas": {
+    "width": 40,
+    "height": 28.57,
+    "origin": [
+      0,
+      28.57
+    ],
+    "unit": 1
+  },
+  "objects": [
+    {
+      "type": "use",
+      "id": "cardA",
+      "part": "card_flip_face",
+      "at": [
+        7.72,
+        15.47
+      ],
+      "words": {
+        "face": "A"
+      }
+    },
+    {
+      "type": "label",
+      "id": "caption1",
+      "at": [
+        7.72,
+        2.8
+      ],
+      "tex": "앞면",
+      "size": 12.2
+    },
+    {
+      "type": "use",
+      "id": "cardB",
+      "part": "card_flip_face",
+      "at": [
+        32.26,
+        15.47
+      ],
+      "words": {
+        "face": "B"
+      }
+    },
+    {
+      "type": "label",
+      "id": "caption2",
+      "at": [
+        32.26,
+        2.8
+      ],
+      "tex": "뒷면",
+      "size": 12.2
+    },
+    {
+      "type": "use",
+      "id": "turn",
+      "part": "card_flip_arrow",
+      "at": [
+        20.2138,
+        15.5452
+      ]
+    }
+  ]
+}

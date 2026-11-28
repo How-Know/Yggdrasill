@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2016-09-na-17-1",
+  "kind": "graph",
+  "tags": ["triangle-on-graph", "points-on-curve", "rational-curve"],
+  "params": {"ox": 14.3668, "oy": 51.7606, "u": 8.7884, "n": 2},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 64.77, "height": 65.19, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-1.57, 5.6618], "y": [-1.4541, 5.6473]},
+    {"type": "function", "id": "f", "expr": "3/x", "domain": [0.526, 5.19]},
+    {"type": "point", "id": "P", "at": ["n", "3/n"]},
+    {"type": "point", "id": "L", "at": ["n-1", 0]},
+    {"type": "point", "id": "R", "at": ["n+1", 0]},
+    {"type": "fill", "path": ["L", "P", "R"], "shade": 0.84},
+    {"type": "polygon", "points": ["L", "P", "R"], "line": "thin"},
+    {"type": "segment", "from": [0, "3/n"], "to": ["n", "3/n"], "line": "dashed"},
+    {"type": "segment", "from": ["n", 0], "to": ["n", "3/n"], "line": "dashed"},
+    {"type": "label", "text": "\\dfrac{3}{n}", "at": [-0.2754, 1.5266], "offset": [0, 0]},
+    {"type": "label", "text": "n-1", "at": [0.8744, -0.3043], "offset": [0, 0]},
+    {"type": "label", "text": "n", "at": [1.9758, -0.3092], "offset": [0, 0]},
+    {"type": "label", "text": "n+1", "at": [3.0725, -0.3043], "offset": [0, 0]},
+    {"type": "label", "text": "y=\\dfrac{3}{x}", "at": [4.4976, 1.4493], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"axes:x": [-0.339, 0.0], "axes:y": [0.254, -0.254], "axes:origin": [-0.17, -0.254], "#12": [0.17, -0.339]}
+}

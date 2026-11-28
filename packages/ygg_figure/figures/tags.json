@@ -12,7 +12,8 @@
   },
   "groups": {
     "composition": "구도",
-    "curve": "곡선 종류"
+    "curve": "곡선 종류",
+    "object": "삽화 속 물건"
   },
   "tags": {
     "mapping-arrows": {"name": "집합과 화살표 대응", "group": "composition"},
@@ -21,6 +22,8 @@
     "piecewise-graph": {"name": "구간마다 끊어진 그래프", "group": "composition"},
     "polyline-graph": {"name": "꺾은선 그래프", "group": "composition"},
     "pdf-graph": {"name": "확률밀도함수 그래프", "group": "composition"},
+    "single-function": {"name": "좌표축 위에 그린 함수 하나", "group": "composition"},
+    "rectangular-grid": {"name": "직사각형 격자와 격자점", "group": "composition"},
     "curve-and-line": {"name": "곡선과 직선의 교점", "group": "composition"},
     "tangent-line": {"name": "곡선과 접선", "group": "composition"},
     "area-between": {"name": "곡선 사이 넓이(색칠)", "group": "composition"},
@@ -29,6 +32,10 @@
     "triangle-on-graph": {"name": "그래프 위의 점이 만드는 삼각형", "group": "composition"},
     "circle-on-curve": {"name": "곡선 위의 점을 중심으로 하는 원", "group": "composition"},
     "conic-with-circle": {"name": "이차곡선과 원", "group": "composition"},
+    "curve-and-circle": {"name": "함수 그래프와 원의 교점", "group": "composition"},
+    "conic-with-foci": {"name": "이차곡선과 두 초점", "group": "composition"},
+    "pyramid-frustum": {"name": "각뿔대", "group": "composition"},
+    "section-semicircle": {"name": "단면이 반원", "group": "composition"},
     "conic-focus-triangle": {"name": "초점과 곡선 위 점이 만드는 삼각형", "group": "composition"},
     "two-conics": {"name": "두 이차곡선", "group": "composition"},
 
@@ -73,7 +80,16 @@
     "solid-section": {"name": "입체의 단면", "group": "composition"},
     "orthogonal-projection": {"name": "정사영", "group": "composition"},
     "folded-figure": {"name": "접은 도형", "group": "composition"},
-    "space-coordinates": {"name": "좌표공간", "group": "composition"}
+    "space-coordinates": {"name": "좌표공간", "group": "composition"},
+
+    "pouch": {"name": "주머니", "group": "object"},
+    "number-card": {"name": "숫자·글자 카드", "group": "object"},
+    "card-flip": {"name": "카드 앞면과 뒷면을 나란히 놓은 그림", "group": "composition"},
+    "ball": {"name": "공", "group": "object"},
+    "dice": {"name": "주사위", "group": "object"},
+    "open-box": {"name": "상자", "group": "object"},
+    "coin": {"name": "동전", "group": "object"},
+    "slot-caption": {"name": "자리 표시(화살표와 글)", "group": "composition"}
   },
   "on_hold": {
     "pyramid": "각뿔(수능 그림에는 쓰인 곳이 없어 평가원 확장 때 다시 본다)"

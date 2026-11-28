@@ -1,0 +1,26 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2025-09-geometry-29-1",
+  "kind": "graph",
+  "tags": ["two-conics", "ellipse", "conic-focus-triangle"],
+  "params": {"ox": 45.4344, "oy": 42.6815, "u": 2.1827, "a": 12.727922061357857},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 91.02, "height": 84.37, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-20.6868, 20.6673], "y": [-18.7194, 18.7194]},
+    {"type": "ellipse", "id": "one", "center": [0, 0], "a": "sqrt(a^2-36)", "b": "a"},
+    {"type": "point", "id": "F", "at": [0, 6], "label": {"dir": "W", "dist": 0.65}, "dot": "small"},
+    {"type": "point", "id": "Fl", "at": [0, -6], "dot": "small"},
+    {"type": "label", "at": "Fl", "text": "\\mathrm{F}'", "dir": "W", "dist": 0.65},
+    {"type": "point", "id": "P", "at": ["a-36/a", 6], "label": {"dir": "E", "dist": 0.65}, "dot": "small"},
+    {"type": "point", "id": "Q", "at": ["P.x/2", 0], "label": {"dir": "SE", "dist": 0.65}},
+    {"type": "ellipse", "id": "two", "center": ["Q.x", 6], "a": "sqrt(36+Q.x^2)", "b": 6},
+    {"type": "segment", "from": "Fl", "to": "P"},
+    {"type": "intersect", "id": "R", "of": ["one", "two"], "near": [11, 1.5], "label": {"dir": "E", "dist": 0.65}},
+    {"type": "label", "text": "C_1", "at": [-9.468, 10.2968], "offset": [0, 0]},
+    {"type": "label", "text": "C_2", "at": [12.5991, 9.8778], "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"axes:x": [-0.254, -0.085], "axes:y": [0.423, -0.592], "axes:origin": [0.0, -0.085], "F": [-0.085, 0.254], "#5": [0.339, 0.339], "P": [0.339, 0.508], "Q": [-0.592, -0.931], "R": [0.254, -1.608], "#11": [0.423, -0.423], "#12": [0.508, 0.508]}
+}

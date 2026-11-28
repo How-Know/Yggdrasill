@@ -1,0 +1,46 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2017-09-na-18-1",
+  "kind": "plane",
+  "tags": ["series-repeat", "triangle-in-circle"],
+  "params": {"ox": -0.1191, "oy": -0.0104, "u": 0.3672},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 110.07, "height": 57.36, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "use", "part": "inscribed", "at": [67, -75.8], "scale": 61.45, "with": {"i": 1, "j": 2}},
+    {"type": "use", "part": "inscribed", "at": [213.7, -75.8], "scale": 61.45, "with": {"i": 1, "j": 2}},
+    {"type": "use", "part": "inscribed", "at": [194.22113053127686, -87.04613053127687], "scale": 19.47886946872312, "with": {"i": 2, "j": 3}, "override": {"C": {"label": false}, "D": {"label": false}, "E": {"label": false}}},
+    {"type": "label", "text": "R_1", "at": [67, -148], "size": 11},
+    {"type": "label", "text": "R_2", "at": [213.7, -148], "size": 11},
+    {"type": "label", "text": "\\cdots", "at": [293, -75], "size": 10},
+    {"type": "label", "text": "\\cdots", "at": [293, -148], "size": 10},
+    {"type": "label", "id": "E2name", "text": "\\mathrm{E}_{2}", "at": [219.1454, -75.9662], "dir": "E", "dist": 0.15, "size": 10.5},
+    {"type": "parametric", "id": "E2leader", "var": "t", "x": "(1-t)^3*(218.4793)+3*(1-t)^2*t*(211.152)+3*(1-t)*t^2*(208.1544)+t^3*(207.78687)", "y": "(1-t)^3*(-77.2985)+3*(1-t)^2*t*(-76.6324)+3*(1-t)*t^2*(-81.6283)+t^3*(-82.27147)", "t": [0, 1], "line": "thin", "width": 0.12},
+    {"type": "segment", "from": [207.78687, -82.27147], "to": [205.4899, -86.2911], "line": "thin", "width": 0.12, "arrow": "end"},
+    {"type": "label", "id": "C2name", "text": "\\mathrm{C}_{2}", "at": [229.1373, -100.2797], "dir": "E", "dist": 0.15, "size": 10.5},
+    {"type": "parametric", "id": "C2leader", "var": "t", "x": "(1-t)^3*(228.4711)+3*(1-t)^2*t*(221.1438)+3*(1-t)*t^2*(216.4809)+t^3*(215.48687)", "y": "(1-t)^3*(-101.2789)+3*(1-t)^2*t*(-102.2781)+3*(1-t)*t^2*(-98.9474)+t^3*(-98.57464)", "t": [0, 1], "line": "thin", "width": 0.12},
+    {"type": "segment", "from": [215.48687, -98.57464], "to": [211.152, -96.9491], "line": "thin", "width": 0.12, "arrow": "end"},
+    {"type": "label", "id": "D2name", "text": "\\mathrm{D}_{2}", "at": [182.5087, -109.6054], "dir": "S", "dist": 0.15, "size": 10.5},
+    {"type": "parametric", "id": "D2leader", "var": "t", "x": "(1-t)^3*(183.1748)+3*(1-t)^2*t*(185.1732)+3*(1-t)*t^2*(187.1716)+t^3*(190.06475)", "y": "(1-t)^3*(-108.6062)+3*(1-t)^2*t*(-104.2764)+3*(1-t)*t^2*(-100.2797)+t^3*(-98.76421)", "t": [0, 1], "line": "thin", "width": 0.12},
+    {"type": "segment", "from": [190.06475, -98.76421], "to": [194.1658, -96.616], "line": "thin", "width": 0.12, "arrow": "end"}
+  ],
+  "size": {"variant": "large", "overrides": {"assignment/below-stem": {"width_em": 25.05, "note": "두 번째 원 안의 삼각형에서도 꼭짓점 이름을 읽을 수 있도록 본문 너비를 쓴다"}, "assignment/below-choices": {"width_em": 25.05, "note": "두 번째 원 안의 삼각형에서도 꼭짓점 이름을 읽을 수 있도록 본문 너비를 쓴다"}}},
+  "parts": {
+    "inscribed": [
+      {"type": "point", "id": "O", "at": [0, 0]},
+      {"type": "point", "id": "A", "at": [0, 1], "label": {"text": "\\mathrm{A}_{#{i}}", "dir": "N", "dist": 0.24, "size": 10.5}},
+      {"type": "point", "id": "B", "at": ["-sqrt(3)/2", -0.5], "label": {"text": "\\mathrm{B}_{#{i}}", "dir": "SW", "dist": 0.24, "size": 10.5}},
+      {"type": "point", "id": "C", "at": ["sqrt(3)/2", -0.5], "label": {"text": "\\mathrm{C}_{#{i}}", "dir": "SE", "dist": 0.24, "size": 10.5}},
+      {"type": "point", "id": "D", "at": [0, -0.5], "label": {"text": "\\mathrm{D}_{#{i}}", "dir": "S", "dist": 0.24, "size": 10.5}},
+      {"type": "divide", "id": "E", "of": ["A", "C"], "ratio": [2, 1], "label": {"text": "\\mathrm{E}_{#{i}}", "dir": "E", "dist": 0.24, "size": 10.5}},
+      {"type": "circle", "center": "O", "radius": 1, "line": "main"},
+      {"type": "polygon", "points": ["A", "B", "C"], "line": "main"},
+      {"type": "fill", "path": ["A", "D", "E"], "shade": 0.83},
+      {"type": "fill", "path": ["B", {"arc": "O", "to": "C", "dir": "ccw"}], "shade": 0.83},
+      {"type": "polyline", "points": ["A", "D", "E"], "line": "main"},
+      {"type": "label", "at": [-0.91, 0.69], "text": "O_{#{i}}", "dir": "NW", "dist": 0.3, "size": 9.5}
+    ]
+  },
+  "label_nudge": {"#4": [0.254, -0.508], "#5": [0.169, -0.423], "#6": [-0.085, -0.677], "#7": [-0.085, -0.508], "#1/A": [0.847, 0.085], "#2/A": [0.762, 0.085], "#3/A": [0.677, 0], "#1/B": [-0.169, 0.339], "#2/B": [-0.169, 0.339], "#3/B": [0.969, 0.793], "#1/C": [0.931, 0.423], "#2/C": [0.847, 0.423], "#1/D": [0.762, -1.101], "#1/E": [0.677, 0.847], "#2/E": [0.677, 0.847], "#1/#12": [2.117, -1.778], "#2/#12": [2.201, -1.778], "#3/#12": [0.169, -1.101]}
+}

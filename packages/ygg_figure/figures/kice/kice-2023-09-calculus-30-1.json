@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2023-09-calculus-30-1",
+  "kind": "plane",
+  "tags": ["triangle-in-circle", "circle-and-chords", "theta-limit"],
+  "params": {"ox": 34.91, "oy": 31.55, "u": 6.176, "ang": 50.58, "printedCOffset": -0.744},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 69.85, "height": 63.08, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "point", "id": "O", "at": [0, 0]},
+    {"type": "circle", "id": "c", "center": "O", "radius": 5},
+    {"type": "point", "id": "A", "at": [-5, 0], "label": {"dir": "W", "dist": 0.65}},
+    {"type": "point", "id": "B", "at": [5, 0], "label": {"dir": "E", "dist": 0.65}},
+    {"type": "divide", "id": "C", "of": ["A", "B"], "ratio": [4, 6]},
+    {"type": "translate", "id": "printedC", "of": "C", "by": ["printedCOffset", 0], "label": {"text": "\\mathrm{C}", "dir": "SW", "dist": 0.65}},
+    {"type": "on", "id": "P", "of": "c", "angle": "ang", "label": {"dir": "NE", "dist": 0.7}},
+    {"type": "point", "id": "Q", "at": ["P.x", "-P.y"], "label": {"dir": "SE", "dist": 0.65}},
+    {"type": "point", "id": "H", "at": ["P.x", 0]},
+    {"type": "fill", "path": ["printedC", "P", "Q"], "shade": 0.9},
+    {"type": "polygon", "points": ["printedC", "P", "Q"], "line": "main"},
+    {"type": "segment", "from": "A", "to": "B"},
+    {"type": "right_angle", "at": "H", "from": "P", "to": "printedC", "size": 2.24},
+    {"type": "angle", "at": "printedC", "from": "B", "to": "P", "radius": 4.4, "label": {"text": "\\theta", "dist": 6.35}}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"A": [0.0, 0.0], "B": [0.339, 0.0], "P": [-0.592, 0.592], "Q": [-0.592, -0.338], "printedC": [0.931, -0.592], "#14": [0.0, 0.169]}
+}

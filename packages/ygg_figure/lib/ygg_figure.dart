@@ -5,7 +5,8 @@ library;
 
 export 'src/expr.dart' show Expr, ExprError;
 export 'src/edit.dart';
-export 'src/figure.dart' show buildFigure, layoutFigure, FigureLayout, figureParams, FigureError, engineVersion, figureFormat;
+export 'src/figure.dart'
+    show buildFigure, layoutFigure, FigureLayout, figureParams, FigureError, engineVersion, figureFormat, registerPartLibrary, withLibraryParts;
 export 'src/geom.dart' show P;
 export 'src/scene.dart';
 export 'src/size_table.dart';

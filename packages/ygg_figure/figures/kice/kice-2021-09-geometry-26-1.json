@@ -1,0 +1,24 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2021-09-geometry-26-1",
+  "kind": "graph",
+  "tags": ["conic-focus-triangle", "parabola"],
+  "params": {"ox": 16.3914, "oy": 50.9767, "u": 10.116, "p": 0.9},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 71.76, "height": 61.04, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"type": "axes", "id": "axes", "x": [-1.5458, 5.4221], "y": [-0.9363, 4.9227]},
+    {"type": "parametric", "id": "f", "var": "s", "t": [-0.95, 4.44], "x": "s^2/(4*p)", "y": "s"},
+    {"type": "point", "id": "F", "at": ["p", 0], "label": {"dir": "S", "dist": 0.65}},
+    {"type": "point", "id": "A", "at": ["3*p", "2*sqrt(3)*p"], "label": {"dir": "SE", "dist": 0.65}},
+    {"type": "point", "id": "B", "at": ["-p", "2*sqrt(3)*p"], "label": {"dir": "W", "dist": 0.65}},
+    {"type": "point", "id": "C", "at": ["p/3", "2*sqrt(3)*p/3"], "label": {"dir": "E", "dist": 0.65}},
+    {"type": "segment", "from": ["-p", -1], "to": ["-p", 4.82]},
+    {"type": "polyline", "points": ["A", "B", "F"], "line": "main"},
+    {"type": "right_angle", "at": "B", "from": "A", "to": ["-p", 4], "size": 2.45},
+    {"type": "label", "text": "y^2=4px", "at": [4.4709, 4.5422], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"axes:x": [-0.169, 0.254], "axes:y": [0.339, -0.932], "axes:origin": [-0.169, -0.678], "F": [0.085, -0.762], "A": [0.339, 0.762], "B": [0.254, 0.0], "C": [0.593, 0.254]}
+}
