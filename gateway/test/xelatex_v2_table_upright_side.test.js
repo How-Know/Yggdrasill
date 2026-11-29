@@ -6,6 +6,7 @@ import {
   buildTexSource,
   planSideTableCut,
   sideLineFits,
+  sideTableTakesBox,
   sideTableWidthFraction,
 } from '../src/problem_bank/render_engine/xelatex_v2/template.js';
 
@@ -213,6 +214,90 @@ test('옆 배치: 저장된 표 위치가 있으면 그 값이 먼저다', () =>
     table_layout: { items: [{ tableKey: 'raw:1', position: 'below-stem', anchor: 'center' }] },
   });
   assert.doesNotMatch(stored, sideBlock);
+});
+
+// ── 표 앞에 조건 상자가 있는 문항 ───────────────────────────────────────────────
+
+const tableOf = (rowCount) => [
+  '[표시작]',
+  '\\begin{tabular}{|c|c|}',
+  '\\hline',
+  'z & \\text{P}(0\\leq Z\\leq z) \\\\',
+  '\\hline',
+  ...Array.from({ length: rowCount - 1 }, (_, k) => `${(0.6 + 0.2 * k).toFixed(1)} & 0.${226 + k} \\\\\n\\hline`),
+  '\\end{tabular}',
+  '[표끝]',
+].join('\n');
+const docBody = (tex) => tex.slice(tex.indexOf('\\begin{document}'));
+
+test('옆 배치: 짧은 조건 상자는 표가 뚜렷이 더 길 때만 왼쪽 칸으로 들어간다', () => {
+  const one = () => 1;
+  const short = ['(가) f(10)>f(20)', '(나) f(4)<f(22)'];
+  assert.equal(sideTableTakesBox(short, 6, 3, one), true);
+  // 글만으로 표 높이에 가까우면 상자는 온 폭에 둔다.
+  assert.equal(sideTableTakesBox(short, 6, 5, one), false);
+  // 좁히면 줄이 넘어가는 상자, 그림·표가 든 상자, 빈 상자는 넣지 않는다.
+  assert.equal(sideTableTakesBox(short, 6, 3, (line) => (line.startsWith('(나)') ? 2 : 1)), false);
+  assert.equal(sideTableTakesBox([...short, '[[PB_FIG_1]]'], 6, 3, one), false);
+  assert.equal(sideTableTakesBox([], 6, 3, one), false);
+});
+
+test('옆 배치: 글 → 짧은 상자 → 글 → 표 는 상자부터 표 옆에 두고 두 칸의 위 끝을 맞춘다', () => {
+  const stem = [
+    '확률변수 X는 평균이 m, 표준편차가 5인 정규분포를 따르고, 확률변수 X의 확률밀도함수 f(x)가 다음 조건을 만족시킨다.',
+    '[문단]', '[박스시작]', '(가) f(10)>f(20)', '(나) f(4)<f(22)', '[박스끝]', '[문단]',
+    'm이 자연수일 때, \\text{P}(17\\leq X\\leq 18)의 값을 오른쪽 표준정규분포표를 이용하여 구한 것은?',
+    '[문단]', tableOf(6),
+  ].join('\n');
+  const body = docBody(buildSide(stem));
+  const open = body.search(/\\begin\{minipage\}\[t\]\{0\.61\\dimexpr\\linewidth-\\leftskip\\relax\}/);
+  const box = body.indexOf('\\begin{tcolorbox}');
+  const close = body.indexOf('\\end{minipage}\\hfill\\begin{minipage}[t]{0.36');
+  assert.ok(open >= 0 && open < box && box < close, '왼쪽 칸 → 상자 → 오른쪽 표 순서여야 한다');
+  // 상자는 왼쪽 칸 폭을 다 쓰고, 표는 글자 높이만큼 올리지 않는다(위 끝끼리 맞춘다).
+  assert.match(body.slice(box, close), /width=\\linewidth,/);
+  assert.doesNotMatch(body.slice(open), /\\raisebox\{\\ht0\}/);
+  // 칸 안의 줄·문단 간격은 칸 밖의 값을 그대로 쓴다.
+  assert.match(body.slice(open, box), /\\YggSideSkips\\vspace\{0pt\}\\vskip-\\parskip/);
+  // 상자 앞 글은 온 폭에 남는다.
+  assert.match(body.slice(0, open), /다음 조건을 만족시킨다/);
+
+  // 표가 짧으면(3행) 상자는 온 폭에 두고 끝 글만 표 옆에 둔다.
+  const shortTable = docBody(buildSide(stem.replace(tableOf(6), tableOf(3))));
+  assert.match(shortTable, sideBlock);
+  assert.match(shortTable, /width=\\dimexpr\\linewidth-1em\\relax,/);
+  assert.ok(shortTable.indexOf('\\begin{tcolorbox}') < shortTable.search(/\\begin\{minipage\}\[t\]/));
+});
+
+test('옆 배치: 글 → 상자 → 표 이고 상자 앞 글이 "오른쪽 …표" 라고 적으면 표를 그 글 옆으로 올린다', () => {
+  const stem = [
+    '정규분포를 따르는 두 확률변수 X, Y와 X의 확률밀도함수 f(x), Y의 확률밀도함수 g(x)가 다음 조건을 만족시킬 때, \\text{P}(X \\geq 2.5)의 값을 오른쪽 표준정규분포표를 이용하여 구한 것은?',
+    '[문단]', '[박스시작]', '(가) \\text{V}(X)=\\text{V}(Y)=1',
+    '(나) 어떤 양수 k에 대하여 직선 y=k가 두 함수 y=f(x), y=g(x)의 그래프와 만나는 모든 점의 x좌표의 집합은 \\{1, 2, 3, 4\\}이다.',
+    '[박스끝]', '[문단]', tableOf(6),
+  ].join('\n');
+  const body = docBody(buildSide(stem));
+  assert.match(body, sideBlock);
+  const tableAt = body.indexOf('\\begin{tabular}');
+  const box = body.indexOf('\\begin{tcolorbox}');
+  assert.ok(tableAt >= 0 && tableAt < box, '표가 상자보다 먼저 찍혀야 한다');
+  assert.match(body.slice(box), /width=\\dimexpr\\linewidth-1em\\relax,/);
+  // 표는 한 번만 찍힌다.
+  assert.equal((body.match(/\\begin\{tabular\}/g) || []).length, 1);
+  // "오른쪽 …표" 가 상자 앞 글에 없으면 순서를 바꾸지 않는다.
+  const plain = docBody(buildSide(stem.replace('오른쪽 표준정규분포표를', '아래 표준정규분포표를')));
+  assert.ok(plain.indexOf('\\begin{tcolorbox}') < plain.indexOf('\\begin{tabular}'));
+});
+
+test('옆 배치: 넓은 수식이 든 문장은 쉼표에서 나눠 뒤쪽만 옆으로 보낸다', () => {
+  const line = `WIDE일 때, ${'나'.repeat(30)}이다. ${'다'.repeat(12)}하시오.`;
+  const cut = planSideTableCut([line], 6, by20, (l) => !l.includes('WIDE'));
+  assert.equal(cut.head.join(' '), 'WIDE일 때,');
+  assert.equal(cut.tail.join(' ').startsWith('나'), true);
+  assert.equal(cut.tail.join(' ').endsWith('하시오.'), true);
+  // 다 들어가는 문장은 쉼표에서 나누지 않는다.
+  const whole = planSideTableCut([`${'가'.repeat(58)}다. ${'나'.repeat(8)}일 때, ${'라'.repeat(8)}하시오.`], 2, by20);
+  assert.deepEqual(whole.tail, [`${'나'.repeat(8)}일 때, ${'라'.repeat(8)}하시오.`]);
 });
 
 test('옆 배치: 표 뒤에 글이 더 있거나 "오른쪽 좌표" 같은 말이면 평소처럼 둔다', () => {

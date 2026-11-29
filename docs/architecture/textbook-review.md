@@ -1254,8 +1254,14 @@ Three columns:
   (`onlyCropIds`, `forceRerun`, `forceRenderCheck`), so the AI solves and
   compares with the edited text. The header "다시 검수" does not save the
   editor. While the quality axis is `issue`, a small "그대로 통과" button
-  stages the edit and marks the axis `clean` without a re-run (the former
-  "품질 검수 승인"). Staged values are shown
+  stages the edit and marks the axis `clean` without a re-run for a quality-only issue.
+  For a V2 finding it records the operator, card signature and the specific check accepted.
+  The AI verdict remains available for audit. Changing the card invalidates the decision,
+  and independent failures continue to block readiness. A closed finding with an older
+  failing V2 verdict can be reviewed through the same button.
+  Long printed solutions are compared using both full images and overlapping reading
+  windows in source order so the model can check the same paragraph in both layouts.
+  Staged values are shown
   as "반영 대기" and go to the problem bank only at the subunit confirm.
   The figure editor lists each `figure_layout` item (width in em, position,
   anchor) and the figures the proposal will crop from the original;

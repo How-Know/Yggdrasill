@@ -57,7 +57,8 @@ test('quick-answer table renders gray Pretendard number cells, fixed fraction-re
   assert.match(tex, /\\setbox2=\\hbox\{\\copy1\\textbf\{\[정답\]\}\\hspace\{0\.45em\}\}/);
   assert.match(tex, /\\bfseries\\boldmath /);
 
-  // 정답·해설 부록은 1쪽부터 다시 시작하고, 과제형 본문과 같은 홀짝 하단 문구를 쓴다.
+  // 정답·해설 부록은 본문 용지와 분리된 A4이고, 1쪽부터 다시 시작한다.
+  assert.match(tex, /\\special\{papersize=210mm,297mm\}/);
   assert.match(tex, /\\clearpage\n\\setcounter\{page\}\{1\}/);
   assert.match(tex, /\\fancyfoot\[LO\].*정현수학교습소/);
   assert.match(tex, /\\fancyfoot\[RE\].*2026학년도 대학수학능력시험 문제지/);

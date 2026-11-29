@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../../../services/concept_service.dart';
 import '../../../services/think/think_action_models.dart';
+import '../../../services/think/think_api.dart';
 import '../../../services/think/think_clipboard_files.dart';
 import '../../../services/think/think_code_controller.dart';
 import '../../../services/think/think_concept_chat_controller.dart';
@@ -196,7 +197,46 @@ class _ConceptChatPanelState extends State<ConceptChatPanel> {
   List<ThinkMessage> _messagesOf(String conversationId) =>
       conversationId == _c.conversationId ? _c.messages : const <ThinkMessage>[];
 
-  void _openConversationInThink(String conversationId) => unawaited(_c.openConversationInThink(conversationId));
+  Future<void> _showConversationHistory(String id) {
+    final messages = ThinkApi.instance.listMessages(id);
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: kThinkBg,
+        title: const Text('연결된 대화 기록', style: TextStyle(color: kThinkText)),
+        content: SizedBox(
+          width: 720,
+          height: 480,
+          child: FutureBuilder<List<ThinkMessage>>(
+            future: messages,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return const Center(child: Text('대화 기록을 불러오지 못했습니다.', style: TextStyle(color: kThinkSub)));
+              }
+              final rows = snapshot.data;
+              if (rows == null) return const Center(child: CircularProgressIndicator());
+              if (rows.isEmpty) {
+                return const Center(child: Text('대화 기록이 없습니다.', style: TextStyle(color: kThinkSub)));
+              }
+              return ListView.builder(
+                itemCount: rows.length,
+                itemBuilder: (context, index) => ThinkMessageTile(message: rows[index]),
+              );
+            },
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('닫기'))],
+      ),
+    );
+  }
+
+  Future<void> _showOrganize(String? messageId) async {
+    final id = _c.conversationId;
+    if (id == null) return;
+    await ThinkController.instance.select(id);
+    if (!mounted || _c.conversationId != id) return;
+    await openThinkOrganize(context, messageId: messageId);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -272,13 +312,6 @@ class _ConceptChatPanelState extends State<ConceptChatPanel> {
               onPressed: _c.conversationId == null || _c.isStreaming || _preparing ? null : _newConversation,
               icon: const Icon(Icons.add_comment_outlined),
             ),
-          IconButton(
-            tooltip: 'Think 화면에서 이 대화 열기',
-            color: kThinkSub,
-            iconSize: 18,
-            onPressed: _c.conversationId == null ? null : () => unawaited(_c.openInThink()),
-            icon: const Icon(Icons.open_in_new),
-          ),
           IconButton(
             tooltip: '패널 닫기',
             color: kThinkSub,
@@ -725,7 +758,7 @@ class _ConceptChatPanelState extends State<ConceptChatPanel> {
     final cards = id.isEmpty ? const <String, List<Widget>>{} : _cardsByMessage(id, messages);
     return ThinkCardScope(
       messagesOf: _messagesOf,
-      openConversation: _openConversationInThink,
+      openConversation: (id) => unawaited(_showConversationHistory(id)),
       child: SelectionArea(
         child: ListView.separated(
           controller: _scroll,
@@ -784,7 +817,7 @@ class _ConceptChatPanelState extends State<ConceptChatPanel> {
               key: ValueKey('organize-${e.key}'),
               actions: e.value,
               failed: e.value.where((a) => think.organizeErrors.containsKey(a.id)).length,
-              onOpen: () => unawaited(_c.openInThink(organize: true, messageId: e.key.isEmpty ? null : e.key)),
+              onOpen: () => unawaited(_showOrganize(e.key.isEmpty ? null : e.key)),
             ),
           );
     }

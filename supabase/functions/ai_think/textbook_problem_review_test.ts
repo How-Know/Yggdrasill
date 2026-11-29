@@ -22,6 +22,8 @@ import {
   normalizeIssueKind,
   normalizeProposedChoices,
   parseReviewImages,
+  sameOwnerReviewedIssue,
+  solutionDetailParts,
   pbQuestionFiguresAreChoicesOnly,
   pbQuestionHasFigures,
   pbQuestionHasImageChoices,
@@ -38,6 +40,27 @@ import {
 } from './textbook_problem_review.ts';
 
 const CROP = '0f6a2c1e-7b3d-4e8f-9a1b-2c3d4e5f6a7b';
+
+Deno.test('같은 카드·같은 지적만 기존 운영자 판정에 대응한다', () => {
+  const current = { card_signature: 'a'.repeat(64), issue_title: '조건', issue_detail: '세 번째 경우',
+    original_compared: true, checked_answer_solution: true, solution_ok: false };
+  const previous = { ...current, owner_review: { card_signature: current.card_signature, fields: ['solution_ok'] } };
+  assert(sameOwnerReviewedIssue(previous, current));
+  for (const changed of [{ card_signature: 'b'.repeat(64) }, { issue_detail: '다른 식' }, { answer_ok: false },
+    { checked_answer_solution: false }, { issue_title: null }]) {
+    assert(!sameOwnerReviewedIssue(previous, { ...current, ...changed }));
+  }
+});
+
+Deno.test('확대본의 출처·문항·읽는 순서를 유지하고 잘못된 묶음은 제외한다', () => {
+  const parts = solutionDetailParts(CROP, '원본 해설', ['AQID','BAUG']);
+  assertEquals(parts.length, 4);
+  assert(parts[0].type === 'text' && parts[0].text.includes(CROP) && parts[0].text.includes('원본 해설') && parts[0].text.includes('1/2'));
+  assert(parts[3].type === 'image' && parts[3].url.endsWith('BAUG'));
+  for (const invalid of [null, ['AQID','bad:'], Array(7).fill('AQID')]) {
+    assertEquals(solutionDetailParts(CROP, '카드', invalid), []);
+  }
+});
 
 Deno.test('종속형 세트는 공통 발문을 따로 넘기지 않고, 공통 지시문 제안은 본문 앞에 붙인다', () => {
   const dep = withoutDependentSetCommonStem({ set_type: 'dependent_set', common_stem: '다음을 읽고, 물음에 답하여라.', stem: '1) 표를 채워라.' });

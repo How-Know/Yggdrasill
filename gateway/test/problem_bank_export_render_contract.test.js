@@ -96,6 +96,10 @@ test('render hash: deterministic for same semantic payload', () => {
     questionModeByQuestionId: { 'q-1': 'objective', 'q-2': 'subjective' },
   };
   assert.equal(computeRenderHash(configA), computeRenderHash(configB));
+  assert.notEqual(
+    computeRenderHash(configA),
+    computeRenderHash({ ...configA, explanationSource: 'original_then_ai' }),
+  );
 });
 
 test('question mode map: per-question override is applied', () => {

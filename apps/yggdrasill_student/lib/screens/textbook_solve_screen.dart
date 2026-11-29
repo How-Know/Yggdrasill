@@ -4906,7 +4906,7 @@ class _TextbookSolveScreenState extends State<TextbookSolveScreen>
     final inputPanel = ColoredBox(
       key: _inputPanelKey,
       color: Colors.white,
-      child: _TwoFingerHorizontalSwipe(
+      child: TwoFingerHorizontalSwipe(
         onSwipe: (delta) => unawaited(_moveProblem(delta)),
         onSwipeUp: _openScratchFromSwipe,
         onSwipeDown: _closeScratchFromSwipe,
@@ -5031,7 +5031,7 @@ class _TextbookSolveScreenState extends State<TextbookSolveScreen>
               height: _scratchOpen ? _scratchHeight : 0,
               child: IgnorePointer(
                 ignoring: !_scratchOpen,
-                child: _TwoFingerHorizontalSwipe(
+                child: TwoFingerHorizontalSwipe(
                   onSwipe: (delta) => unawaited(_moveProblem(delta)),
                   onSwipeUp: _openScratchFromSwipe,
                   onSwipeDown: _closeScratchFromSwipe,
@@ -5060,7 +5060,7 @@ class _TextbookSolveScreenState extends State<TextbookSolveScreen>
             Positioned(
               right: _solveEdgeInset,
               bottom: bottomInset / 2 + 6,
-              child: _TextbookSolveFabBar(
+              child: TextbookSolveFabBar(
                 pendingCount: _pendingGradeCount,
                 grading: _grading,
                 onGrade: _grade,
@@ -10626,8 +10626,9 @@ class _RenderScaledContentBox extends RenderBox
 /// 펜슬(스타일러스)은 제외하고 손가락 터치 포인터가 2개일 때만 인식한다.
 /// - 왼쪽 쓸기 = 다음 문항(+1), 오른쪽 쓸기 = 이전 문항(-1)
 /// - 위로 쓸기 = 연습장 열기, 아래로 쓸기 = 연습장 접기(닫기)
-class _TwoFingerHorizontalSwipe extends StatefulWidget {
-  const _TwoFingerHorizontalSwipe({
+class TwoFingerHorizontalSwipe extends StatefulWidget {
+  const TwoFingerHorizontalSwipe({
+    super.key,
     required this.onSwipe,
     this.onSwipeUp,
     this.onSwipeDown,
@@ -10640,11 +10641,11 @@ class _TwoFingerHorizontalSwipe extends StatefulWidget {
   final Widget child;
 
   @override
-  State<_TwoFingerHorizontalSwipe> createState() =>
-      _TwoFingerHorizontalSwipeState();
+  State<TwoFingerHorizontalSwipe> createState() =>
+      TwoFingerHorizontalSwipeState();
 }
 
-class _TwoFingerHorizontalSwipeState extends State<_TwoFingerHorizontalSwipe> {
+class TwoFingerHorizontalSwipeState extends State<TwoFingerHorizontalSwipe> {
   final Map<int, Offset> _pointers = <int, Offset>{};
   Offset? _startAvg;
   bool _armed = false;
@@ -10788,8 +10789,9 @@ const String _keyboardModeSvg =
 const String _gradeCheckSvg =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none"><path stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M 2.8 11.54 L 8.74 16.76 L 17.2 3.86"/></svg>';
 
-class _TextbookSolveFabBar extends StatefulWidget {
-  const _TextbookSolveFabBar({
+class TextbookSolveFabBar extends StatefulWidget {
+  const TextbookSolveFabBar({
+    super.key,
     required this.pendingCount,
     required this.grading,
     required this.onGrade,
@@ -10802,10 +10804,10 @@ class _TextbookSolveFabBar extends StatefulWidget {
   final String gradeLabel;
 
   @override
-  State<_TextbookSolveFabBar> createState() => _TextbookSolveFabBarState();
+  State<TextbookSolveFabBar> createState() => TextbookSolveFabBarState();
 }
 
-class _TextbookSolveFabBarState extends State<_TextbookSolveFabBar> {
+class TextbookSolveFabBarState extends State<TextbookSolveFabBar> {
   bool _hovering = false;
   bool _pressed = false;
 

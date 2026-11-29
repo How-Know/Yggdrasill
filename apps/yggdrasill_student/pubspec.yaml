@@ -18,6 +18,8 @@ dependencies:
   pdfrx: ^1.0.77
   yggdrasill_ui:
     path: ../../packages/yggdrasill_ui
+  ygg_arithmetic:
+    path: ../../packages/ygg_arithmetic
   google_mlkit_digital_ink_recognition: ^0.15.0
   flutter_math_fork: ^0.7.4
   image_picker: ^1.2.3

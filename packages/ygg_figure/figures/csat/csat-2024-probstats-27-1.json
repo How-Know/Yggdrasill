@@ -1,0 +1,17 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "csat-2024-probstats-27-1",
+  "kind": "illustration",
+  "tags": ["pouch", "number-card"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 40.64, "height": 42.331, "origin": [0, 42.331], "unit": 1},
+  "objects": [
+    {"id": "pouch", "type": "use", "part": "pouch_long_cord"},
+    {"id": "card1", "type": "use", "part": "card_frame", "at": [15.985, 20.616], "with": {"n": 1, "dx": -0.044}},
+    {"id": "card3", "type": "use", "part": "card_frame", "at": [26.008, 20.616], "with": {"n": 3, "dx": -0.048, "dy": -0.113}},
+    {"id": "card5", "type": "use", "part": "card_frame", "at": [10.974, 9.938], "with": {"n": 5, "dx": -0.02, "dy": -0.09}},
+    {"id": "card7", "type": "use", "part": "card_frame", "at": [21.007, 9.938], "with": {"n": 7, "dx": 0.013}},
+    {"id": "card9", "type": "use", "part": "card_frame", "at": [31.03, 9.949], "with": {"n": 9, "dx": 0.11, "dy": -0.1}}
+  ]
+}

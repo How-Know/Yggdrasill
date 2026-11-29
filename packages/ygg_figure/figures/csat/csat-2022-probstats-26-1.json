@@ -1,0 +1,18 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "csat-2022-probstats-26-1",
+  "kind": "illustration",
+  "tags": ["pouch", "ball"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 45.508, "height": 47.41, "origin": [0, 47.41], "unit": 1},
+  "objects": [
+    {"id": "pouch", "type": "use", "part": "pouch", "at": [-0.124, -0.121], "stretch": [1.16133, 1.16141]},
+    {"id": "black1", "type": "use", "part": "ball_dark", "at": [20.071, 26.24], "with": {"n": 1}},
+    {"id": "black2a", "type": "use", "part": "ball_dark", "at": [36.106, 20.853], "with": {"n": 2}},
+    {"id": "white1", "type": "use", "part": "ball_plain", "at": [10.373, 16.226], "with": {"n": 1}},
+    {"id": "white2", "type": "use", "part": "ball_plain", "at": [24.022, 16.923], "with": {"n": 2}},
+    {"id": "black2b", "type": "use", "part": "ball_dark", "at": [17.768, 7.733], "with": {"n": 2}},
+    {"id": "black2c", "type": "use", "part": "ball_dark", "at": [31.395, 8.155], "with": {"n": 2}}
+  ]
+}

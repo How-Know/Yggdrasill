@@ -1,0 +1,23 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "csat-2022-probstats-29-1",
+  "kind": "illustration",
+  "tags": ["number-card", "slot-caption"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 76.2, "height": 24.215, "origin": [0, 24.215], "unit": 1},
+  "objects": [
+    {"id": "card1", "type": "use", "part": "card_wave_large", "at": [4.72, 18.224], "with": {"n": 1}},
+    {"id": "card2", "type": "use", "part": "card_wave_large", "at": [18.055, 18.224], "with": {"n": 2, "dx": 0.06, "dy": 0.13}},
+    {"id": "card3", "type": "use", "part": "card_wave_large", "at": [31.433, 18.224], "with": {"n": 3, "dy": 0.08}},
+    {"id": "card4", "type": "use", "part": "card_wave_large", "at": [44.81, 18.224], "with": {"n": 4, "dy": 0.15}},
+    {"id": "card5", "type": "use", "part": "card_wave_large", "at": [58.145, 18.224], "with": {"n": 5, "dx": 0.05, "dy": 0.08}},
+    {"id": "card6", "type": "use", "part": "card_wave_large", "at": [71.522, 18.224], "with": {"n": 6, "dy": 0.08}},
+    {"id": "slot1", "type": "use", "part": "slot_caption", "at": [4.709, 9.97], "with": {"n": 1}},
+    {"id": "slot2", "type": "use", "part": "slot_caption", "at": [18.044, 9.97], "with": {"n": 2}},
+    {"id": "slot3", "type": "use", "part": "slot_caption", "at": [31.422, 9.97], "with": {"n": 3}},
+    {"id": "slot4", "type": "use", "part": "slot_caption", "at": [44.799, 9.97], "with": {"n": 4}},
+    {"id": "slot5", "type": "use", "part": "slot_caption", "at": [58.134, 9.97], "with": {"n": 5}},
+    {"id": "slot6", "type": "use", "part": "slot_caption", "at": [71.511, 9.97], "with": {"n": 6}}
+  ]
+}

@@ -2635,6 +2635,49 @@ class HomeworkStore {
           .replaceAll(RegExp(r'\s+'), ' ')
           .trim(),
     );
+    final libraryItems = preset.renderConfig['libraryItems'];
+    if (libraryItems is List && libraryItems.isNotEmpty) {
+      final parts = <HomeworkRecentTemplatePart>[];
+      for (final raw in libraryItems) {
+        if (raw is! Map) continue;
+        final row = Map<String, dynamic>.from(raw);
+        final partTitle = '${row['title'] ?? title}'.trim();
+        final minutes = row['timeLimitMinutes'];
+        final count = row['count'];
+        parts.add(HomeworkRecentTemplatePart(
+          sourceItemId: 'pb-preset:${preset.id}:${parts.length}',
+          title: partTitle.isEmpty ? title : partTitle,
+          body: '${row['body'] ?? partTitle}',
+          color: row['color'] is Color ? row['color'] as Color : const Color(0xFF33A373),
+          type: '${row['type'] ?? ''}'.trim().isEmpty ? null : '${row['type']}',
+          flowId: preferredFlowId.isEmpty ? null : preferredFlowId,
+          preferredFlowName: preferredFlowName.isEmpty ? null : preferredFlowName,
+          page: '${row['page'] ?? ''}'.trim().isEmpty ? null : '${row['page']}',
+          count: count is num ? count.toInt() : int.tryParse('$count'),
+          timeLimitMinutes: minutes is num ? minutes.toInt() : int.tryParse('$minutes'),
+          pbPresetId: preset.id,
+          content: '${row['content'] ?? ''}',
+          bookId: _uuidOrNull('${row['bookId'] ?? ''}'),
+          gradeLabel: '${row['gradeLabel'] ?? ''}'.trim().isEmpty ? null : '${row['gradeLabel']}',
+          sourceUnitLevel: 'problem_bank_assignment',
+          sourceUnitPath: '${row['sourceUnitPath'] ?? ''}'.trim().isEmpty ? null : '${row['sourceUnitPath']}',
+          createdAt: createdAt,
+        ));
+      }
+      if (parts.isNotEmpty) {
+        return HomeworkRecentTemplate(
+          templateId: 'pb-preset:${preset.id}',
+          isGroup: parts.length > 1,
+          sourceStudentId: '',
+          sourceGroupId: null,
+          title: title,
+          flowId: preferredFlowId.isEmpty ? null : preferredFlowId,
+          preferredFlowName: preferredFlowName.isEmpty ? null : preferredFlowName,
+          parts: parts,
+          createdAt: createdAt,
+        );
+      }
+    }
     final explicitPageRange =
         '${preset.renderConfig['assignmentPageRange'] ?? ''}'.trim();
     final pageRange = explicitPageRange.isNotEmpty
@@ -2654,13 +2697,16 @@ class HomeworkStore {
       if (courseLabel.isNotEmpty) '과정: $courseLabel',
       if (body.isNotEmpty) body,
     ].join('\n');
+    final libraryContent = '${preset.renderConfig['libraryContent'] ?? ''}'.trim();
+    final libraryType = '${preset.renderConfig['libraryType'] ?? ''}'.trim();
+    final libraryBody = '${preset.renderConfig['libraryBody'] ?? ''}'.trim();
     final part = HomeworkRecentTemplatePart(
       sourceItemId: 'pb-preset:${preset.id}',
       learningTrackCode: 'PB',
       title: title,
-      body: body,
+      body: libraryBody.isNotEmpty ? libraryBody : body,
       color: const Color(0xFF33A373),
-      type: '문제은행 과제',
+      type: libraryType.isNotEmpty ? libraryType : '문제은행 과제',
       flowId: preferredFlowId.isEmpty ? null : preferredFlowId,
       preferredFlowName: preferredFlowName.isEmpty ? null : preferredFlowName,
       page: pageRange.isEmpty ? null : pageRange,
@@ -2670,7 +2716,7 @@ class HomeworkStore {
       timeLimitMinutes: _timeLimitMinutesFromPreset(preset),
       pbPresetId: preset.id,
       memo: preset.titlePageTopText,
-      content: content,
+      content: libraryContent.isNotEmpty ? libraryContent : content,
       bookId: _uuidOrNull(bookId),
       gradeLabel: bookGradeLabel.isNotEmpty
           ? bookGradeLabel

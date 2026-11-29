@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'dart:convert';
+import 'package:image/image.dart' as img;
+import 'package:yggdrasill_manager/services/textbook_review_image_details.dart';
 import 'package:yggdrasill_manager/services/textbook_problem_review_service.dart';
 
 void main() {
@@ -21,6 +24,7 @@ void main() {
     String? metaCheckedAt = '2026-11-13T00:00:00Z',
     Map<String, dynamic> metaSources = const {},
     List<Map<String, dynamic>> solutionFigures = const [],
+    bool hasSolutionRef = false,
     String qualityStatus = 'clean',
     List<Map<String, dynamic>> consistencyIssues = const [],
   }) =>
@@ -48,6 +52,7 @@ void main() {
         'visual_tags': visualTags,
         'ai_solution': aiSolution,
         'solution_figure_assets': solutionFigures,
+        'has_solution_ref': hasSolutionRef,
         'consistency_issues': consistencyIssues,
       });
 
@@ -79,6 +84,43 @@ void main() {
     // 기록이 없는 옛 검수와 교재 문항에는 걸지 않는다.
     expect(mock({'solution_ok': true}).readyBlockers, isNot(contains('문항 카드 없음')));
     expect(mock({'checked_problem': false}, scoreOnCard: false).readyBlockers, isNot(contains('문항 카드 없음')));
+  });
+
+  test('닫힌 지적도 현재 카드에서 다시 처리할 수 있고, 문장이나 그림이 바뀌면 재검수한다', () {
+    final failed = {'checked_problem': true, 'checked_answer_solution': true, 'original_compared': true,
+      'solution_ok': false, 'issue_title': '단락 조건 숫자'};
+    final previous = item(renderChecks: failed, hasSolutionRef: true);
+    expect(previous.canAcceptRenderFinding, isTrue);
+    final checks = {...failed, 'owner_review': {'fields': ['solution_ok'], 'card_signature': previous.renderCardSignature}};
+    final accepted = item(renderChecks: checks, hasSolutionRef: true);
+    expect(accepted.readyBlockers, isEmpty);
+    expect(accepted.renderChecks['issue_title'], isNull);
+    expect(accepted.rawRenderChecks['solution_ok'], isFalse);
+    for (final changed in [item(renderChecks: checks, aiSolution: '새 풀이'),
+      item(renderChecks: checks, solutionFigures: [{'path': '새 그림'}])]) {
+      expect(changed.renderBlocksReady, isTrue);
+      expect(changed.needsRenderCheck, isTrue);
+      expect(changed.canAcceptRenderFinding, isFalse);
+    }
+    expect(item(renderChecks: {...checks, 'problem_ok': false}).renderBlocksReady, isTrue);
+    expect(item(renderChecks: checks, hasSolutionRef: true, findings: [{'error_type':'solution_logic'}]).readyBlockers, contains('해설 논리 오류'));
+    expect(item(renderChecks: {...failed, 'checked_answer_solution': false}).canAcceptRenderFinding, isFalse);
+  });
+
+  test('긴 해설의 확대 구간이 위·아래 끝과 경계 양쪽을 포함한다', () {
+    final page = img.Image(width: 120, height: 810);
+    for (int y = 0; y < page.height; y++) {
+      final v = (y * 250 / page.height).round();
+      for (int x = 0; x < page.width; x++) { page.setPixelRgb(x, y, v, v, v); }
+    }
+    final windows = solutionReadingWindows(img.encodePng(page)).map((s) => img.decodeJpg(base64Decode(s))!).toList();
+    expect(windows.length, inInclusiveRange(2, 6));
+    expect(windows.first.getPixel(10,0).r, lessThan(4));
+    expect(windows.last.getPixel(10,windows.last.height-1).r, greaterThan(245));
+    for (var i=1; i<windows.length; i++) {
+      expect(windows[i].getPixel(10,0).r, lessThan(windows[i-1].getPixel(10,windows[i-1].height-1).r));
+    }
+    expect(solutionReadingWindows(img.encodePng(img.Image(width: 120,height: 180))), isEmpty);
   });
 
   test('승인 여부와 관계없이 같은 범위(±30%)로 크기 조정 대상을 정한다', () {

@@ -1,0 +1,18 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "csat-2020-na-29-1",
+  "kind": "illustration",
+  "tags": ["pouch", "ball", "dice"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 49.784, "height": 30.903, "origin": [0, 30.903], "unit": 1},
+  "objects": [
+    {"id": "pouch", "type": "use", "part": "pouch", "at": [0.744, 0.33], "stretch": [0.73929, 0.7416]},
+    {"id": "ball1", "type": "use", "part": "ball_shaded", "at": [11.727, 15.28], "with": {"n": 3, "dy": -0.075}},
+    {"id": "ball2", "type": "use", "part": "ball_shaded", "at": [20.593, 15.852], "with": {"n": 4}},
+    {"id": "ball3", "type": "use", "part": "ball_shaded", "at": [6.738, 8.308], "with": {"n": 4}},
+    {"id": "ball4", "type": "use", "part": "ball_shaded", "at": [15.048, 5.869], "with": {"n": 4, "dy": -0.03}},
+    {"id": "ball5", "type": "use", "part": "ball_shaded", "at": [22.821, 8.529], "with": {"n": 3, "dy": -0.085, "dx": 0.02}},
+    {"id": "dice", "type": "use", "part": "dice", "at": [43.307, 8.271]}
+  ]
+}

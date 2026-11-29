@@ -3,12 +3,14 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:ygg_arithmetic/ygg_arithmetic.dart' show AdditionAssessmentSettings;
 import 'package:yggdrasill_ui/yggdrasill_ui.dart';
 
 import '../services/homework_session.dart';
 import '../services/student_api.dart';
 import '../services/student_attendance_session.dart';
 import '../services/textbook_api.dart';
+import '../widgets/addition_training_cover.dart';
 import 'homework_solve_launcher.dart';
 import '../widgets/student_confirm_sheet.dart';
 import '../widgets/student_dot_flame.dart';
@@ -316,7 +318,7 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
     HomeworkSession.instance.preferGroup(group.groupId);
     if (_busy) return;
 
-    if (group.isTimedTest) {
+    if (group.isTimedTest || group.additionAssessment != null) {
       await _openDigitalHomework(group);
       return;
     }
@@ -365,7 +367,9 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
   /// 본체는 [openDigitalHomeworkSolve] — 재생 시트의 「문제 풀기」 버튼과
   /// 같은 경로를 쓴다.
   Future<bool> _openDigitalHomework(HomeworkGroup group) async {
-    if (!group.isTimedTest && (!group.digitalSolvable || group.isPrintSource)) {
+    if (!group.isTimedTest &&
+        group.additionAssessment == null &&
+        (!group.digitalSolvable || group.isPrintSource)) {
       return false;
     }
 
@@ -3085,7 +3089,9 @@ class _HomeworkDetailListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = item.title.trim().isEmpty ? '(제목 없음)' : item.title.trim();
+    final assessment = AdditionAssessmentSettings.tryRead(item.content);
+    final title = assessment != null ? _arithmeticCardTitle :
+        item.title.trim().isEmpty ? '(제목 없음)' : item.title.trim();
     final coverUri = Uri.tryParse(coverRef ?? '');
     final hasNetworkCover = !item.isPrintSource &&
         coverUri != null &&
@@ -3100,6 +3106,7 @@ class _HomeworkDetailListTile extends StatelessWidget {
             size: _coverSize,
             radius: _coverRadius,
             isPrint: item.isPrintSource,
+            additionCover: assessment != null,
             coverRef: hasNetworkCover ? coverRef : null,
             showEqualizer: false,
             badge: null,
@@ -3139,7 +3146,7 @@ class _HomeworkDetailListTile extends StatelessWidget {
                 ],
                 const SizedBox(height: _lineGap),
                 Text(
-                  item.pageCountLine,
+                  assessment?.description ?? item.pageCountLine,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -3172,6 +3179,8 @@ class _HomeworkDetailListTile extends StatelessWidget {
 
 enum _CoverBadge { submitted, waiting }
 
+const _arithmeticCardTitle = '연산 트레이닝';
+
 class _GroupCard extends StatelessWidget {
   const _GroupCard({
     required this.group,
@@ -3197,7 +3206,9 @@ class _GroupCard extends StatelessWidget {
     // 진행률 카드 부제와 동일: onSurface @ 55%.
     final subText = theme.colorScheme.onSurface.withValues(alpha: 0.55);
     // 홈 카드 전용 표시. 서버 group_title / 채점모드 / Now Playing 은 원본 title 유지.
-    final rawTitle = group.title.isEmpty ? '(제목 없음)' : group.title;
+    final assessment = group.additionAssessment;
+    final rawTitle = assessment != null ? _arithmeticCardTitle :
+        group.title.isEmpty ? '(제목 없음)' : group.title;
     final title = group.isInClass && group.isAdditionalAfterSnapshot
         ? '+ $rawTitle'
         : rawTitle;
@@ -3223,6 +3234,7 @@ class _GroupCard extends StatelessWidget {
                 size: _coverSize,
                 radius: _coverRadius,
                 isPrint: group.isPrintSource,
+                additionCover: assessment != null,
                 coverRef: hasNetworkCover ? coverRef : null,
                 showEqualizer: showEqualizer,
                 badge: coverBadge,
@@ -3262,7 +3274,7 @@ class _GroupCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 10.6),
                     Text(
-                      group.pageCountLine.isEmpty ? '-' : group.pageCountLine,
+                      assessment?.description ?? (group.pageCountLine.isEmpty ? '-' : group.pageCountLine),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(
@@ -3272,7 +3284,7 @@ class _GroupCard extends StatelessWidget {
                         height: 1.2,
                       ),
                     ),
-                    if (group.recommendedDurationLine.isNotEmpty) ...[
+                    if (assessment == null && group.recommendedDurationLine.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(
                         group.recommendedDurationLine,
@@ -3315,6 +3327,7 @@ class _HomeworkCoverThumb extends StatelessWidget {
     required this.radius,
     required this.isPrint,
     required this.coverRef,
+    this.additionCover = false,
     this.showEqualizer = false,
     this.badge,
     this.bookLabel = '',
@@ -3324,6 +3337,7 @@ class _HomeworkCoverThumb extends StatelessWidget {
   final double size;
   final double radius;
   final bool isPrint;
+  final bool additionCover;
   final String? coverRef;
   final bool showEqualizer;
   final _CoverBadge? badge;
@@ -3338,8 +3352,10 @@ class _HomeworkCoverThumb extends StatelessWidget {
     final course = courseLabel.trim();
     // 표지 이미지가 있으면 제목/과정·하단 그라데이션은 숨긴다.
     final hasCoverImage = (coverRef ?? '').trim().isNotEmpty;
-    final hasMeta = !hasCoverImage && (book.isNotEmpty || course.isNotEmpty);
-    Widget cover = coverRef == null
+    final hasMeta = !additionCover && !hasCoverImage && (book.isNotEmpty || course.isNotEmpty);
+    Widget cover = additionCover
+        ? const AdditionTrainingCover()
+        : coverRef == null
         ? ColoredBox(
             color: fallback,
             child: isPrint
@@ -3406,6 +3422,10 @@ class _HomeworkCoverThumb extends StatelessWidget {
               ] else if (hasBadge) ...[
                 const ColoredBox(color: Color(0x66000000)),
                       Center(child: _CoverBadgeIcon(badge: badge!)),
+                    ] else if (additionCover && book.isNotEmpty) ...[
+                      Positioned(left: 10, right: 10, bottom: 10, child: Text(book, maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Color(0xFF263A31), fontSize: 17, fontWeight: FontWeight.w800))),
                     ] else if (hasMeta) ...[
                       const DecoratedBox(
                         decoration: BoxDecoration(

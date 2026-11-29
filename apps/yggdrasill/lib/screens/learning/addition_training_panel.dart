@@ -36,8 +36,11 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
   final _weights = [1, 1, 1, 1, 1];
   bool _ratios = false;
   bool _sameDigits = true;
-  bool _showAnswers = false;
+  bool _adaptive = true;
+  bool _byTime = true;
+  int _minutes = 5;
   TrainingResult? _preview;
+  bool _showAnswers = false;
   int _seed = 1;
   String blockReason = '미리보기를 만든 뒤 과제 내기를 누르세요.';
 
@@ -60,27 +63,78 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
     setState(() => _preview = generateAdditionSet(_request));
   }
 
-  AdditionApplyPayload? takeApplyPayload() {
-    final result = _preview;
-    if (result == null) {
-      blockReason = '미리보기를 만든 뒤 과제 내기를 누르세요.';
-      return null;
+  List<int> get _operandDigits => [for (var i = 0; i < _arity; i++) _digits[i]];
+
+  Map<String, Object> get _scope {
+    final digits = _operandDigits;
+    return {
+      'minArity': _arity,
+      'maxArity': _arity,
+      'digits': digits,
+      'minDigits': digits.reduce((a, b) => a < b ? a : b),
+      'maxDigits': digits.reduce((a, b) => a > b ? a : b),
+      'carry': _carry.name,
+      'bands': List<bool>.from(_bands),
+    };
+  }
+
+  AdditionApplyPayload? takeApplyPayload() => _testPayload();
+
+  AdditionApplyPayload? _testPayload() {
+    final scope = _scope;
+    const operation = AdditionAssessmentSettings.defaultOperationLabel;
+    if (_byTime) {
+      return AdditionApplyPayload(
+        title: '$operation 테스트 $_minutes분',
+        content: jsonEncode({
+          ...AdditionAssessmentSettings.assignmentFields,
+          'mode': _adaptive ? 'adaptive' : 'fixed',
+          'stop': 'time',
+          'timeLimitSec': _minutes * 60,
+          'seed': _seed,
+          'scope': scope,
+          'items': const <Object>[],
+        }),
+        count: 0,
+      );
     }
-    if (result.items.isEmpty || result.short) {
-      blockReason = result.note;
-      return null;
+    if (!_adaptive) {
+      final result = _preview;
+      if (result == null) {
+        blockReason = '고정 평가는 미리보기를 만든 뒤 과제 내기를 누르세요.';
+        return null;
+      }
+      if (result.items.isEmpty || result.short) {
+        blockReason = result.note;
+        return null;
+      }
+      return AdditionApplyPayload(
+        title: '$operation 테스트 ${result.items.length}문항',
+        content: jsonEncode({
+          ...AdditionAssessmentSettings.assignmentFields,
+          'mode': 'fixed',
+          'stop': _byTime ? 'time' : 'count',
+          'timeLimitSec': _minutes * 60,
+          'questionLimit': _count,
+          'seed': _seed,
+          'scope': scope,
+          'items': [for (final item in result.items) item.toJson()],
+        }),
+        count: result.items.length,
+      );
     }
     return AdditionApplyPayload(
-      title: '자연수 덧셈 ${result.items.length}문항',
+      title: '$operation 테스트 $_count문항',
       content: jsonEncode({
-        'kind': additionHomeworkKind,
-        'modelId': 'natural.addition',
-        'procedureId': 'sequential_left_fold_v1',
-        'seed': _seed,
-        'edgesMilli': result.edges.edgesMilli,
-        'items': [for (final item in result.items) item.toJson()],
+        ...AdditionAssessmentSettings.assignmentFields,
+        'mode': 'adaptive',
+        'stop': _byTime ? 'time' : 'count',
+        'timeLimitSec': _minutes * 60,
+        'questionLimit': _count,
+        'scope': scope,
+        'items': const <Object>[],
       }),
-      count: result.items.length,
+      count: _byTime ? 0 : _count,
     );
   }
 
@@ -100,11 +154,39 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
                 icon: const Icon(Icons.arrow_back, color: kDlgTextSub),
               ),
               const Expanded(
-                child: Text('자연수 덧셈', style: TextStyle(color: UtilityGlassDialogTokens.iconColor, fontSize: 16, fontWeight: FontWeight.w800)),
+                child: Text(AdditionAssessmentSettings.defaultOperationLabel, style: TextStyle(color: UtilityGlassDialogTokens.iconColor, fontSize: 16, fontWeight: FontWeight.w800)),
               ),
             ],
           ),
         const Text('1구간이 연산량이 적고 5구간이 많습니다. 학교 등급이 아닙니다.', style: TextStyle(color: kDlgTextSub, fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _choice('개인 맞춤', _adaptive, () => setState(() => _adaptive = true)),
+            _choice('고정 균형', !_adaptive, () => setState(() => _adaptive = false)),
+            _choice('시간', _byTime, () => setState(() => _byTime = true)),
+            _choice('문항 수', !_byTime, () => setState(() => _byTime = false)),
+          ],
+        ),
+        if (_byTime) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final minutes in [3, 5, 10, 15])
+                _choice('$minutes분', _minutes == minutes, () => setState(() => _minutes = minutes)),
+            ],
+          ),
+        ],
+        const SizedBox(height: 8),
+        Text(
+          _byTime
+              ? '제한 시간 동안 학생 앱에서 문항이 이어집니다.'
+              : (_adaptive ? '맞춤형은 학생 답에 따라 다음 문항이 정해집니다. 아래 미리보기는 예시입니다.' : '고정 균형은 지금 만든 문항 그대로 시험에 들어갑니다.'),
+          style: const TextStyle(color: kDlgTextSub, fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w600),
+        ),
         const SizedBox(height: 14),
         _label('항 개수'),
         const SizedBox(height: 8),
@@ -122,31 +204,16 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
         const SizedBox(height: 14),
         _label('자릿수'),
         const SizedBox(height: 8),
-        for (var i = 0; i < _arity; i++) ...[
-          if (_arity > 2 && !_sameDigits)
+        if (_arity > 2 && !_sameDigits)
+          for (var i = 0; i < _arity; i++) ...[
             Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text('${i + 1}번째', style: const TextStyle(color: kDlgTextSub, fontSize: 12, fontWeight: FontWeight.w600)),
+              padding: EdgeInsets.only(bottom: 6, top: i == 0 ? 0 : 8),
+              child: Text('${i + 1}번째 항', style: const TextStyle(color: kDlgTextSub, fontSize: 12, fontWeight: FontWeight.w600)),
             ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final digit in [1, 2, 3])
-                _choice('$digit자리', _digits[i] == digit, () => setState(() {
-                      if (_sameDigits) {
-                        for (var n = 0; n < _digits.length; n++) {
-                          _digits[n] = digit;
-                        }
-                      } else {
-                        _digits[i] = digit;
-                      }
-                      _clearPreview();
-                    })),
-            ],
-          ),
-          if (i < _arity - 1 && !_sameDigits) const SizedBox(height: 8),
-        ],
+            _digitChoices(i),
+          ]
+        else
+          _digitChoices(null),
         if (_arity > 2)
           TextButton(
             onPressed: () => setState(() => _sameDigits = !_sameDigits),
@@ -174,20 +241,22 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
                 })),
           ],
         ),
-        const SizedBox(height: 14),
-        _label('문항 수'),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final n in [10, 20, 30, 50])
-              _choice('$n', _count == n, () => setState(() {
-                    _count = n;
-                    _clearPreview();
-                  })),
-          ],
-        ),
+        if (!_byTime) ...[
+          const SizedBox(height: 14),
+          _label('문항 수'),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final n in [10, 20, 30, 50])
+                _choice('$n', _count == n, () => setState(() {
+                      _count = n;
+                      _clearPreview();
+                    })),
+            ],
+          ),
+        ],
         const SizedBox(height: 14),
         _label('출제 구간'),
         const SizedBox(height: 8),
@@ -196,18 +265,19 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
           runSpacing: 8,
           children: [
             for (var i = 0; i < 5; i++)
-              _choice('${i + 1} · ${planned[i]}', _bands[i], () => setState(() {
+              _choice(_byTime ? '${i + 1}구간' : '${i + 1} · ${planned[i]}', _bands[i], () => setState(() {
                     _bands[i] = !_bands[i];
                     _clearPreview();
                   })),
           ],
         ),
-        TextButton(
-          onPressed: () => setState(() => _ratios = !_ratios),
-          style: TextButton.styleFrom(foregroundColor: kDlgText, padding: const EdgeInsets.symmetric(horizontal: 0)),
-          child: Text(_ratios ? '비율 조절 접기' : '비율 조절', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-        ),
-        if (_ratios) ...[
+        if (!_byTime)
+          TextButton(
+            onPressed: () => setState(() => _ratios = !_ratios),
+            style: TextButton.styleFrom(foregroundColor: kDlgText, padding: const EdgeInsets.symmetric(horizontal: 0)),
+            child: Text(_ratios ? '비율 조절 접기' : '비율 조절', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          ),
+        if (!_byTime && _ratios) ...[
           TextButton(
             onPressed: () => setState(() {
               for (var i = 0; i < 5; i++) {
@@ -288,7 +358,10 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
           const SizedBox(height: 12),
           Text(_preview!.note, style: const TextStyle(color: kDlgTextSub, fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
-          Text('만든 ${_preview!.items.length} / 요청 $_count', style: const TextStyle(color: kDlgText, fontWeight: FontWeight.w800, fontSize: 14)),
+          Text(
+            _byTime ? '예시 ${_preview!.items.length}문항. 실제 시험은 $_minutes분 동안 이어집니다.' : '만든 ${_preview!.items.length} / 요청 $_count',
+            style: const TextStyle(color: kDlgText, fontWeight: FontWeight.w800, fontSize: 14),
+          ),
           if (_preview!.items.isNotEmpty) ...[
             const SizedBox(height: 4),
             _summary(_preview!),
@@ -322,6 +395,27 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
                   },
           ),
         ],
+      ],
+    );
+  }
+
+  Widget _digitChoices(int? index) {
+    final selectedDigit = _digits[index ?? 0];
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final digit in [1, 2, 3])
+          _choice('$digit자리', selectedDigit == digit, () => setState(() {
+                if (index == null) {
+                  for (var n = 0; n < _digits.length; n++) {
+                    _digits[n] = digit;
+                  }
+                } else {
+                  _digits[index] = digit;
+                }
+                _clearPreview();
+              })),
       ],
     );
   }

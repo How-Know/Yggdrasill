@@ -34,7 +34,7 @@ const supabase = createClient(url, key, { auth: { persistSession: false, autoRef
 
 const { data: rows, error } = await supabase
   .from('pb_questions')
-  .select('id,question_uid,question_number,question_type,stem,choices,allow_objective,allow_subjective,objective_choices,figure_refs,equations,meta')
+  .select('id,question_uid,question_number,question_type,source_type_code,stem,choices,allow_objective,allow_subjective,objective_choices,figure_refs,equations,meta')
   .in('id', ids);
 if (error) {
   console.error(`문항을 읽지 못했습니다: ${error.message}`);

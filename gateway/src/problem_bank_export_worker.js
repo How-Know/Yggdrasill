@@ -2751,6 +2751,9 @@ function buildRenderConfigFromJob(job) {
     reviewPdf: normalizeBool(options.reviewPdf ?? options.review_pdf, false),
     disableAutoLabels,
     ...(naesinLinkKey ? { naesinLinkKey } : {}),
+    ...(String(options.explanationSource || options.explanation_source || '').trim() === 'original_then_ai'
+      ? { explanationSource: 'original_then_ai', explanationAttachVersion: 2 }
+      : {}),
     singleQuestionContentPage: normalizeBool(
       options.singleQuestionContentPage,
       false,
@@ -2792,6 +2795,10 @@ function computeRenderHash(renderConfig) {
     paperSize: renderConfig.paperSize,
     includeAnswerSheet: renderConfig.includeAnswerSheet,
     includeExplanation: renderConfig.includeExplanation,
+    ...(renderConfig.includeAnswerSheet === true ||
+    renderConfig.includeExplanation === true
+      ? { quickAnswerPaper: 'A4' }
+      : {}),
     includeQuestionScore: renderConfig.includeQuestionScore,
     questionScoreByQuestionUid: renderConfig.questionScoreByQuestionUid,
     includeCoverPage: renderConfig.includeCoverPage,
@@ -2827,6 +2834,12 @@ function computeRenderHash(renderConfig) {
     disableIndependentSetGrouping:
       renderConfig.disableIndependentSetGrouping === true,
     ...(renderConfig.omitQuestionBody === true ? { omitQuestionBody: true } : {}),
+    ...(String(renderConfig.explanationSource || '').trim() === 'original_then_ai'
+      ? {
+          explanationSource: 'original_then_ai',
+          explanationAttachVersion: 2,
+        }
+      : {}),
   };
   const canonical = JSON.stringify(canonicalizeJson(payload));
   return createHash('sha256').update(canonical).digest('hex');
@@ -4276,8 +4289,12 @@ function applyPublishedQuestionFilter(query) {
   return query.eq('is_published', true);
 }
 
-// 해설은 확정본(pb_question_solutions)만 읽는다. 검수 기록(textbook_problem_analyses)의 해설은 확정 전 값일 수 있다.
-async function attachSolutionExplanations(questions) {
+// 해설은 확정본(pb_question_solutions)을 읽는다.
+// preferOriginal 이면 추출된 원본을 교정본보다 먼저 쓰고, 원본·교정본이 없는 문항만 AI 해설로 채운다.
+async function attachSolutionExplanations(questions, {
+  preferOriginal = false,
+  fallbackAi = false,
+} = {}) {
   const list = Array.isArray(questions) ? questions : [];
   const ids = [...new Set(list.map((q) => String(q?.id || '').trim()).filter(Boolean))];
   if (ids.length === 0) return list;
@@ -4293,21 +4310,29 @@ async function attachSolutionExplanations(questions) {
         .in('question_id', chunk)
         .order('version', { ascending: false });
       if (error) return list;
-      // 사장님이 교정한 해설(corrected)이 있으면 원본보다 먼저 쓴다.
-      const ordered = [...(rows || [])].sort(
-        (a, b) => (a.kind === 'corrected' ? 0 : 1) - (b.kind === 'corrected' ? 0 : 1),
-      );
+      const ordered = [...(rows || [])].sort((a, b) => {
+        const aRank = preferOriginal
+          ? (a.kind === 'original' ? 0 : 1)
+          : (a.kind === 'corrected' ? 0 : 1);
+        const bRank = preferOriginal
+          ? (b.kind === 'original' ? 0 : 1)
+          : (b.kind === 'corrected' ? 0 : 1);
+        return aRank - bRank;
+      });
       for (const row of ordered) {
         const questionId = String(row.question_id || '').trim();
         if (!questionId || latestSeen.has(questionId)) continue;
-        latestSeen.add(questionId);
         const text = String(row.body || '').trim();
         if (!text) continue;
+        latestSeen.add(questionId);
         const figures = Array.isArray(row.figure_assets)
           ? row.figure_assets.filter((a) => a && a.bucket && a.path)
           : [];
         explanationByQuestionId.set(questionId, { text, figures });
       }
+    }
+    if (fallbackAi) {
+      await attachAiSolutionFallback(list, explanationByQuestionId);
     }
   } catch (_) {
     return list;
@@ -4318,6 +4343,63 @@ async function attachSolutionExplanations(questions) {
     if (!found) return q;
     return { ...q, explanation: found.text, explanation_figure_assets: found.figures };
   });
+}
+
+async function attachAiSolutionFallback(questions, explanationByQuestionId) {
+  const pending = questions.filter((q) => {
+    const id = String(q?.id || '').trim();
+    return id && !explanationByQuestionId.has(id);
+  });
+  if (pending.length === 0) return;
+  const cropToQuestion = new Map();
+  for (let offset = 0; offset < pending.length; offset += 200) {
+    const chunk = pending.slice(offset, offset + 200);
+    const ids = chunk.map((q) => String(q.id).trim());
+    const { data: links, error: linkError } = await supa
+      .from('textbook_crop_question_links')
+      .select('crop_id, pb_question_id')
+      .in('pb_question_id', ids);
+    if (linkError) return;
+    for (const link of links || []) {
+      const cropId = String(link.crop_id || '').trim();
+      const questionId = String(link.pb_question_id || '').trim();
+      if (cropId && questionId) cropToQuestion.set(cropId, questionId);
+    }
+    const uids = chunk
+      .map((q) => String(q.question_uid || '').trim())
+      .filter(Boolean);
+    if (uids.length === 0) continue;
+    const { data: crops, error: cropError } = await supa
+      .from('textbook_problem_crops')
+      .select('id, pb_question_uid')
+      .in('pb_question_uid', uids);
+    if (cropError) return;
+    const uidToId = new Map(chunk.map((q) => [
+      String(q.question_uid || '').trim(),
+      String(q.id || '').trim(),
+    ]));
+    for (const crop of crops || []) {
+      const cropId = String(crop.id || '').trim();
+      const questionId = uidToId.get(String(crop.pb_question_uid || '').trim()) || '';
+      if (cropId && questionId) cropToQuestion.set(cropId, questionId);
+    }
+  }
+  const cropIds = [...cropToQuestion.keys()];
+  for (let offset = 0; offset < cropIds.length; offset += 200) {
+    const chunk = cropIds.slice(offset, offset + 200);
+    const { data: analyses, error } = await supa
+      .from('textbook_problem_analyses')
+      .select('crop_id, ai_solution')
+      .in('crop_id', chunk);
+    if (error) return;
+    for (const row of analyses || []) {
+      const questionId = cropToQuestion.get(String(row.crop_id || '').trim()) || '';
+      if (!questionId || explanationByQuestionId.has(questionId)) continue;
+      const text = String(row.ai_solution || '').trim();
+      if (!text) continue;
+      explanationByQuestionId.set(questionId, { text, figures: [] });
+    }
+  }
 }
 
 async function renderPdf(job, questions, renderConfig) {
@@ -4350,8 +4432,12 @@ async function renderPdf(job, questions, renderConfig) {
   const followsOriginalQuestionTypes = String(
     renderConfig?.naesinLinkKey || renderConfig?.naesin_link_key || '',
   ).trim().length > 0;
+  const explanationSource = String(renderConfig?.explanationSource || '').trim();
   const questionsForRender = renderConfig?.includeExplanation === true
-    ? await attachSolutionExplanations(questions)
+    ? await attachSolutionExplanations(questions, {
+        preferOriginal: explanationSource === 'original_then_ai',
+        fallbackAi: explanationSource === 'original_then_ai',
+      })
     : questions;
   const modeApplied = applyQuestionModesForExport(
     questionsForRender,

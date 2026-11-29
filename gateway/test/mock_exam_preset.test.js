@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   GRADE3_MOCK_PAGE_COLUMN_COUNTS,
-  buildGrade3ColumnLabelAnchors,
+  LEGACY_GRADE3_PAGE_COLUMN_COUNTS,
   buildMockExamLinkKey,
   buildMockExamPresetDisplayName,
   buildMockExamPresetPayload,
@@ -49,6 +49,46 @@ test('GRADE3_MOCK_PAGE_COLUMN_COUNTS sums to 22 common + 8 elective = 30 across 
   const electiveSum = GRADE3_MOCK_PAGE_COLUMN_COUNTS.slice(8, 12).reduce((acc, r) => acc + r.left + r.right, 0);
   assert.equal(commonSum, 22);
   assert.equal(electiveSum, 8);
+});
+
+test('2016-2020 grade-3 ga/na presets use the 12-page original column layout', () => {
+  assert.equal(LEGACY_GRADE3_PAGE_COLUMN_COUNTS.length, 12);
+  const total = LEGACY_GRADE3_PAGE_COLUMN_COUNTS.reduce((acc, row) => acc + row.left + row.right, 0);
+  assert.equal(total, 30);
+  const objective = LEGACY_GRADE3_PAGE_COLUMN_COUNTS.slice(0, 8).reduce((acc, row) => acc + row.left + row.right, 0)
+    + LEGACY_GRADE3_PAGE_COLUMN_COUNTS[8].left;
+  assert.equal(objective, 21);
+
+  const exam = {
+    id: 'e9297c64-ffd9-44d6-bc7c-d9b00665345a',
+    academy_id: '3ff51b8d-3cfb-4a36-a1a1-b63aebbde677',
+    grade: 3,
+    exam_year: 2020,
+    school_year: 2021,
+    exam_month: 11,
+    org: 'csat',
+  };
+  const questions = Array.from({ length: 30 }, (_, idx) => ({
+    id: `00000000-0000-4000-8000-${String(idx + 1).padStart(12, '0')}`,
+    question_uid: `11111111-1111-4111-8111-${String(idx + 1).padStart(12, '0')}`,
+    question_number: String(idx + 1),
+    question_type: idx + 1 <= 21 ? '객관식' : '주관식',
+    meta: {},
+  }));
+  const payload = buildMockExamPresetPayload({
+    exam,
+    elective: 'ga',
+    orderedQuestions: questions,
+    commonDocumentId: '',
+    electiveDocumentId: '22222222-2222-4222-8222-00000000000a',
+  });
+  const rc = payload.render_config;
+  assert.deepEqual(rc.titlePageIndices, [1]);
+  assert.deepEqual(rc.pageColumnQuestionCounts, LEGACY_GRADE3_PAGE_COLUMN_COUNTS.map((row) => ({ ...row })));
+  assert.deepEqual(
+    rc.columnLabelAnchors.map((anchor) => [anchor.page, anchor.columnIndex, anchor.rowIndex, anchor.label]),
+    [[1, 0, 0, '5지선다형'], [9, 1, 0, '단답형'], [12, 1, 99, '확인 사항']],
+  );
 });
 
 test('buildMockExamPresetPayload builds 30-item combined preset with fixed layout and anchors', () => {

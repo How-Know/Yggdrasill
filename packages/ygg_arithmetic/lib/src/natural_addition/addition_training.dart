@@ -48,6 +48,30 @@ class CompositeAddition {
   bool get hasCarry => totalCarry > 0;
 }
 
+const additionCutoffVersion = 'csat-2027-v0.2';
+
+/// Grade-specific v0.1 baseline plus time to combine multi-digit operands mentally.
+int additionCutoffMs(CompositeAddition item, {int? targetGrade}) {
+  final basic = item.operands.length == 2 &&
+      item.operands.every((n) => n < BigInt.from(10));
+  final percent = switch (basic ? null : targetGrade) {
+    1 => 110,
+    2 => 120,
+    3 => 135,
+    _ => 150,
+  };
+  final extraMs = item.timeMs > 1000 ? item.timeMs - 1000 : 0;
+  final baselineMs = 2000 + ((extraMs * percent + 12500) ~/ 25000) * 250;
+  var allowanceMs = 0;
+  final ten = BigInt.from(10);
+  for (final step in item.steps) {
+    if (step.analysis.a >= ten && step.analysis.b >= ten) {
+      allowanceMs += step.index == 0 ? 2000 : 3000;
+    }
+  }
+  return baselineMs + allowanceMs;
+}
+
 CompositeAddition analyzeOperands(List<BigInt> operands, {AdditionSeed seed = AdditionSeed.v3}) {
   if (operands.length < 2) {
     throw ArgumentError('덧셈은 두 수 이상이어야 합니다.');

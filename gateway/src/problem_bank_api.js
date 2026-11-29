@@ -2709,6 +2709,11 @@ async function createExportJob(body, res) {
     )
       ? { omitQuestionBody: true }
       : {}),
+    ...(String(
+      rawOptions.explanationSource || rawOptions.explanation_source || "",
+    ).trim() === "original_then_ai"
+      ? { explanationSource: "original_then_ai", explanationAttachVersion: 2 }
+      : {}),
   };
   const renderHash = computeRenderHash(renderHashPayload);
 
@@ -2759,6 +2764,11 @@ async function createExportJob(body, res) {
     )
       ? { omitQuestionBody: true }
       : {}),
+    ...(String(
+      rawOptions.explanationSource || rawOptions.explanation_source || "",
+    ).trim() === "original_then_ai"
+      ? { explanationSource: "original_then_ai", explanationAttachVersion: 2 }
+      : {}),
     renderHash,
     previewOnly,
   };
@@ -2768,6 +2778,14 @@ async function createExportJob(body, res) {
   )) {
     delete options.omitQuestionBody;
     delete options.omit_question_body;
+  }
+  if (
+    String(
+      rawOptions.explanationSource || rawOptions.explanation_source || "",
+    ).trim() !== "original_then_ai"
+  ) {
+    delete options.explanationSource;
+    delete options.explanation_source;
   }
 
   const payload = {

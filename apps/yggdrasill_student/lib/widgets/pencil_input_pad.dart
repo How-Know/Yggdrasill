@@ -154,6 +154,8 @@ class PencilInputPad extends StatefulWidget {
     this.onSnapshot,
     this.onRecognizingChanged,
     this.onStrokeStart,
+    this.onInkCommitted,
+    this.allowInkWhilePreparing = false,
     this.height = 220,
     this.showControls = true,
     this.showEmptyHint = true,
@@ -187,6 +189,9 @@ class PencilInputPad extends StatefulWidget {
   /// 이 패드에서 새 필기 획이 시작될 때 호출된다.
   /// 한 화면에 여러 문항 패드가 놓일 때 활성 문항을 맞추는 용도다.
   final VoidCallback? onStrokeStart;
+  final ValueChanged<bool>? onInkCommitted;
+  /// 원격 인식 경로가 있는 시간제 문항은 로컬 모델 준비 중에도 필기를 받는다.
+  final bool allowInkWhilePreparing;
 
   final double height;
   final bool showControls;
@@ -235,10 +240,13 @@ class PencilInputPadState extends State<PencilInputPad> {
   /// true 면 온디바이스 1차 인식을 ML Kit 대신 MyScript 가 맡는다.
   bool _myscriptReady = false;
   bool _modelReady = false;
+  bool get _canWrite => _modelReady ||
+      (widget.allowInkWhilePreparing && widget.remoteRecognizer != null);
   bool _modelDownloading = false;
   String? _modelError;
   String? _recognitionError;
   bool _recognizing = false;
+  Completer<void>? _recognitionDone;
 
   /// 인식 중에 이어 쓴 획이 있어 끝난 뒤 한 번 더 돌려야 하는지.
   bool _rerunRequested = false;
@@ -339,6 +347,10 @@ class PencilInputPadState extends State<PencilInputPad> {
   /// 하지 않고, 이미 인식 중이면 끝난 뒤 한 번 더 돌린다.
   Future<void> flushRecognition() {
     _debounce?.cancel();
+    if (_recognitionDone case final pending?) {
+      if (_recognizedRevision != _strokeRevision) _rerunRequested = true;
+      return pending.future;
+    }
     if (_strokes.isEmpty || _recognizedRevision == _strokeRevision) {
       return Future<void>.value();
     }
@@ -406,6 +418,7 @@ class PencilInputPadState extends State<PencilInputPad> {
 
   void _endStroke() {
     _debounce?.cancel();
+    widget.onInkCommitted?.call(_strokes.isNotEmpty);
     if (_strokes.isEmpty) {
       _recognizedRevision = _strokeRevision;
       _recognitionError = null;
@@ -451,7 +464,7 @@ class PencilInputPadState extends State<PencilInputPad> {
 
   Future<void> _recognize() async {
     if (_strokes.isEmpty) return;
-    if (_recognizer == null && !_myscriptReady) return;
+    if (!_canWrite) return;
     // 이 획으로 이미 인식했거나 인식하고 있으면 다시 돌릴 이유가 없다.
     if (_recognizedRevision == _strokeRevision) return;
     if (_recognizing) {
@@ -463,17 +476,24 @@ class PencilInputPadState extends State<PencilInputPad> {
     _activeOnSnapshot = widget.onSnapshot;
     _activeOnRecognizingChanged = widget.onRecognizingChanged;
     _recognizing = true;
+    _recognitionDone = Completer<void>();
     _recognitionError = null;
     if (mounted) setState(() {});
     _activeOnRecognizingChanged?.call(true);
     try {
       do {
         _rerunRequested = false;
+        if (mounted) {
+          _activeOnRecognized = widget.onRecognized;
+          _activeOnSnapshot = widget.onSnapshot;
+        }
         _recognizedRevision = _strokeRevision;
         await _recognizeOnce();
       } while (_rerunRequested && _strokes.isNotEmpty);
     } finally {
       _recognizing = false;
+      _recognitionDone?.complete();
+      _recognitionDone = null;
       _rerunRequested = false;
       if (mounted) setState(() {});
       _activeOnRecognizingChanged?.call(false);
@@ -735,7 +755,7 @@ class PencilInputPadState extends State<PencilInputPad> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    if (_modelError != null) {
+    if (_modelError != null && !_canWrite) {
       if (!widget.showModelError) {
         return SizedBox(height: widget.height);
       }
@@ -773,7 +793,7 @@ class PencilInputPadState extends State<PencilInputPad> {
                 _canvasSize = Size(constraints.maxWidth, constraints.maxHeight);
                 return Listener(
                   behavior: HitTestBehavior.opaque,
-                  onPointerDown: _modelReady
+                  onPointerDown: _canWrite
                       ? (event) {
                           final isStylus = event.kind ==
                                   PointerDeviceKind.stylus ||
@@ -818,7 +838,7 @@ class PencilInputPadState extends State<PencilInputPad> {
                           );
                         }
                       : null,
-                  onPointerMove: _modelReady
+                  onPointerMove: _canWrite
                       ? (event) {
                           if (_activePointer != event.pointer) return;
                           if (!_activeIsStylus && _touchPointerCount >= 2) {
@@ -831,8 +851,8 @@ class PencilInputPadState extends State<PencilInputPad> {
                           );
                         }
                       : null,
-                  onPointerUp: _modelReady ? _handlePointerEnd : null,
-                  onPointerCancel: _modelReady ? _handlePointerEnd : null,
+                  onPointerUp: _canWrite ? _handlePointerEnd : null,
+                  onPointerCancel: _canWrite ? _handlePointerEnd : null,
                   child: Container(
                     decoration: BoxDecoration(
                       color: widget.embedded
@@ -864,7 +884,7 @@ class PencilInputPadState extends State<PencilInputPad> {
               },
             ),
           ),
-          if (!_modelReady)
+          if (!_canWrite)
             Positioned.fill(
               child: Center(
                 child: Row(
@@ -885,7 +905,7 @@ class PencilInputPadState extends State<PencilInputPad> {
                 ),
               ),
             ),
-          if (_strokes.isEmpty && _modelReady && widget.showEmptyHint)
+          if (_strokes.isEmpty && _canWrite && widget.showEmptyHint)
             Positioned.fill(
               child: IgnorePointer(
                 child: Center(

@@ -1322,7 +1322,13 @@ test('syncMockExamPresetsForExam makes one preset per 가형·나형 section of 
   assert.equal(cfg.mockExamMeta.elective, 'ga');
   assert.deepEqual(cfg.titlePageIndices, [1]);
   assert.deepEqual(cfg.titlePageHeaders, [{ page: 1, title: '수학 영역', subtitle: '가형' }]);
-  assert.deepEqual(cfg.pageColumnQuestionCounts, []);
+  assert.equal(cfg.pageColumnQuestionCounts.length, 12);
+  assert.deepEqual(cfg.pageColumnQuestionCounts[0], { pageIndex: 1, left: 2, right: 2 });
+  assert.deepEqual(cfg.pageColumnQuestionCounts[8], { pageIndex: 9, left: 1, right: 2 });
+  assert.deepEqual(
+    cfg.columnLabelAnchors.map((anchor) => [anchor.page, anchor.columnIndex, anchor.label]),
+    [[1, 0, '5지선다형'], [9, 1, '단답형'], [12, 1, '확인 사항']],
+  );
   // 1~21번 5지선다형, 22~30번 단답형
   assert.equal(cfg.questionModeByQuestionUid['uid-a-21'], 'objective');
   assert.equal(cfg.questionModeByQuestionUid['uid-a-22'], 'subjective');

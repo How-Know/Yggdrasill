@@ -1,10 +1,17 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../services/student_archive_service.dart';
 import '../../../services/tenant_service.dart';
+import '../../../widgets/app_dialog_action_button.dart';
+import '../../../widgets/app_snackbar.dart';
+import '../../../widgets/dialog_tokens.dart';
 import '../../../widgets/pill_tab_selector.dart';
+import '../../../widgets/utility_glass_dialog_shell.dart';
+import 'registration_headcount.dart';
 
 class StudentRegistrationStatusDialog extends StatefulWidget {
   const StudentRegistrationStatusDialog({super.key});
@@ -23,14 +30,21 @@ class _StudentRegistrationStatusDialogState
   int _tabIndex = 0; // 0: 신규, 1: 퇴원
 
   String? _academyId;
-  bool _loading = false;
+  bool _listLoading = false;
+  bool _seriesLoading = false;
+  bool _seriesPartial = false;
+  bool _seriesFailed = false;
+  int _listGeneration = 0;
+  int _seriesGeneration = 0;
   List<_NewStudentMeta> _newStudents = const <_NewStudentMeta>[];
   List<StudentArchiveMeta> _archivedStudents = const <StudentArchiveMeta>[];
+  List<HeadcountPoint> _headcount = const <HeadcountPoint>[];
 
   @override
   void initState() {
     super.initState();
-    _loadAll();
+    _loadLists();
+    _loadSeries();
   }
 
   @override
@@ -114,13 +128,14 @@ class _StudentRegistrationStatusDialogState
       lastDate: DateTime(now.year + 1, 12, 31),
       initialDateRange: initial,
       builder: (context, child) {
+        final brightness = Theme.of(context).brightness;
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: Color(0xFF1976D2),
-              surface: Color(0xFF18181A),
-            ),
-            dialogBackgroundColor: const Color(0xFF18181A),
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: kDlgAccent,
+              brightness: brightness,
+            ).copyWith(primary: kDlgAccent, surface: kDlgBg),
+            dialogTheme: const DialogThemeData(backgroundColor: kDlgBg),
           ),
           child: child!,
         );
@@ -131,19 +146,24 @@ class _StudentRegistrationStatusDialogState
       _customRange = picked;
       _rangePreset = _RegistrationRangePreset.custom;
     });
-    await _loadAll();
+    await _loadLists();
+    await _loadSeries();
   }
 
-  Future<void> _loadAll() async {
-    if (_academyId == null) {
-      _academyId = (await TenantService.instance.getActiveAcademyId()) ??
-          await TenantService.instance.ensureActiveAcademy();
-    }
-    final academyId = _academyId!;
+  Future<String> _ensureAcademyId() async {
+    _academyId ??= (await TenantService.instance.getActiveAcademyId()) ??
+        await TenantService.instance.ensureActiveAcademy();
+    return _academyId!;
+  }
+
+  Future<void> _loadLists() async {
+    final generation = ++_listGeneration;
+    final academyId = await _ensureAcademyId();
+    if (!mounted || generation != _listGeneration) return;
     final range = _effectiveRange();
     final text = _searchText.trim();
 
-    setState(() => _loading = true);
+    setState(() => _listLoading = true);
     try {
       final results = await Future.wait([
         _loadNewStudents(
@@ -160,16 +180,164 @@ class _StudentRegistrationStatusDialogState
           limit: 300,
         ),
       ]);
-      if (!mounted) return;
+      if (!mounted || generation != _listGeneration) return;
       setState(() {
         _newStudents = results[0] as List<_NewStudentMeta>;
         _archivedStudents = results[1] as List<StudentArchiveMeta>;
       });
     } finally {
-      if (mounted) {
-        setState(() => _loading = false);
+      if (mounted && generation == _listGeneration) {
+        setState(() => _listLoading = false);
       }
     }
+  }
+
+  Future<void> _loadSeries() async {
+    final generation = ++_seriesGeneration;
+    final academyId = await _ensureAcademyId();
+    if (!mounted || generation != _seriesGeneration) return;
+    final range = _effectiveRange();
+    final end = range?.end ?? DateTime.now();
+    final start = range?.start ?? end.subtract(const Duration(days: 30));
+
+    setState(() {
+      _seriesLoading = true;
+      _seriesFailed = false;
+    });
+    try {
+      final loaded = await _loadEnrollment(academyId);
+      if (!mounted || generation != _seriesGeneration) return;
+      setState(() {
+        _headcount = buildHeadcountSeries(
+          spans: loaded.spans,
+          start: start,
+          end: end,
+        );
+        _seriesPartial = loaded.partial;
+      });
+    } catch (_) {
+      if (!mounted || generation != _seriesGeneration) return;
+      setState(() {
+        _headcount = const [];
+        _seriesFailed = true;
+        _seriesPartial = false;
+      });
+    } finally {
+      if (mounted && generation == _seriesGeneration) {
+        setState(() => _seriesLoading = false);
+      }
+    }
+  }
+
+  Future<({List<EnrollmentSpan> spans, bool partial})> _loadEnrollment(
+    String academyId,
+  ) async {
+    final supa = Supabase.instance.client;
+    final currentRows = await _fetchPages((from, to) {
+      return supa
+          .from('students')
+          .select('id,created_at')
+          .eq('academy_id', academyId)
+          .order('id')
+          .range(from, to);
+    });
+    final current = <EnrollmentEvent>[
+      for (final row in currentRows)
+        EnrollmentEvent(
+          studentId: (row['id'] ?? '').toString(),
+          joined: _parseDt(row['created_at']),
+        ),
+    ];
+
+    var partial = false;
+    List<Map<String, dynamic>> archiveRows;
+    try {
+      archiveRows = await _fetchPages((from, to) {
+        return supa
+            .from('student_archives')
+            .select(
+              'student_id,archived_at,joined_at:payload->students->>created_at',
+            )
+            .eq('academy_id', academyId)
+            .order('id')
+            .range(from, to);
+      });
+    } catch (_) {
+      partial = true;
+      archiveRows = await _fetchPages((from, to) {
+        return supa
+            .from('student_archives')
+            .select('student_id,archived_at')
+            .eq('academy_id', academyId)
+            .order('id')
+            .range(from, to);
+      });
+    }
+
+    if (current.any((event) => event.joined == null)) partial = true;
+    final currentIds = <String>{
+      for (final event in current)
+        if (event.studentId.isNotEmpty) event.studentId,
+    };
+    final archived = <EnrollmentEvent>[];
+    for (final row in archiveRows) {
+      final studentId = (row['student_id'] ?? '').toString();
+      final joined = _joinedAtFromArchiveRow(row);
+      if (!partial &&
+          joined == null &&
+          _parseDt(row['archived_at']) != null &&
+          !currentIds.contains(studentId)) {
+        partial = true;
+      }
+      archived.add(
+        EnrollmentEvent(
+          studentId: studentId,
+          joined: joined,
+          left: _parseDt(row['archived_at']),
+        ),
+      );
+    }
+    return (
+      spans: enrollmentSpans(current: current, archived: archived),
+      partial: partial,
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchPages(
+    Future<dynamic> Function(int from, int to) page,
+  ) async {
+    const size = 1000;
+    final out = <Map<String, dynamic>>[];
+    for (var from = 0; ; from += size) {
+      final raw = await page(from, from + size - 1);
+      final rows = (raw as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+      out.addAll(rows);
+      if (rows.length < size || from >= 20000) break;
+    }
+    return out;
+  }
+
+  DateTime? _parseDt(dynamic value) {
+    if (value == null) return null;
+    if (value is DateTime) return value;
+    return DateTime.tryParse(value.toString());
+  }
+
+  DateTime? _joinedAtFromArchiveRow(Map<String, dynamic> row) {
+    final direct = _parseDt(row['joined_at']);
+    if (direct != null) return direct;
+    for (final entry in row.entries) {
+      if (entry.key == 'student_id' ||
+          entry.key == 'archived_at' ||
+          entry.key == 'id') {
+        continue;
+      }
+      final parsed = _parseDt(entry.value);
+      if (parsed != null) return parsed;
+    }
+    return null;
   }
 
   Future<List<_NewStudentMeta>> _loadNewStudents({
@@ -220,13 +388,19 @@ class _StudentRegistrationStatusDialogState
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          backgroundColor: const Color(0xFF18181A),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text(
-            meta.studentName.isNotEmpty ? '${meta.studentName} 복원' : '학생 복원',
-            style: const TextStyle(color: Colors.white),
+        backgroundColor: kDlgBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(28),
+          side: const BorderSide(color: kDlgBorder),
+        ),
+        title: Text(
+          meta.studentName.isNotEmpty ? '${meta.studentName} 복원' : '학생 복원',
+          style: const TextStyle(
+            color: kDlgText,
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
           ),
+        ),
           content: SizedBox(
             width: 520,
             child: Column(
@@ -237,16 +411,16 @@ class _StudentRegistrationStatusDialogState
                   const Padding(
                     padding: EdgeInsets.only(bottom: 10),
                     child: Text(
-                      '⚠️ 동일한 학생 ID가 이미 존재합니다.\n복원 시 학생/기본정보/결제정보/시간표가 덮어써질 수 있습니다.',
+                      '같은 학생 ID가 이미 있습니다.\n복원하면 학생, 기본 정보, 결제 정보, 시간표가 덮어써질 수 있습니다.',
                       style: TextStyle(
-                        color: Color(0xFFFFC107),
+                        color: kDlgText,
                         height: 1.35,
                       ),
                     ),
                   ),
                 const Text(
                   '기본 복원 항목: 학생 정보 · 기본 정보 · 결제 정보 · 수업시간(시간표)',
-                  style: TextStyle(color: Colors.white70, height: 1.35),
+                  style: TextStyle(color: kDlgTextSub, height: 1.35),
                 ),
                 const SizedBox(height: 10),
                 CheckboxListTile(
@@ -255,13 +429,18 @@ class _StudentRegistrationStatusDialogState
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
+                  fillColor: WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.selected)) return kDlgAccent;
+                    return kDlgBorder;
+                  }),
+                  checkColor: Colors.white,
                   title: const Text(
                     '출석/결제/보강 기록까지 복원',
-                    style: TextStyle(color: Colors.white),
+                    style: TextStyle(color: kDlgText),
                   ),
                   subtitle: const Text(
                     '데이터가 많으면 시간이 오래 걸릴 수 있습니다. (권장: 필요할 때만)',
-                    style: TextStyle(color: Colors.white54),
+                    style: TextStyle(color: kDlgTextSub),
                   ),
                 ),
                 CheckboxListTile(
@@ -271,25 +450,27 @@ class _StudentRegistrationStatusDialogState
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
+                  fillColor: WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.selected)) return kDlgAccent;
+                    return kDlgBorder;
+                  }),
+                  checkColor: Colors.white,
                   title: const Text(
                     '복원 후 아카이브에서 제거',
-                    style: TextStyle(color: Colors.white),
+                    style: TextStyle(color: kDlgText),
                   ),
                 ),
               ],
             ),
           ),
           actions: [
-            TextButton(
+            AppDialogCloseButton(
+              label: '취소',
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('취소', style: TextStyle(color: Colors.white70)),
             ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF1976D2),
-              ),
+            AppDialogConfirmButton(
+              label: '복원',
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('복원'),
             ),
           ],
         ),
@@ -302,14 +483,18 @@ class _StudentRegistrationStatusDialogState
       context: context,
       barrierDismissible: false,
       builder: (_) => const AlertDialog(
-        backgroundColor: Color(0xFF18181A),
+        backgroundColor: kDlgBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(28)),
+          side: BorderSide(color: kDlgBorder),
+        ),
         content: SizedBox(
           width: 320,
           child: Row(
             children: [
-              CircularProgressIndicator(color: Color(0xFF1976D2)),
+              YggLoadingIndicator(),
               SizedBox(width: 16),
-              Text('복원 중...', style: TextStyle(color: Colors.white70)),
+              Text('복원 중...', style: TextStyle(color: kDlgTextSub)),
             ],
           ),
         ),
@@ -331,19 +516,14 @@ class _StudentRegistrationStatusDialogState
       final firstError = result.historyErrors.isEmpty
           ? ''
           : '\n일부 기록 복원 실패: ${result.historyErrors.first}';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            meta.studentName.isNotEmpty
-                ? '${meta.studentName} 복원 완료$firstError'
-                : '복원 완료$firstError',
-          ),
-          backgroundColor: result.hasHistoryErrors
-              ? const Color(0xFFB74C4C)
-              : const Color(0xFF1976D2),
-        ),
+      showAppSnackBar(
+        context,
+        meta.studentName.isNotEmpty
+            ? '${meta.studentName} 복원 완료$firstError'
+            : '복원 완료$firstError',
       );
-      await _loadAll();
+      await _loadLists();
+      await _loadSeries();
     } catch (e) {
       if (!mounted) return;
       Navigator.of(context).pop();
@@ -351,20 +531,30 @@ class _StudentRegistrationStatusDialogState
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          backgroundColor: const Color(0xFF18181A),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('복원 실패', style: TextStyle(color: Colors.white)),
+          backgroundColor: kDlgBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+            side: const BorderSide(color: kDlgBorder),
+          ),
+          title: const Text(
+            '복원 실패',
+            style: TextStyle(
+              color: kDlgText,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
           content: Text(
             s.contains('student_archives')
                 ? '아카이브 테이블/마이그레이션이 아직 적용되지 않았습니다.\n\n$s'
                 : s,
-            style: const TextStyle(color: Colors.white70),
+            style: const TextStyle(color: kDlgTextSub),
           ),
           actions: [
-            TextButton(
+            AppDialogConfirmButton(
+              label: '확인',
+              showIcon: false,
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('확인', style: TextStyle(color: Colors.white70)),
             ),
           ],
         ),
@@ -381,7 +571,7 @@ class _StudentRegistrationStatusDialogState
     if (_newStudents.isEmpty) {
       return const Center(
         child:
-            Text('기간 내 신규학생이 없습니다.', style: TextStyle(color: Colors.white70)),
+            Text('기간 내 신규학생이 없습니다.', style: TextStyle(color: kDlgTextSub)),
       );
     }
     return ListView.separated(
@@ -393,14 +583,14 @@ class _StudentRegistrationStatusDialogState
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: const Color(0xFF15171C),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFF2E3338)),
+            color: kDlgPanelBg,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: kDlgBorder),
           ),
           child: Row(
             children: [
               const Icon(Icons.person_add_alt_1_rounded,
-                  color: Color(0xFF33A373), size: 18),
+                  color: kDlgAccent, size: 18),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -409,7 +599,7 @@ class _StudentRegistrationStatusDialogState
                     Text(
                       item.name.isEmpty ? '(이름 없음)' : item.name,
                       style: const TextStyle(
-                        color: Color(0xFFEAF2F2),
+                        color: kDlgText,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
@@ -420,7 +610,7 @@ class _StudentRegistrationStatusDialogState
                     Text(
                       '${item.school.isEmpty ? '학교 미입력' : item.school} · ${_educationLevelLabel(item.educationLevel)} ${item.grade}학년',
                       style:
-                          const TextStyle(color: Colors.white54, fontSize: 12),
+                          const TextStyle(color: kDlgTextSub, fontSize: 12),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -430,7 +620,7 @@ class _StudentRegistrationStatusDialogState
               const SizedBox(width: 8),
               Text(
                 _fmtDateTime(item.createdAt),
-                style: const TextStyle(color: Colors.white54, fontSize: 12),
+                style: const TextStyle(color: kDlgTextSub, fontSize: 12),
               ),
             ],
           ),
@@ -443,7 +633,7 @@ class _StudentRegistrationStatusDialogState
     if (_archivedStudents.isEmpty) {
       return const Center(
         child:
-            Text('기간 내 퇴원학생이 없습니다.', style: TextStyle(color: Colors.white70)),
+            Text('기간 내 퇴원학생이 없습니다.', style: TextStyle(color: kDlgTextSub)),
       );
     }
     return ListView.separated(
@@ -455,14 +645,14 @@ class _StudentRegistrationStatusDialogState
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: const Color(0xFF15171C),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFF2E3338)),
+            color: kDlgPanelBg,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: kDlgBorder),
           ),
           child: Row(
             children: [
               const Icon(Icons.inventory_2_outlined,
-                  color: Colors.white70, size: 18),
+                  color: kDlgTextSub, size: 18),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -473,7 +663,7 @@ class _StudentRegistrationStatusDialogState
                           ? meta.studentName
                           : '(이름 없음)',
                       style: const TextStyle(
-                        color: Color(0xFFEAF2F2),
+                        color: kDlgText,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
@@ -484,7 +674,7 @@ class _StudentRegistrationStatusDialogState
                     Text(
                       '아카이브: ${_fmtDateTime(meta.archivedAt)}   ·   만료: ${_fmtDateTime(meta.purgeAfter)}',
                       style:
-                          const TextStyle(color: Colors.white54, fontSize: 12),
+                          const TextStyle(color: kDlgTextSub, fontSize: 12),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -496,6 +686,7 @@ class _StudentRegistrationStatusDialogState
                 onPressed: () => _restoreArchive(meta),
                 icon: const Icon(Icons.restore_rounded, size: 16),
                 label: const Text('복원'),
+                style: TextButton.styleFrom(foregroundColor: kDlgAccent),
               ),
             ],
           ),
@@ -504,8 +695,23 @@ class _StudentRegistrationStatusDialogState
     );
   }
 
+  Future<void> _selectRange(_RegistrationRangePreset preset) async {
+    if (preset == _RegistrationRangePreset.custom) {
+      await _pickCustomRange();
+      return;
+    }
+    if (_rangePreset == preset) return;
+    setState(() => _rangePreset = preset);
+    await _loadLists();
+    await _loadSeries();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final dlg = YggDialogColors.of(context);
+    final media = MediaQuery.of(context);
+    final width = math.min(860.0, math.max(320.0, media.size.width - 48));
+    final height = math.min(720.0, math.max(420.0, media.size.height - 48));
     final range = _effectiveRange();
     final rangeText = range == null
         ? _rangeLabel(_rangePreset)
@@ -514,135 +720,115 @@ class _StudentRegistrationStatusDialogState
         ? '신규 ${_newStudents.length}명'
         : '퇴원 ${_archivedStudents.length}명';
 
-    return AlertDialog(
-      backgroundColor: const Color(0xFF18181A),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text(
-        '등록 현황',
-        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
-      ),
-      content: SizedBox(
-        width: 860,
-        child: SizedBox(
-          height: 620,
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.all(24),
+      child: UtilityGlassDialogShell(
+        title: '등록 현황',
+        icon: Icons.how_to_reg_outlined,
+        preferredWidth: width,
+        maxWidth: width,
+        maxHeight: height,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: 40,
-                      child: TextField(
-                        controller: _searchController,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: InputDecoration(
-                          hintText: '학생 이름 검색',
-                          hintStyle: const TextStyle(color: Colors.white38),
-                          filled: true,
-                          fillColor: const Color(0xFF15171C),
-                          prefixIcon: const Icon(Icons.search_rounded,
-                              color: Colors.white54, size: 20),
-                          suffixIcon: _searchText.trim().isEmpty
-                              ? null
-                              : IconButton(
-                                  tooltip: '지우기',
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    setState(() => _searchText = '');
-                                    _loadAll();
-                                  },
-                                  icon: const Icon(Icons.close_rounded,
-                                      color: Colors.white54, size: 18),
-                                  splashRadius: 18,
-                                ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide:
-                                const BorderSide(color: Color(0xFF2E3338)),
+              SizedBox(
+                height: 36,
+                child: TextField(
+                  controller: _searchController,
+                  style: TextStyle(color: dlg.text, fontSize: 13),
+                  decoration: InputDecoration(
+                    hintText: '학생 이름 검색',
+                    hintStyle: TextStyle(color: dlg.hint, fontSize: 13),
+                    filled: true,
+                    fillColor: dlg.fieldBg,
+                    prefixIcon: Icon(Icons.search_rounded,
+                        color: dlg.textSub, size: 18),
+                    suffixIcon: _searchText.trim().isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: '지우기',
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _searchText = '');
+                              _loadLists();
+                            },
+                            icon: Icon(Icons.close_rounded,
+                                color: dlg.textSub, size: 18),
+                            splashRadius: 18,
                           ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide:
-                                const BorderSide(color: Color(0xFF2E3338)),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide:
-                                const BorderSide(color: Color(0xFF1976D2)),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 10),
-                        ),
-                        onChanged: (v) {
-                          setState(() => _searchText = v);
-                          _loadAll();
-                        },
-                      ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: dlg.border),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Container(
-                    height: 40,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF15171C),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFF2E3338)),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: dlg.border),
                     ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<_RegistrationRangePreset>(
-                        value: _rangePreset,
-                        dropdownColor: const Color(0xFF15171C),
-                        iconEnabledColor: Colors.white54,
-                        style: const TextStyle(
-                            color: Colors.white70, fontSize: 13),
-                        items: _RegistrationRangePreset.values
-                            .map((p) => DropdownMenuItem(
-                                  value: p,
-                                  child: Text(_rangeLabel(p)),
-                                ))
-                            .toList(),
-                        onChanged: (v) async {
-                          if (v == null) return;
-                          if (v == _RegistrationRangePreset.custom) {
-                            await _pickCustomRange();
-                            return;
-                          }
-                          setState(() => _rangePreset = v);
-                          await _loadAll();
-                        },
-                      ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: kDlgAccent),
                     ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                   ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    tooltip: '새로고침',
-                    onPressed: _loadAll,
-                    icon: const Icon(Icons.refresh_rounded,
-                        color: Colors.white70),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Text(
-                    '$totalText · 기간: $rangeText',
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
-                  ),
-                  const Spacer(),
-                  TextButton.icon(
-                    onPressed: _pickCustomRange,
-                    icon: const Icon(Icons.date_range_rounded,
-                        color: Colors.white70, size: 18),
-                    label: const Text(
-                      '기간 선택',
-                      style: TextStyle(color: Colors.white70),
-                    ),
-                  ),
-                ],
+                  onChanged: (value) {
+                    setState(() => _searchText = value);
+                    _loadLists();
+                  },
+                ),
               ),
               const SizedBox(height: 8),
+              SizedBox(
+                height: 48,
+                child: ScrollConfiguration(
+                  behavior: ScrollConfiguration.of(context)
+                      .copyWith(scrollbars: false),
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (final preset in _RegistrationRangePreset.values) ...[
+                        Align(
+                          alignment: Alignment.center,
+                          child: YggDialogFilterChip(
+                            label: _rangeLabel(preset),
+                            selected: _rangePreset == preset,
+                            onSelected: (_) => _selectRange(preset),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      IconButton(
+                        tooltip: '새로고침',
+                        onPressed: () {
+                          _loadLists();
+                          _loadSeries();
+                        },
+                        icon: Icon(Icons.refresh_rounded, color: dlg.textSub),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '$totalText · $rangeText',
+                style: TextStyle(color: dlg.textSub, fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              const YggDialogSectionHeader(
+                icon: Icons.show_chart_rounded,
+                title: '재원 수',
+              ),
+              _HeadcountCard(
+                points: _headcount,
+                loading: _seriesLoading && _headcount.isEmpty,
+                failed: _seriesFailed,
+                partial: _seriesPartial,
+              ),
+              const SizedBox(height: 12),
               Center(
                 child: PillTabSelector(
                   selectedIndex: _tabIndex,
@@ -653,14 +839,10 @@ class _StudentRegistrationStatusDialogState
                   fontSize: 15,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Expanded(
-                child: _loading
-                    ? const Center(
-                        child: CircularProgressIndicator(
-                          color: Color(0xFF1976D2),
-                        ),
-                      )
+                child: _listLoading
+                    ? const Center(child: YggLoadingIndicator())
                     : (_tabIndex == 0
                         ? _buildNewStudentsList()
                         : _buildArchivedStudentsList()),
@@ -669,13 +851,201 @@ class _StudentRegistrationStatusDialogState
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('닫기', style: TextStyle(color: Colors.white70)),
-        ),
-      ],
     );
+  }
+}
+
+class _HeadcountCard extends StatelessWidget {
+  const _HeadcountCard({
+    required this.points,
+    required this.loading,
+    required this.failed,
+    required this.partial,
+  });
+
+  final List<HeadcountPoint> points;
+  final bool loading;
+  final bool failed;
+  final bool partial;
+
+  @override
+  Widget build(BuildContext context) {
+    final dlg = YggDialogColors.of(context);
+    final summary = points.isEmpty
+        ? '이 기간의 재원 수가 없습니다.'
+        : headcountChangeLabel(points.first.count, points.last.count);
+    final note = failed
+        ? '재원 수 그래프를 읽지 못했습니다.'
+        : partial
+            ? '등록일이 없는 퇴원 기록은 그래프에서 빠졌습니다.'
+            : '재원 등록일과 보관 중인 퇴원 기록으로 계산했습니다.';
+
+    return Container(
+      key: const Key('registration-headcount-chart'),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: kDlgPanelBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: kDlgBorder),
+      ),
+      child: loading
+          ? const SizedBox(
+              height: 96,
+              child: Center(child: YggLoadingIndicator()),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  failed ? note : summary,
+                  style: TextStyle(
+                    color: dlg.text,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (!failed) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    note,
+                    style: TextStyle(color: dlg.textSub, fontSize: 12),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 96,
+                    child: CustomPaint(
+                      painter: _HeadcountPainter(
+                        points: points,
+                        lineColor: kDlgAccent,
+                        fillColor: kDlgAccent.withValues(alpha: 0.16),
+                        gridColor: dlg.border,
+                        labelColor: dlg.textSub,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+    );
+  }
+}
+
+class _HeadcountPainter extends CustomPainter {
+  _HeadcountPainter({
+    required this.points,
+    required this.lineColor,
+    required this.fillColor,
+    required this.gridColor,
+    required this.labelColor,
+  });
+
+  final List<HeadcountPoint> points;
+  final Color lineColor;
+  final Color fillColor;
+  final Color gridColor;
+  final Color labelColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.isEmpty || size.width <= 0 || size.height <= 0) return;
+    const leftPad = 32.0;
+    const rightPad = 8.0;
+    const topPad = 4.0;
+    const bottomPad = 20.0;
+    final plot = Rect.fromLTRB(
+      leftPad,
+      topPad,
+      math.max(leftPad + 1, size.width - rightPad),
+      math.max(topPad + 1, size.height - bottomPad),
+    );
+
+    var minY = points.first.count;
+    var maxY = points.first.count;
+    for (final point in points) {
+      if (point.count < minY) minY = point.count;
+      if (point.count > maxY) maxY = point.count;
+    }
+    if (minY == maxY) {
+      minY = math.max(0, minY - 1);
+      maxY = maxY + 1;
+    } else {
+      final pad = math.max(1, ((maxY - minY) * 0.15).ceil());
+      minY = math.max(0, minY - pad);
+      maxY = maxY + pad;
+    }
+    final span = math.max(1, maxY - minY);
+
+    double yOf(int count) =>
+        plot.bottom - ((count - minY) / span) * plot.height;
+    double xOf(int index) {
+      if (points.length == 1) return plot.center.dx;
+      return plot.left + (index / (points.length - 1)) * plot.width;
+    }
+
+    final grid = Paint()
+      ..color = gridColor
+      ..strokeWidth = 1;
+    final labelStyle = TextStyle(
+      color: labelColor,
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+    );
+    for (final tick in [minY, ((minY + maxY) / 2).round(), maxY]) {
+      final y = yOf(tick);
+      canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), grid);
+      final tp = TextPainter(
+        text: TextSpan(text: '$tick', style: labelStyle),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: leftPad);
+      tp.paint(canvas, Offset(0, y - tp.height / 2));
+    }
+
+    final path = Path();
+    for (var i = 0; i < points.length; i++) {
+      final offset = Offset(xOf(i), yOf(points[i].count));
+      if (i == 0) {
+        path.moveTo(offset.dx, offset.dy);
+      } else {
+        path.lineTo(offset.dx, offset.dy);
+      }
+    }
+    final fill = Path.from(path)
+      ..lineTo(xOf(points.length - 1), plot.bottom)
+      ..lineTo(xOf(0), plot.bottom)
+      ..close();
+    canvas.drawPath(fill, Paint()..color = fillColor);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = lineColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+
+    void xLabel(int index) {
+      final sameYear = points.first.day.year == points.last.day.year;
+      final text = DateFormat(sameYear ? 'M.d' : 'yy.M.d').format(points[index].day);
+      final tp = TextPainter(
+        text: TextSpan(text: text, style: labelStyle),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      var x = xOf(index) - tp.width / 2;
+      x = x.clamp(0.0, math.max(0.0, size.width - tp.width));
+      tp.paint(canvas, Offset(x, plot.bottom + 4));
+    }
+
+    xLabel(0);
+    if (points.length > 2) xLabel(points.length ~/ 2);
+    if (points.length > 1) xLabel(points.length - 1);
+  }
+
+  @override
+  bool shouldRepaint(covariant _HeadcountPainter oldDelegate) {
+    return oldDelegate.points != points ||
+        oldDelegate.lineColor != lineColor ||
+        oldDelegate.labelColor != labelColor;
   }
 }
 

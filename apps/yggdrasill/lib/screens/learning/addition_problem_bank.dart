@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
@@ -11,6 +12,7 @@ import 'models/problem_bank_export_models.dart';
 Future<String?> publishAdditionAssignmentPreset({
   required String title,
   required String content,
+  Map<String, dynamic> library = const {},
 }) async {
   final expressions = _expressions(content);
   if (expressions.isEmpty) return null;
@@ -101,6 +103,7 @@ Future<String?> publishAdditionAssignmentPreset({
   renderConfig['templateProfile'] = 'assignment';
   renderConfig['layoutColumns'] = 2;
   renderConfig['maxQuestionsPerPage'] = 99;
+  renderConfig.addAll(library);
 
   final preset = await client
       .from('pb_export_presets')
@@ -124,6 +127,94 @@ Future<String?> publishAdditionAssignmentPreset({
       .single();
   final presetId = '${preset['id'] ?? ''}'.trim();
   return presetId.isEmpty ? null : presetId;
+}
+
+Future<void> saveDialogPayloadAsLibrary(Map<String, dynamic> payload) async {
+  final items = <Map<String, dynamic>>[];
+  final rawItems = payload['items'];
+  if (rawItems is List) {
+    for (final row in rawItems) {
+      if (row is Map) items.add(Map<String, dynamic>.from(row));
+    }
+  }
+  if (items.isEmpty) items.add(Map<String, dynamic>.from(payload));
+  final plainItems = [for (final row in items) _plainJson(row)];
+  final first = items.first;
+  final content = '${first['content'] ?? ''}'.trim();
+  final title = '${payload['groupTitle'] ?? first['title'] ?? '과제'}'.trim();
+  final flowName = '${payload['flowName'] ?? ''}'.trim();
+  final library = <String, dynamic>{
+    'libraryHomework': true,
+    'libraryContent': content,
+    'libraryType': '${first['type'] ?? ''}',
+    'libraryBody': '${first['body'] ?? ''}',
+    'libraryTimeLimitMinutes': first['timeLimitMinutes'],
+    'assignmentFlowName': flowName,
+    'libraryItems': plainItems,
+  };
+  if (content.contains('natural_addition_v3') || content.contains('natural_addition_assessment_v4')) {
+    final id = await publishAdditionAssignmentPreset(title: title.isEmpty ? '자연수 덧셈' : title, content: content, library: library);
+    if (id != null) return;
+  }
+  await _insertLibraryPreset(title.isEmpty ? '과제' : title, library);
+}
+
+Future<void> _insertLibraryPreset(String title, Map<String, dynamic> library) async {
+  final client = Supabase.instance.client;
+  final academyId = ((await TenantService.instance.getActiveAcademyId()) ?? await TenantService.instance.ensureActiveAcademy()).trim();
+  if (academyId.isEmpty) throw StateError('academy_missing');
+  const uuid = Uuid();
+  final documentId = uuid.v4();
+  final now = DateTime.now().toUtc().toIso8601String();
+  await client.from('pb_documents').insert(<String, dynamic>{
+    'id': documentId,
+    'academy_id': academyId,
+    'created_by': client.auth.currentUser?.id,
+    'source_filename': title,
+    'source_storage_bucket': 'problem-documents',
+    'source_storage_path': 'generated/library/$documentId.json',
+    'status': 'ready',
+    'source_type_code': 'original_item',
+    'material_name': title,
+    'meta': <String, dynamic>{'kind': 'library_homework'},
+    'created_at': now,
+    'updated_at': now,
+  });
+  await client.from('pb_export_presets').insert(<String, dynamic>{
+    'academy_id': academyId,
+    'source_document_id': documentId,
+    'document_id': documentId,
+    'display_name': title,
+    'preset_kind': 'assignment',
+    'render_config': library,
+    'source_document_ids': <String>[documentId],
+    'selected_question_uids': const <String>[],
+    'selected_question_ids': const <String>[],
+    'question_mode_by_question_uid': const <String, String>{},
+    'question_mode_by_question_id': const <String, String>{},
+    'created_by': client.auth.currentUser?.id,
+    'created_at': now,
+    'updated_at': now,
+  });
+}
+
+Map<String, dynamic> _plainJson(Map<String, dynamic> row) {
+  final copy = <String, dynamic>{};
+  row.forEach((key, value) {
+    if (value is Color) {
+      copy[key] = value.toARGB32();
+    } else if (value is Map) {
+      copy[key] = _plainJson(Map<String, dynamic>.from(value));
+    } else if (value is List) {
+      copy[key] = [
+        for (final item in value)
+          if (item is Map) _plainJson(Map<String, dynamic>.from(item)) else item,
+      ];
+    } else {
+      copy[key] = value;
+    }
+  });
+  return copy;
 }
 
 List<String> _expressions(String content) {

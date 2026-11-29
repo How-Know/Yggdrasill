@@ -3472,7 +3472,7 @@ function renderDecoBoxLatex(lines, equations, replaceFigureMarkers = null, optio
   return [
     '\\begin{tcolorbox}[',
     '  enhanced,',
-    '  width=\\dimexpr\\linewidth-1em\\relax,',
+    `  width=${options?.widthTex || '\\dimexpr\\linewidth-1em\\relax'},`,
     '  colback=white, colframe=black, boxrule=0.4pt,',
     '  arc=0pt, left=8pt, right=8pt, top=12pt, bottom=12pt,',
     '  before skip=0pt, after skip=0pt',
@@ -4185,12 +4185,32 @@ function autoTableSideEnabled() {
   return String(process.env.PB_XELATEX_AUTO_TABLE_SIDE || '').trim() !== '0';
 }
 
+const SIDE_TABLE_PHRASE_RE = /오른쪽\s*[가-힣]{0,10}(?<!좌)표(?=[를을은는의에와과로\s,.])/;
+
 /** 본문에 raw 표가 하나뿐이고 "오른쪽 …표" 라고 적혀 있는가. "오른쪽 좌표" 는 표가 아니다. */
 function stemSaysTableOnRight(stem) {
   const text = String(stem || '');
   if ((text.match(/\[표시작\]/g) || []).length !== 1) return false;
   if (/\[표행\]|\[표\]/.test(text)) return false;
-  return /오른쪽\s*[가-힣]{0,10}(?<!좌)표(?=[를을은는의에와과로\s,.])/.test(text);
+  return SIDE_TABLE_PHRASE_RE.test(text);
+}
+
+/**
+ * 표 옆 왼쪽 칸에 글 위의 조건 상자까지 넣을지(상자를 좁히고 표를 상자 위 선에서 시작한다).
+ * 시험지는 옆 글이 표보다 뚜렷이 짧고 상자 내용이 짧을 때만 그렇게 짠다(2016학년도 수능 가형 18번).
+ *   boxLines   상자 안의 줄들
+ *   rowCount   표의 행 수
+ *   tailLines  표 옆으로 가는 글의 어림 줄 수
+ *   lineCount  (상자 줄) → 좁힌 상자 안에서의 어림 줄 수
+ */
+export function sideTableTakesBox(boxLines, rowCount, tailLines, lineCount) {
+  const lines = (Array.isArray(boxLines) ? boxLines : []).map((l) => String(l ?? '')).filter((l) => l.trim() !== '');
+  if (lines.length === 0) return false;
+  // 글이 이미 표 높이에 가까우면 상자는 온 폭에 둔다.
+  if (rowCount - tailLines < 2) return false;
+  // 그림·표가 든 상자, 좁히면 줄이 넘어가 더 길어지는 상자는 좁히지 않는다.
+  if (lines.some((l) => /\[\[|\[(?:그림|도형|도표|표)[^\]]*\]/.test(l))) return false;
+  return lines.every((l) => lineCount(l) <= 1);
 }
 
 const SIDE_TABLE_ROW_EM = 2.2;
@@ -4222,7 +4242,10 @@ export function planSideTableCut(lines, rowCount, estimate, fits = () => true, p
   for (let k = end - 1; k >= 0; k -= 1) {
     const line = src[k];
     if (!/^\s*\[수식제시\]/.test(line) && !SIDE_TABLE_MARKER_ONLY_RE.test(line)) {
-      const sentences = line.split(/(?<=[가-힣]\.\)?)\s+(?=\S)/);
+      // 넓은 수식이 들어 옆 칸에 못 넣는 문장은 "…일 때," 같은 쉼표 뒤에서 한 번 더 나눈다. 시험지도 넓은 수식이
+      //   든 앞 구절은 온 폭에 두고 그 뒤 구절부터 표 옆에 둔다(2026학년도 10월 교육청 확통 29번).
+      const sentences = line.split(/(?<=[가-힣]\.\)?)\s+(?=\S)/)
+        .flatMap((sentence) => (fits(sentence) ? [sentence] : sentence.split(/(?<=[가-힣],)\s+(?=\S)/)));
       for (let s = sentences.length - 1; s >= 1; s -= 1) {
         options.push({
           head: [...src.slice(0, k), sentences.slice(0, s).join(' ')],
@@ -6158,6 +6181,8 @@ function buildPreamble({
     lines.push('\\newif\\ifmocktitlepage');
     lines.push('\\mocktitlepagefalse');
   }
+  // 빠른정답·해설은 본문 용지(8절·B4·A4)와 분리해 항상 A4로 내보낸다.
+  lines.push('\\AtBeginShipout{\\ifquickanswerpage\\setlength{\\pdfpagewidth}{210mm}\\setlength{\\pdfpageheight}{297mm}\\special{papersize=210mm,297mm}\\fi}');
   lines.push('\\newlength{\\mockColumnHeight}');
   lines.push('\\newlength{\\mockSlotGap}');
   lines.push('\\newlength{\\mockLeftSlotHeight}');
@@ -8032,15 +8057,28 @@ function renderOneQuestion(question, {
   //   그래서 배점 표시·수식 제시 줄 같은 본문 규칙이 그대로 적용된다.
   let sideTable = null;
   if (autoTableSideEnabled() && stemSaysTableOnRight(stem) && !hasStoredTableLayout(question, 'raw', 1)) {
-    const tableIdx = segments.findIndex((s) => s?.type === 'raw_tabular');
+    const tableAt = segments.findIndex((s) => s?.type === 'raw_tabular');
+    const hasSubQuestion = (s) => s?.type === 'text' && s.lines.some((l) => SUBQ_MARKER_LINE_RE.test(String(l)));
+    // 상자가 낀 문항의 두 규칙(아래 boxBetween, sideTableTakesBox)은 시험지 원본과 대조한 수능·평가원·교육청
+    //   문항에만 쓴다. 교재 문항은 교재 지면과 대조하기 전이라 예전 배치 그대로 둔다.
+    const fromTextbook = String(question?.source_type_code || '').trim() === 'market_book';
+    // 글 → 조건 상자 → 표 순서이고 "오른쪽 …표" 가 상자 앞 글에 적혀 있으면, 표는 그 글 옆에 두고 상자를 그 아래에
+    //   둔다(2024학년도 10월 교육청 확통 28번).
+    const boxBetween = !fromTextbook
+      && tableAt >= 2
+      && tableAt === segments.length - 1
+      && isBoxType(segments[tableAt - 1]?.type)
+      && segments[tableAt - 2]?.type === 'text'
+      && SIDE_TABLE_PHRASE_RE.test(segments[tableAt - 2].lines.join('\n'));
+    const tableIdx = boxBetween ? tableAt - 1 : tableAt;
     const textSeg = segments[tableIdx - 1];
     if (
       tableIdx >= 1
-      && tableIdx === segments.length - 1
+      && tableAt === segments.length - 1
       && textSeg?.type === 'text'
-      && !textSeg.lines.some((l) => SUBQ_MARKER_LINE_RE.test(String(l)))
+      && !hasSubQuestion(textSeg)
     ) {
-      const rows = parseRawTabularToRows(autoWrapTabularCells(segments[tableIdx].lines.join('\n')));
+      const rows = parseRawTabularToRows(autoWrapTabularCells(segments[tableAt].lines.join('\n')));
       const scale = resolveTableScale(question, 'raw', 1);
       // 원본의 2열 표는 단 폭의 1/3 남짓이다. 아래 배치(0.5)보다 좁게 잡아 왼쪽 글 칸을 넓힌다.
       //   6열 이상인 넓은 표는 옆에 둘 자리가 없어 평소처럼 아래에 둔다.
@@ -8054,10 +8092,12 @@ function renderOneQuestion(question, {
           (line) => sideLineFits(line, leftFrac),
           // 교재 문항은 교재 지면처럼 표를 본문 첫 줄 옆에서 시작하고, 그 밖(수능·평가원·교육청 등)은
           //   시험지처럼 본문 끝부분 옆에 둔다(사장님 2026-11-24).
-          String(question?.source_type_code || '').trim() === 'market_book' ? 'top' : 'end',
+          fromTextbook ? 'top' : 'end',
         )
         : null;
       if (cut) {
+        // 표를 상자 앞 글 옆으로 올린다(위 boxBetween).
+        if (boxBetween) segments.splice(tableIdx, 0, ...segments.splice(tableAt, 1));
         const aligns = Array.isArray(textSeg.lineAligns) ? textSeg.lineAligns : [];
         const at = (k) => aligns[Math.min(k, aligns.length - 1)] || 'left';
         const tailSeg = { ...textSeg, lines: cut.tail, lineAligns: cut.tailFrom.map(at) };
@@ -8067,7 +8107,29 @@ function renderOneQuestion(question, {
         } else {
           segments.splice(tableIdx - 1, 1, tailSeg);
           sideTable = { textIdx: tableIdx - 1, tableIdx, rows, scale, tableFrac, leftFrac };
+          // 글 전체가 옆으로 가도 표가 뚜렷이 더 길고 바로 위가 짧은 조건 상자이면, 상자까지 왼쪽 칸에 넣는다.
+          const boxSeg = segments[tableIdx - 2];
+          if (
+            !boxBetween
+            && !fromTextbook
+            && tableIdx >= 3
+            && boxSeg?.type === 'deco'
+            && !Array.isArray(boxSeg.boxTables)
+            && decoBoxColumns === 1
+            && segments[tableIdx - 3]?.type === 'text'
+            && !segments.slice(0, tableIdx).some(hasSubQuestion)
+            && sideTableTakesBox(
+              boxSeg.lines,
+              rows.length,
+              estimateTextWrapLines({ lines: cut.tail }, leftFrac),
+              // 상자 안쪽은 좌우 여백만큼 더 좁다.
+              (line) => estimateTextWrapLines({ lines: [line] }, leftFrac * 0.9),
+            )
+          ) {
+            sideTable.boxIdx = tableIdx - 2;
+          }
         }
+        sideTable.openIdx = sideTable.boxIdx ?? sideTable.textIdx;
       }
     }
   }
@@ -8125,11 +8187,23 @@ function renderOneQuestion(question, {
       parts.push(chosen);
     }
 
-    if (sideTable && sIdx === sideTable.textIdx) {
+    if (sideTable && sIdx === sideTable.openIdx) {
       // 왼쪽 칸을 연다. [t] 라 칸의 첫 줄이 앞부분 마지막 줄 바로 아래 줄처럼 이어진다.
       //   문항 번호가 보이는 지면은 본문이 \leftskip 만큼 들어가 있어, 두 칸의 폭을 그만큼 뺀 폭에서 나눈다.
       const leftWidth = `${sideTable.leftFrac.toFixed(2)}\\dimexpr\\linewidth-\\leftskip\\relax`;
-      if (sIdx === 0 && stemParagraphOpen && stemLeadMeasureTex) {
+      if (sideTable.boxIdx != null) {
+        // 조건 상자부터 왼쪽 칸에 넣는다. 두 칸 모두 위 끝을 기준으로 놓아 표의 위 선이 상자의 위 선과 맞는다.
+        //   칸의 위 끝은 온 폭 상자가 놓였을 자리와 같게 둔다(상자는 앞 간격 바로 아래에 줄 간격 없이 놓인다).
+        //   칸 안의 줄·문단 간격 값은 칸 밖(온 폭)의 값을 그대로 가져온다. minipage 가 기본값으로 되돌리면
+        //   상자와 그 아래 글 사이가 온 폭일 때와 달라진다. 문단 간격은 상자가 스스로 상쇄하는 만큼만 남도록
+        //   칸 밖과 칸 안에서 한 번씩 미리 뺀다.
+        parts.push(
+          '\\par\\nointerlineskip\\vskip-\\parskip'
+          + '\\edef\\YggSideSkips{\\baselineskip=\\the\\baselineskip\\lineskip=\\the\\lineskip'
+          + '\\lineskiplimit=\\the\\lineskiplimit\\parskip=\\the\\parskip\\relax}'
+          + `\\noindent\\begin{minipage}[t]{${leftWidth}}\\YggSideSkips\\vspace{0pt}\\vskip-\\parskip${SIDE_TABLE_LEFT_SETUP}`,
+        );
+      } else if (sIdx === 0 && stemParagraphOpen && stemLeadMeasureTex) {
         // 본문 전체가 표 옆으로 가고 문항 번호가 같은 줄에 있다: 번호 뒤에 이어서 칸을 열고, 번호 폭만큼 좁힌다.
         //   (번호는 \leftskip 만큼 왼쪽으로 당겨져 있어 그 폭을 되돌려 준다.)
         parts.push(
@@ -8159,9 +8233,12 @@ function renderOneQuestion(question, {
         { position: 'below-stem', anchor: 'center', offsetXEm: 0 },
         { forceWidthFrac: 1.0, omitOuterPar: true },
       ).trim();
+      const tableBox = `\\begin{minipage}[t]{${sideTable.tableFrac.toFixed(2)}\\dimexpr\\linewidth-\\leftskip\\relax}`
+        + `\\vspace{0pt}${sideTableTex}\\end{minipage}`;
       parts.push(
-        `\\end{minipage}\\hfill\\setbox0\\hbox{가}\\raisebox{\\ht0}{\\begin{minipage}[t]{${sideTable.tableFrac.toFixed(2)}\\dimexpr\\linewidth-\\leftskip\\relax}`
-        + `\\vspace{0pt}${sideTableTex}\\end{minipage}}\\par${sideTable.lineGroupOpen ? '}' : ''}`,
+        `\\end{minipage}\\hfill${
+          sideTable.boxIdx != null ? tableBox : `\\setbox0\\hbox{가}\\raisebox{\\ht0}{${tableBox}}`
+        }\\par${sideTable.lineGroupOpen ? '}' : ''}`,
       );
       continue;
     }
@@ -8526,6 +8603,8 @@ function renderOneQuestion(question, {
         boxTables: boxTableTex,
         proof: seg.type === 'deco' && isProofBox(seg.lines, boxLeadText),
         columns: seg.type === 'bogi' ? bogiBoxColumns : decoBoxColumns,
+        // 표 옆 왼쪽 칸에 든 상자는 칸 폭을 다 쓴다(칸 안에는 본문 들여쓰기가 없다).
+        widthTex: sideTable && sIdx === sideTable.boxIdx ? '\\linewidth' : '',
         contentWrapper: Number.isInteger(inlineBoxFigureIdx)
           ? (content) => renderInlineFigureWithTextLatex(
             inlineBoxFigureIdx,

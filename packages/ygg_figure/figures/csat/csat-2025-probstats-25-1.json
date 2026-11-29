@@ -1,0 +1,22 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "csat-2025-probstats-25-1",
+  "kind": "illustration",
+  "tags": ["pouch", "ball"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 36.195, "height": 39.204, "origin": [0, 39.204], "unit": 1},
+  "objects": [
+    {"id": "pouch", "type": "use", "part": "pouch", "at": [0.01, -0.016], "stretch": [0.9183, 0.9562]},
+    {"id": "white2", "type": "use", "part": "ball_white", "at": [24.921, 22.717], "with": {"n": 2}},
+    {"id": "white3", "type": "use", "part": "ball_white", "at": [11.104, 19.157], "with": {"n": 3}},
+    {"id": "white5", "type": "use", "part": "ball_white", "at": [24.412, 15.004], "with": {"n": 5}},
+    {"id": "white1", "type": "use", "part": "ball_white", "at": [26.945, 7.47], "with": {"n": 1}},
+    {"id": "white4", "type": "use", "part": "ball_white", "at": [10.204, 7.42], "with": {"n": 4}},
+    {"id": "black5", "type": "use", "part": "ball_black", "at": [17.991, 18.903], "with": {"n": 5}},
+    {"id": "black4", "type": "use", "part": "ball_black", "at": [31.533, 13.414], "with": {"n": 4}},
+    {"id": "black6", "type": "use", "part": "ball_black", "at": [6.018, 13.181], "with": {"n": 6}},
+    {"id": "black2", "type": "use", "part": "ball_black", "at": [15.766, 12.121], "with": {"n": 2}},
+    {"id": "black3", "type": "use", "part": "ball_black", "at": [18.352, 5.001], "with": {"n": 3}}
+  ]
+}

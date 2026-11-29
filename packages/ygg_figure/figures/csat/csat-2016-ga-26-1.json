@@ -1,0 +1,23 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "csat-2016-ga-26-1",
+  "kind": "illustration",
+  "tags": ["pouch", "number-card"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 72.814, "height": 42.679, "origin": [0, 42.679], "unit": 1},
+  "objects": [
+    {"id": "pouchA", "type": "use", "part": "pouch_ribbon", "at": [0.7205, 7.12]},
+    {"id": "cardA1", "type": "use", "part": "card_studs", "at": [12.185, 23.416], "with": {"n": 1}},
+    {"id": "cardA2", "type": "use", "part": "card_studs", "at": [20.598, 23.416], "with": {"n": 2, "dx": 0.035}},
+    {"id": "cardA3", "type": "use", "part": "card_studs", "at": [12.185, 13.414], "with": {"n": 3}},
+    {"id": "cardA4", "type": "use", "part": "card_studs", "at": [20.598, 13.414], "with": {"n": 4, "dy": -0.13}},
+    {"id": "pouchB", "type": "use", "part": "pouch_ribbon", "at": [40.741, 7.12]},
+    {"id": "cardB1", "type": "use", "part": "card_studs", "at": [52.216, 23.416], "with": {"n": 1}},
+    {"id": "cardB2", "type": "use", "part": "card_studs", "at": [60.629, 23.416], "with": {"n": 2, "dx": 0.035}},
+    {"id": "cardB3", "type": "use", "part": "card_studs", "at": [52.216, 13.414], "with": {"n": 3}},
+    {"id": "cardB4", "type": "use", "part": "card_studs", "at": [60.629, 13.414], "with": {"n": 4, "dy": -0.13}},
+    {"id": "nameA", "type": "label", "at": [16.403, 2.585], "text": "\\mathrm{A}", "size": 11.1},
+    {"id": "nameB", "type": "label", "at": [56.445, 2.522], "text": "\\mathrm{B}", "size": 11.1}
+  ]
+}

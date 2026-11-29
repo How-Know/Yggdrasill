@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:yggdrasill_ui/yggdrasill_ui.dart';
 
+import '../screens/addition_assessment_page.dart';
 import '../services/homework_session.dart';
+import '../services/student_api.dart';
 import '../services/student_attendance_session.dart';
 import 'homework_now_playing_bar.dart';
 import 'student_back_button.dart';
@@ -231,15 +233,10 @@ class HomeworkNowPlayingExpandedState extends State<HomeworkNowPlayingExpanded>
                         running: running,
                         busy: busy,
                         kindLabel: group.isHomework ? '숙제' : '수업',
+                        solveLabel: isAdditionAssessment(group.content) ? '시작' : '입력',
                         onPlayPause: widget.onPlayPause,
                         onSubmit: widget.onSubmit,
-                        // 문항 스냅샷이 있는 교재 과제만 앱에서 바로 푼다.
-                        // (수업/숙제 종류 무관 — digital_solvable 이 판단 기준)
-                        onOpenSolve: group.digitalSolvable &&
-                                !group.isPrintSource &&
-                                group.phase <= 2
-                            ? widget.onOpenSolve
-                            : null,
+                        onOpenSolve: _canOpenHomeworkSolve(group) ? widget.onOpenSolve : null,
                       ),
                       const SizedBox(height: 28),
                       Text(
@@ -351,6 +348,12 @@ class HomeworkNowPlayingExpandedState extends State<HomeworkNowPlayingExpanded>
   }
 }
 
+bool _canOpenHomeworkSolve(HomeworkGroup group) {
+  if (group.phase > 2) return false;
+  if (isAdditionAssessment(group.content)) return true;
+  return group.digitalSolvable && !group.isPrintSource;
+}
+
 /// 왼쪽 원형 입력 + 가운데 수행/일시정지 알약 + 오른쪽 원형 제출
 /// (Apple Music형).
 class _NowPlayingActionRow extends StatelessWidget {
@@ -361,6 +364,7 @@ class _NowPlayingActionRow extends StatelessWidget {
     required this.onPlayPause,
     required this.onSubmit,
     this.onOpenSolve,
+    this.solveLabel = '입력',
   });
 
   final bool running;
@@ -371,6 +375,7 @@ class _NowPlayingActionRow extends StatelessWidget {
 
   /// null 이면 왼쪽 슬롯은 대칭 유지용 빈 자리로 남긴다.
   final VoidCallback? onOpenSolve;
+  final String solveLabel;
 
   static const double _circleSize = 52;
   static const double _pillWidth = 168;
@@ -394,7 +399,7 @@ class _NowPlayingActionRow extends StatelessWidget {
           const SizedBox(width: _circleSize)
         else
           Tooltip(
-            message: '입력',
+            message: solveLabel,
             child: Material(
               color: circleBg,
               shape: const CircleBorder(),
@@ -408,7 +413,7 @@ class _NowPlayingActionRow extends StatelessWidget {
                     height: _circleSize,
                     child: Center(
                       child: Text(
-                        '입력',
+                        solveLabel,
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,

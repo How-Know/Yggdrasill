@@ -469,22 +469,17 @@ class _FavoriteTemplatesPanelState extends State<FavoriteTemplatesPanel> {
               vertical: 7 * sheetScale,
             ),
             decoration: BoxDecoration(
-              color:
-                  selected ? const Color(0x1F33A373) : const Color(0xFF151C1F),
-              borderRadius: BorderRadius.circular(999),
+              color: selected ? const Color(0x1A33A373) : kDlgFieldBg,
+              borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: selected
-                    ? const Color(0xFF33A373)
-                    : const Color(0xFF2F4343),
-                width: selected ? 1.2 : 1.0,
+                color: selected ? kDlgAccent : kDlgBorder,
+                width: selected ? 1.4 : 1,
               ),
             ),
             child: Text(
               label,
               style: TextStyle(
-                color: selected
-                    ? const Color(0xFF9FE3C6)
-                    : const Color(0xFF9FB3B3),
+                color: selected ? kDlgText : kDlgTextSub,
                 fontSize: 14.5 * sheetScale,
                 fontWeight: FontWeight.w700,
               ),
@@ -513,12 +508,12 @@ class _FavoriteTemplatesPanelState extends State<FavoriteTemplatesPanel> {
     final flowLabel =
         preferredFlowName.isNotEmpty ? '$preferredFlowName 플로우' : '플로우 미지정';
     final subtitleMetaStyle = TextStyle(
-      color: const Color(0xFF8FA3A3),
+      color: kDlgTextSub,
       fontSize: 14.5 * sheetScale,
       fontWeight: FontWeight.w700,
     );
     final subtitleFlowStyle = TextStyle(
-      color: const Color(0xFF9FE3C6),
+      color: kDlgAccent,
       fontSize: 14.5 * sheetScale,
       fontWeight: FontWeight.w800,
       decoration:
@@ -535,9 +530,9 @@ class _FavoriteTemplatesPanelState extends State<FavoriteTemplatesPanel> {
       width: width,
       decoration: BoxDecoration(
         // 홈메뉴 그룹과제 카드 배경 톤과 통일
-        color: const Color(0xFF15171C),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF2A3A3A)),
+        color: kDlgPanelBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: kDlgBorder),
       ),
       padding: EdgeInsets.fromLTRB(
         18 * sheetScale,
@@ -586,7 +581,7 @@ class _FavoriteTemplatesPanelState extends State<FavoriteTemplatesPanel> {
                 createdDateLabel,
                 maxLines: 1,
                 style: TextStyle(
-                  color: const Color(0xFF8FA3A3),
+                  color: kDlgTextSub,
                   fontSize: 13.0 * sheetScale,
                   fontWeight: FontWeight.w600,
                 ),
@@ -680,7 +675,7 @@ class _FavoriteTemplatesPanelState extends State<FavoriteTemplatesPanel> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: const Color(0xFF7F8C8C),
+                color: kDlgTextSub,
                 fontSize: 13.5 * sheetScale,
                 fontWeight: FontWeight.w700,
               ),
@@ -1730,6 +1725,7 @@ class _FavoriteTemplatesPanelState extends State<FavoriteTemplatesPanel> {
     final isPrinting = presetId.isNotEmpty && _printingPresetId == presetId;
     final isPreviewing = presetId.isNotEmpty && _previewingPresetId == presetId;
     final isBusy = isPrinting || isPreviewing;
+    final canRender = preset != null && preset.selectedQuestionUids.isNotEmpty && !isBusy;
     final cardBody = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1749,13 +1745,13 @@ class _FavoriteTemplatesPanelState extends State<FavoriteTemplatesPanel> {
         Row(
           children: [
             OutlinedButton.icon(
-              onPressed: preset == null || isBusy
-                  ? null
-                  : () => unawaited(_previewGeneratedAssignmentPreset(preset)),
+              onPressed: canRender
+                  ? () => unawaited(_previewGeneratedAssignmentPreset(preset!))
+                  : null,
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFE5F5FF),
-                disabledForegroundColor: const Color(0xFF7F9AA3),
-                side: const BorderSide(color: Color(0xFF2E5368), width: 1.1),
+                foregroundColor: kDlgText,
+                disabledForegroundColor: kDlgTextSub,
+                side: const BorderSide(color: kDlgBorder),
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.symmetric(
                   horizontal: 10 * sheetScale,
@@ -1779,13 +1775,13 @@ class _FavoriteTemplatesPanelState extends State<FavoriteTemplatesPanel> {
             ),
             const Spacer(),
             OutlinedButton.icon(
-              onPressed: preset == null || isBusy
-                  ? null
-                  : () => unawaited(_printGeneratedAssignmentPreset(preset)),
+              onPressed: canRender
+                  ? () => unawaited(_printGeneratedAssignmentPreset(preset!))
+                  : null,
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFC7F2D8),
-                disabledForegroundColor: const Color(0xFF7CA39A),
-                side: const BorderSide(color: Color(0xFF285C46), width: 1.1),
+                foregroundColor: kDlgAccent,
+                disabledForegroundColor: kDlgTextSub,
+                side: const BorderSide(color: kDlgBorder),
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.symmetric(
                   horizontal: 10 * sheetScale,
@@ -1841,7 +1837,7 @@ class _FavoriteTemplatesPanelState extends State<FavoriteTemplatesPanel> {
               alignment: Alignment.topCenter,
               child: Icon(
                 Icons.drag_indicator_rounded,
-                color: const Color(0xFF8FA3A3),
+                color: kDlgTextSub,
                 size: 22 * sheetScale,
               ),
             ),
@@ -1977,7 +1973,7 @@ class _FavoriteTemplatesPanelState extends State<FavoriteTemplatesPanel> {
                 ? '생성한 과제를 드래그해 배정하거나 설정한 레이아웃 그대로 인쇄하세요.'
                 : '카드를 드래그해 오른쪽 학생 카드에 드롭하세요.',
             style: TextStyle(
-              color: const Color(0xFF7F8C8C),
+              color: kDlgTextSub,
               fontSize: headerHintFont,
               fontWeight: FontWeight.w600,
             ),

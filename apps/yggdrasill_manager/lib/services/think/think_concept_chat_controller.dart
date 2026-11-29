@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../app_menu.dart';
 import '../auth_service.dart';
 import '../concept_library_service.dart';
 import '../concept_service.dart';
@@ -656,20 +655,6 @@ class ConceptChatController extends ChangeNotifier {
   void _onSendReleased(ThinkSendRelease r) {
     if (r.owner == _owner || r.conversationId != conversationId || link != ConceptChatLink.ready) return;
     unawaited(_loadMessages(r.conversationId, _epoch));
-  }
-
-  // ------------------------------------------------------------------ Think 화면으로
-  /// Think 메뉴로 옮겨 연결한 대화를 연다(사용자가 누를 때만 Think 화면의 선택이 바뀐다).
-  Future<void> openInThink({bool organize = false, String? messageId}) async {
-    final id = conversationId;
-    if (id == null) return;
-    await openConversationInThink(id);
-    if (organize) ThinkController.instance.openOrganizePanel(messageId: messageId);
-  }
-
-  Future<void> openConversationInThink(String id) async {
-    AppMenu.instance.open(AppMenu.think);
-    await ThinkController.instance.openConversation(id);
   }
 
   // ------------------------------------------------------------------ 입력창

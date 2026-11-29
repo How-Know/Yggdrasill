@@ -1,0 +1,22 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "csat-2021-probstats-26-1",
+  "kind": "illustration",
+  "tags": ["pouch", "number-card"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 42.756, "height": 39.578, "origin": [0, 39.578], "unit": 1},
+  "objects": [
+    {"id": "pouch", "type": "use", "part": "pouch_twin_tassel"},
+    {"id": "card1", "type": "use", "part": "card_wave", "at": [7.522, 17.67], "with": {"n": 1, "dx": -0.02, "dy": 0.07}},
+    {"id": "card2", "type": "use", "part": "card_wave", "at": [14.429, 17.67], "with": {"n": 2}},
+    {"id": "card3", "type": "use", "part": "card_wave", "at": [21.378, 17.67], "with": {"n": 3, "dx": -0.01, "dy": 0.03}},
+    {"id": "card4", "type": "use", "part": "card_wave", "at": [28.285, 17.67], "with": {"n": 4}},
+    {"id": "card5", "type": "use", "part": "card_wave", "at": [35.214, 17.67], "with": {"n": 5, "dy": 0.03}},
+    {"id": "card6", "type": "use", "part": "card_wave", "at": [7.522, 9.471], "with": {"n": 6, "dx": -0.02, "dy": 0.03}},
+    {"id": "card7", "type": "use", "part": "card_wave", "at": [14.429, 9.471], "with": {"n": 7, "dx": 0.06, "dy": 0.06}},
+    {"id": "card8", "type": "use", "part": "card_wave", "at": [21.378, 9.471], "with": {"n": 8, "dx": -0.02, "dy": 0.03}},
+    {"id": "card9", "type": "use", "part": "card_wave", "at": [28.285, 9.471], "with": {"n": 9, "dy": 0.03}},
+    {"id": "card10", "type": "use", "part": "card_wave", "at": [35.214, 9.471], "with": {"n": 10, "dy": 0.03}}
+  ]
+}

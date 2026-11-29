@@ -4,8 +4,10 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:ygg_arithmetic/ygg_arithmetic.dart' show AdditionAssessmentSettings;
 
 import 'app_config.dart';
+import 'addition_profile.dart';
 import 'student_avatar_session.dart';
 
 enum HomeworkListKind {
@@ -128,6 +130,7 @@ class HomeworkGroup {
   /// 권장 소요시간(분). 학습앱 홈 카드와 동일 집계.
   final int? recommendedMinutes;
   final String waitTitle;
+  late final additionAssessment = AdditionAssessmentSettings.tryRead(content);
   final List<HomeworkChild> children;
   final String bookId;
   final String gradeLabel;
@@ -1549,6 +1552,32 @@ class ConceptSearchHit {
 class StudentApi {
   StudentApi._();
   static final StudentApi instance = StudentApi._();
+
+  final additionHistoryRevision = ValueNotifier<int>(0);
+
+  Future<void> saveAdditionResult(
+      String item, String run, Map<String, dynamic> result) async {
+    await _client.rpc('student_save_addition_result_v1', params: {
+      'p_item': item,
+      'p_run': run,
+      'p_result': result,
+    });
+    additionHistoryRevision.value++;
+  }
+
+  Future<AdditionProfile> additionProfile() async {
+    final id = await identity();
+    if (id == null) throw StateError('학생 정보를 찾지 못했습니다.');
+    final rows = await _client
+        .from('addition_assessment_runs')
+        .select('finished_at,result')
+        .eq('academy_id', id.academyId)
+        .eq('student_id', id.studentId)
+        .order('finished_at', ascending: false)
+        .order('run_key')
+        .limit(20);
+    return AdditionProfile(rows.map(AdditionProfileRun.fromRow).toList());
+  }
 
   SupabaseClient get _client => Supabase.instance.client;
 

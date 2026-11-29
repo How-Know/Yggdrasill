@@ -1,5 +1,7 @@
 # 연산 모델
 
+수능 목표별 연산 과락선 검토 시 [2027학년도 확통 30문항 풀이 및 기준표 v0.1](calibration/2027-csat-probability-odd.v0.1.md)을 참조한다. 미발행 초안이며, 수정안은 새 버전으로 기록한다.
+
 자연수 덧셈은 이 문서보다 [NATURAL_ADDITION_MODEL.md](NATURAL_ADDITION_MODEL.md)가 우선이고, 출제는 [TRAINING_GENERATOR_IMPLEMENTATION.md](TRAINING_GENERATOR_IMPLEMENTATION.md)가 우선이다. 덧셈은 유형을 고르지 않고 식으로 비용과 시간을 계산한다. 나머지 연산은 아래 유형별 모델이다.
 
 개념 탭 → 오른쪽 연산 손잡이 → 자연수 덧셈 → 자연수 덧셈 모델.

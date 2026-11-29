@@ -7,6 +7,11 @@
 // - 1~15 객관식(1p 좌 1행 5지선다형), 16~22 단답형(6p 좌 1행 단답형),
 //   23~28 선택 객관식(9p 제목 페이지 + 좌 1행 5지선다형), 29~30 선택 단답형(12p 좌 1행 단답형)
 // - 8p 하단 선택과목 확인 사항, 12p 하단 단축 확인 사항
+//
+// 2016–2020 고3 가형·나형(수능·평가원·교육청)은 공통/선택이 없는 30문항 한 부다.
+// 12페이지 단 배치:
+//   2/2, 2/1, 2/1, 1/1, 1/1, 1/1, 1/1, 1/1, 1/2, 2/1, 1/1, 1/1
+// 5지선다형은 1쪽 왼쪽 단 첫 행, 단답형은 9쪽 오른쪽 단 첫 행, 확인 사항은 12쪽 오른쪽 단 하단.
 
 import { ELECTIVES, LEGACY_TYPES, SECTION_LABELS, isLegacyType } from './mock_pages.js';
 import { slotQuestionRow } from './slot_values.js';
@@ -20,6 +25,22 @@ export function mockExamIsObjective(grade, number, elective = '') {
   }
   return number <= 21;
 }
+
+// 2016–2020 고3 가형·나형. 1–21 객관식, 22–30 단답형.
+export const LEGACY_GRADE3_PAGE_COLUMN_COUNTS = Object.freeze([
+  { pageIndex: 1, left: 2, right: 2 },
+  { pageIndex: 2, left: 2, right: 1 },
+  { pageIndex: 3, left: 2, right: 1 },
+  { pageIndex: 4, left: 1, right: 1 },
+  { pageIndex: 5, left: 1, right: 1 },
+  { pageIndex: 6, left: 1, right: 1 },
+  { pageIndex: 7, left: 1, right: 1 },
+  { pageIndex: 8, left: 1, right: 1 },
+  { pageIndex: 9, left: 1, right: 2 },
+  { pageIndex: 10, left: 2, right: 1 },
+  { pageIndex: 11, left: 1, right: 1 },
+  { pageIndex: 12, left: 1, right: 1 },
+]);
 
 export const GRADE3_MOCK_PAGE_COLUMN_COUNTS = Object.freeze([
   { pageIndex: 1, left: 2, right: 2 },
@@ -94,6 +115,38 @@ export function buildMockExamPresetDisplayName(exam, elective = '') {
   if (!el) return base;
   const elLabel = SECTION_LABELS[el] || el;
   return `${base} (${elLabel})`;
+}
+
+export function buildLegacyGrade3ColumnLabelAnchors() {
+  return [
+    {
+      page: 1,
+      columnIndex: 0,
+      rowIndex: 0,
+      label: '5지선다형',
+      source: 'auto',
+      topPt: 16,
+      paddingTopPt: 27,
+    },
+    {
+      page: 9,
+      columnIndex: 1,
+      rowIndex: 0,
+      label: '단답형',
+      source: 'auto',
+      topPt: 9.2,
+      paddingTopPt: 35.8,
+    },
+    {
+      page: 12,
+      columnIndex: 1,
+      rowIndex: 99,
+      label: '확인 사항',
+      source: 'auto',
+      topPt: 0,
+      paddingTopPt: 0,
+    },
+  ];
 }
 
 export function buildGrade3ColumnLabelAnchors(electiveLabel) {
@@ -200,9 +253,12 @@ export function buildMockExamPresetPayload({
   const titlePageTopText = buildMockExamTitlePageTopText(exam);
   // 가형·나형은 시험지 한 부가 구간 하나라 고1·고2 와 같은 한 묶음 지면이다(첫 쪽 제목에 유형을 적는다).
   const isGrade3Elective = grade === 3 && ELECTIVES.includes(el);
+  const isLegacyGrade3 = grade === 3 && isLegacyType(el);
   const pageColumnQuestionCounts = isGrade3Elective
     ? GRADE3_MOCK_PAGE_COLUMN_COUNTS.map((row) => ({ ...row }))
-    : [];
+    : (isLegacyGrade3
+      ? LEGACY_GRADE3_PAGE_COLUMN_COUNTS.map((row) => ({ ...row }))
+      : []);
   const titlePageIndices = isGrade3Elective ? [1, 9] : [1];
   const titlePageHeaders = isGrade3Elective
     ? [
@@ -212,7 +268,7 @@ export function buildMockExamPresetPayload({
     : [{ page: 1, title: '수학 영역', subtitle: isLegacyType(el) ? elLabel : '' }];
   const columnLabelAnchors = isGrade3Elective
     ? buildGrade3ColumnLabelAnchors(elLabel)
-    : [];
+    : (isLegacyGrade3 ? buildLegacyGrade3ColumnLabelAnchors() : []);
   const mockExamLinkKey = buildMockExamLinkKey(exam, el);
   const displayName = buildMockExamPresetDisplayName(exam, el);
 

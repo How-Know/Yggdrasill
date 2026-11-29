@@ -823,14 +823,20 @@ class ThinkApi {
 
   // ---------------------------------------------------------------- 기억
   Future<List<ThinkMemory>> listMemories() async {
-    final rows = await _db
-        .from('ai_memories')
-        .select()
-        .order('kind', ascending: true)
-        .order('sort_order', ascending: true)
-        .order('updated_at', ascending: false)
-        .limit(1000);
-    return rows.map(ThinkMemory.fromRow).toList();
+    const pageSize = 500;
+    final memories = <ThinkMemory>[];
+    for (var offset = 0; ; offset += pageSize) {
+      final rows = await _db
+          .from('ai_memories')
+          .select()
+          .order('kind', ascending: true)
+          .order('sort_order', ascending: true)
+          .order('updated_at', ascending: false)
+          .order('id', ascending: true)
+          .range(offset, offset + pageSize - 1);
+      memories.addAll(rows.map(ThinkMemory.fromRow));
+      if (rows.length < pageSize) return memories;
+    }
   }
 
   Future<ThinkMemory> createMemory(ThinkMemoryDraft draft, {bool withScope = false}) async {

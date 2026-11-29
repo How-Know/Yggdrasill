@@ -1,0 +1,26 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "csat-2024-probstats-30-1",
+  "kind": "illustration",
+  "tags": ["coin", "slot-caption"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 90.805, "height": 33.983, "origin": [0, 33.983], "unit": 1},
+  "objects": [
+    {"id": "coin1", "type": "use", "part": "coin500_front", "at": [7.331, 26.61]},
+    {"id": "coin2", "type": "use", "part": "coin500_front", "at": [26.356, 26.61]},
+    {"id": "coin3", "type": "use", "part": "coin500_back", "at": [45.445, 26.631]},
+    {"id": "coin4", "type": "use", "part": "coin500_back", "at": [64.449, 26.631]},
+    {"id": "coin5", "type": "use", "part": "coin500_back", "at": [83.453, 26.631]},
+    {"id": "face1", "type": "label", "at": [7.240, 16.285], "tex": "앞면", "size": 9.5},
+    {"id": "face2", "type": "label", "at": [26.273, 16.285], "tex": "앞면", "size": 9.5},
+    {"id": "face3", "type": "label", "at": [45.418, 16.285], "tex": "뒷면", "size": 9.5},
+    {"id": "face4", "type": "label", "at": [64.422, 16.285], "tex": "뒷면", "size": 9.5},
+    {"id": "face5", "type": "label", "at": [83.426, 16.285], "tex": "뒷면", "size": 9.5},
+    {"id": "slot1", "type": "use", "part": "slot_caption_large", "at": [7.267, 11.653], "with": {"n": 1}},
+    {"id": "slot2", "type": "use", "part": "slot_caption_large", "at": [26.568, 11.653], "with": {"n": 2}},
+    {"id": "slot3", "type": "use", "part": "slot_caption_large", "at": [45.445, 11.653], "with": {"n": 3}},
+    {"id": "slot4", "type": "use", "part": "slot_caption_large", "at": [64.449, 11.653], "with": {"n": 4}},
+    {"id": "slot5", "type": "use", "part": "slot_caption_large", "at": [83.453, 11.653], "with": {"n": 5}}
+  ]
+}

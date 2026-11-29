@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:yggdrasill_ui/yggdrasill_ui.dart';
 
 import '../services/student_api.dart';
+import '../services/addition_profile.dart';
 import '../services/student_attendance_session.dart';
 import '../services/student_point_session.dart';
 import '../widgets/student_attendance_score_card.dart';
+import '../widgets/student_addition_profile_card.dart';
 import '../widgets/student_page_title.dart';
 import '../widgets/student_recent_attendance_panel.dart';
 
@@ -64,6 +66,9 @@ class _AttendanceScoreSectionState extends State<_AttendanceScoreSection> {
 
   StudentDesiredLevelInfo _desired = const StudentDesiredLevelInfo();
   bool _savingDesired = false;
+  AdditionProfile? _additionProfile;
+  bool _additionFailed = false;
+  int _additionRequest = 0;
 
   bool _expanded = false;
   TodayAttendance? _attendance;
@@ -82,6 +87,8 @@ class _AttendanceScoreSectionState extends State<_AttendanceScoreSection> {
     _attendance = StudentAttendanceSession.instance.today;
     StudentAttendanceSession.instance.addListener(_onAttendanceSessionChanged);
     StudentPointSession.instance.addListener(_onPointsChanged);
+    StudentApi.instance.additionHistoryRevision.addListener(_onAdditionSaved);
+    unawaited(_loadAddition());
     unawaited(_loadScore());
     unawaited(_loadHomework());
     unawaited(_loadDesired());
@@ -95,6 +102,8 @@ class _AttendanceScoreSectionState extends State<_AttendanceScoreSection> {
     StudentAttendanceSession.instance
         .removeListener(_onAttendanceSessionChanged);
     StudentPointSession.instance.removeListener(_onPointsChanged);
+    StudentApi.instance.additionHistoryRevision
+        .removeListener(_onAdditionSaved);
     super.dispose();
   }
 
@@ -115,6 +124,7 @@ class _AttendanceScoreSectionState extends State<_AttendanceScoreSection> {
 
   Future<void> refresh() async {
     await Future.wait([
+      _loadAddition(),
       _loadScore(),
       _loadHomework(),
       StudentPointSession.instance.refresh(),
@@ -149,6 +159,30 @@ class _AttendanceScoreSectionState extends State<_AttendanceScoreSection> {
       });
     }
   }
+
+  void _onAdditionSaved() => unawaited(_loadAddition());
+
+  Future<void> _loadAddition() async {
+    final request = ++_additionRequest;
+    try {
+      final result = await StudentApi.instance.additionProfile();
+      if (!mounted || request != _additionRequest) return;
+      setState(() {
+        _additionProfile = result;
+        _additionFailed = false;
+      });
+    } catch (_) {
+      if (mounted && request == _additionRequest) {
+        setState(() => _additionFailed = true);
+      }
+    }
+  }
+
+  Widget _additionCard() => StudentAdditionProfileCard(
+      profile: _additionProfile,
+      failed: _additionFailed,
+      onRetry: _onAdditionSaved,
+      targetGrade: _desired.levelCode);
 
   Future<void> _loadHomework() async {
     setState(() {
@@ -345,6 +379,8 @@ class _AttendanceScoreSectionState extends State<_AttendanceScoreSection> {
         padding: const EdgeInsets.symmetric(vertical: 48),
         child: Column(
           children: [
+            _additionCard(),
+            const SizedBox(height: 28),
             Text(
               _scoreError!,
               textAlign: TextAlign.center,
@@ -429,6 +465,8 @@ class _AttendanceScoreSectionState extends State<_AttendanceScoreSection> {
                 )
               : const SizedBox.shrink(),
         ),
+        const SizedBox(height: 28),
+        _additionCard(),
         const SizedBox(height: 28),
         StudentAttendanceScoreCard(
           title: '출석 점수',

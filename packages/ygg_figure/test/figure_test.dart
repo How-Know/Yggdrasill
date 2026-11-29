@@ -614,6 +614,23 @@ void main() {
       // 원래 그림 파일은 그대로다.
       expect(doc.containsKey('parts'), isFalse);
     });
+
+    test('저장소의 부품 묶음으로 시험 삽화 두 장이 그려진다', () {
+      expect(loadPartLibraries(Directory('figures/parts')), contains('csat-illust'));
+      Scene load(String name) => buildFigure((jsonDecode(File('figures/csat/$name.json').readAsStringSync()) as Map).cast<String, dynamic>());
+      final cards = load('csat-2026-probstats-30-1'), balls = load('csat-2025-probstats-25-1');
+      expect(cards.items.whereType<TextItem>().map((t) => t.tex), ['1', '2', '3', '4', '5', '6']);
+      expect(balls.items.whereType<TextItem>().length, 10);
+      // 검은 공 다섯 개의 숫자만 흰색이다.
+      expect(balls.items.whereType<TextItem>().where((t) => t.gray == 1.0).length, 5);
+      // 같은 주머니를 가로·세로 다른 비율로 줄여 쓴다: 그림판을 넘지 않는다.
+      for (final item in balls.items.whereType<PathItem>()) {
+        for (final p in item.path.pts) {
+          expect(p.x, inInclusiveRange(-0.05, balls.width + 0.05));
+          expect(p.y, inInclusiveRange(-0.05, balls.height + 0.05));
+        }
+      }
+    });
   });
 
   test('호 끝에 화살촉을 달 수 있다', () {

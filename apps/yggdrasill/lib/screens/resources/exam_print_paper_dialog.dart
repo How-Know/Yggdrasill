@@ -44,13 +44,17 @@ class ExamPrintPaperDialog extends StatefulWidget {
     required this.documentTitle,
     required this.initial,
     this.showAnswerOptions = false,
+    this.extractedAnswers = false,
   });
 
   final String documentTitle;
   final ExamPrintPaper initial;
 
-  /// 모의고사만 정답·해설 원본을 같이 인쇄할 수 있다.
+  /// 모의고사만 정답·해설을 같이 인쇄할 수 있다.
   final bool showAnswerOptions;
+
+  /// 추출된 프리셋이 있으면 정답지·해설은 그 프리셋으로 붙인다.
+  final bool extractedAnswers;
 
   @override
   State<ExamPrintPaperDialog> createState() => _ExamPrintPaperDialogState();
@@ -130,8 +134,10 @@ class _ExamPrintPaperDialogState extends State<ExamPrintPaperDialog> {
                     ),
                   ],
                 ),
-                const Text(
-                  '체크하면 문제지 다음에 정답·해설 원본을 A4로 인쇄합니다. 모의고사는 정답과 해설이 한 파일입니다.',
+                Text(
+                  widget.extractedAnswers
+                      ? '체크하면 추출된 정답지와 해설을 문제지 뒤에 붙입니다.'
+                      : '체크하면 문제지 다음에 정답·해설 원본을 A4로 인쇄합니다. 모의고사는 정답과 해설이 한 파일입니다.',
                   style: TextStyle(
                     color: kDlgTextSub,
                     fontSize: 13,

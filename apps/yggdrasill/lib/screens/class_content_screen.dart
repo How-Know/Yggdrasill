@@ -35,6 +35,7 @@ import '../models/attendance_record.dart';
 import '../models/session_override.dart';
 import '../models/student_flow.dart';
 import 'learning/homework_quick_add_proxy_dialog.dart';
+import 'learning/addition_assessment_report_page.dart';
 import 'learning/addition_solve_page.dart';
 import '../services/tag_preset_service.dart';
 import '../services/tag_store.dart';
@@ -1311,6 +1312,13 @@ class _ClassContentScreenState extends State<ClassContentScreen>
                   onHomeworkCheckTap: _handleLookupHomeworkInspectionTap,
                   onNonAttendingGroupCheckTap:
                       _handleNonAttendingRegularCheckTap,
+                  printPickMode: _printPickMode,
+                  onPrintPickTap: _handleHomeworkPrintPick,
+                  onGroupPrintPickTap: _handleHomeworkGroupPrintPick,
+                  onPrintPickLongPress: _handleHomeworkPrintPickWithSettings,
+                  onGroupPrintPickLongPress:
+                      _handleHomeworkGroupPrintPickWithSettings,
+                  onPrintPickSecondaryTap: _exitHomePrintPickMode,
                 );
               },
             );
@@ -1556,6 +1564,18 @@ class _ClassContentScreenState extends State<ClassContentScreen>
                                             studentId: studentId,
                                             hw: summary,
                                           );
+                                        }
+                                        if (children.isNotEmpty && children.every((child) => (child.content ?? '').contains('natural_addition_assessment_v4'))) {
+                                          final open = children.firstWhere(
+                                            (child) => child.status != HomeworkStatus.completed,
+                                            orElse: () => children.first,
+                                          );
+                                          await Navigator.of(context).push(
+                                            MaterialPageRoute<void>(
+                                              builder: (_) => AdditionAssessmentReportPage(content: open.content ?? ''),
+                                            ),
+                                          );
+                                          return;
                                         }
                                         final additionItems = children
                                             .where((child) => AdditionSolvePage.matches(child.content))
@@ -8125,6 +8145,9 @@ class _ClassContentScreenState extends State<ClassContentScreen>
     }
     setState(() => _printPickMode = value);
     widget.printController?._notifyStateChanged();
+    if (rightSideSheetStudentLookupBuilder.value != null) {
+      _refreshStudentLookupBuilder();
+    }
   }
 
   Future<void> _startExternalPrintFlow() async {
@@ -8142,12 +8165,17 @@ class _ClassContentScreenState extends State<ClassContentScreen>
       return;
     }
     final waitingCandidates = <({String studentId, HomeworkItem hw})>[];
-    for (final student in attendingStudents) {
+    final studentIds = <String>{
+      for (final student in attendingStudents) student.id,
+      if ((_lookupStudentId ?? '').trim().isNotEmpty)
+        (_lookupStudentId ?? '').trim(),
+    };
+    for (final studentId in studentIds) {
       waitingCandidates.addAll(
         HomeworkStore.instance
-            .items(student.id)
+            .items(studentId)
             .where((hw) => hw.status != HomeworkStatus.completed)
-            .map((hw) => (studentId: student.id, hw: hw)),
+            .map((hw) => (studentId: studentId, hw: hw)),
       );
     }
     if (waitingCandidates.isEmpty) {
@@ -15963,9 +15991,10 @@ List<Widget> _buildHomeworkChipsOnceForStudent(
         (sum, child) => sum + math.max(0, child.count ?? 0),
       ),
     );
-    final double chipH = groupExpanded
+    final additionResult = additionGroupResultSummary(children.map((child) => child.content));
+    final double chipH = (groupExpanded
         ? _homeworkGroupExpandedHeightForChildCount(children.length)
-        : _homeworkChipCollapsedHeight;
+        : _homeworkChipCollapsedHeight) + (additionResult == null ? 0 : 46);
     final groupFlowId = (group.flowId ?? summary.flowId ?? '').trim();
     final groupFlowName = flowNames[groupFlowId] ?? '';
     final int groupAssignmentCount = children.fold<int>(
@@ -16190,6 +16219,7 @@ List<Widget> _buildHomeworkChipsOnceForStudent(
           return;
         }
         // 탭은 펼침이 아니라 과제 상세 창. 숙제 검사는 더블탭.
+        final explanationPlan = _HomeworkExplanationPlan();
         unawaited(
           showHomeworkCardDetailDialog(
             context: context,
@@ -16219,6 +16249,38 @@ List<Widget> _buildHomeworkChipsOnceForStudent(
               group: group,
               summary: summary,
               children: children,
+            ),
+            onViewQuickAnswer: () => _openHomeworkAssignmentPreview(
+              context: context,
+              studentId: studentId,
+              group: group,
+              summary: summary,
+              children: children,
+              selection: const HomeworkCardPrintSelection(
+                problems: false,
+                quickAnswer: true,
+                explanation: false,
+              ),
+            ),
+            loadExplanationAvailable: () => _loadHomeworkExplanationPlan(
+              studentId: studentId,
+              group: group,
+              summary: summary,
+              children: children,
+              plan: explanationPlan,
+            ),
+            onViewExplanation: () => _openHomeworkAssignmentPreview(
+              context: context,
+              studentId: studentId,
+              group: group,
+              summary: summary,
+              children: children,
+              selection: const HomeworkCardPrintSelection(
+                problems: false,
+                quickAnswer: false,
+                explanation: true,
+              ),
+              explanationPlan: explanationPlan,
             ),
             onPrint: (selection) => _printHomeworkCardFromDetail(
               context: context,
@@ -16431,6 +16493,7 @@ List<Widget> _buildHomeworkChipsOnceForStudent(
                 (child) => goalSnapshotItemIds.contains(child.id),
               ),
           groupChildren: children,
+          additionResult: additionResult,
           isPendingConfirm: groupPendingSelected,
           isCompleteCheckbox: groupPendingComplete,
           onGroupChildPageTap: (child) {
@@ -17909,9 +17972,14 @@ Future<String?> _buildPdfForPrintRange({
               '[PRINT][buildPdf] auto-normalized src=${srcSize.width}x${srcSize.height} -> ${effectiveStandardPortrait.width}x${effectiveStandardPortrait.height}');
         }
       }
-      final targetSize = effectiveStandardPortrait != null
+      final fittedSize = effectiveStandardPortrait != null
           ? _orientPaperToSource(effectiveStandardPortrait, srcSize)
           : srcSize;
+      // 빠른정답·해설은 A4로 두고, 문제지만 고른 용지에 맞춘다.
+      final targetSize = _paperSizeLabelFromPdfSize(srcSize) == 'A4' &&
+              _paperSizeLabelFromPdfSize(fittedSize) != 'A4'
+          ? srcSize
+          : fittedSize;
       try {
         dst.pageSettings.size = targetSize;
         dst.pageSettings.margins.all = 0;
@@ -18351,6 +18419,7 @@ bool _isCompatiblePbExportForPrint({
   required bool includeAnswerSheet,
   required bool includeExplanation,
   bool omitQuestionBody = false,
+  String explanationSource = '',
   required List<String> selectedQuestionUids,
   required bool followsOriginalQuestionTypes,
   Map<String, dynamic> renderConfig = const <String, dynamic>{},
@@ -18422,6 +18491,15 @@ bool _isCompatiblePbExportForPrint({
     fallback: false,
   );
   if (jobOmitsQuestionBody != omitQuestionBody) return false;
+  final jobExplanationSource =
+      '${job.options['explanationSource'] ?? ''}'.trim();
+  if (jobExplanationSource != explanationSource.trim()) return false;
+  final wantAttachVersion = explanationSource.trim() == 'original_then_ai'
+      ? '2'
+      : '';
+  final jobAttachVersion =
+      '${job.options['explanationAttachVersion'] ?? ''}'.trim();
+  if (wantAttachVersion != jobAttachVersion) return false;
   return !job.previewOnly &&
       (!followsOriginalQuestionTypes || jobFollowsOriginalQuestionTypes) &&
       job.documentId.trim() == documentId.trim() &&
@@ -18443,6 +18521,7 @@ Future<LearningProblemExportJob?> _ensurePbExportJob({
   ValueNotifier<String>? progressText,
   bool Function()? isCancelled,
   HomeworkCardPrintSelection? selection,
+  String explanationSource = '',
 }) async {
   _throwIfHomePrintCancelled(isCancelled);
   final pbService = problemBankService ?? LearningProblemBankService();
@@ -18503,7 +18582,9 @@ Future<LearningProblemExportJob?> _ensurePbExportJob({
   final includeAnswerSheet = selection?.quickAnswer ?? presetAnswer;
   final includeExplanation = selection?.explanation ?? presetExplanation;
   final omitQuestionBody = selection != null && !selection.problems;
-  final usePresetHash = !omitQuestionBody &&
+  final safeExplanationSource = explanationSource.trim();
+  final usePresetHash = safeExplanationSource.isEmpty &&
+      !omitQuestionBody &&
       includeAnswerSheet == presetAnswer &&
       includeExplanation == presetExplanation;
   final followsOriginalQuestionTypes = naesinLinkKeyOfPreset(preset).isNotEmpty;
@@ -18518,11 +18599,19 @@ Future<LearningProblemExportJob?> _ensurePbExportJob({
     'includeAnswerSheet': includeAnswerSheet,
     'includeExplanation': includeExplanation,
     if (omitQuestionBody) 'omitQuestionBody': true,
+    if (safeExplanationSource == 'original_then_ai') ...<String, dynamic>{
+      'explanationSource': 'original_then_ai',
+      'explanationAttachVersion': 2,
+    },
     if (followsOriginalQuestionTypes) 'naesinOriginalModePolicyVersion': 1,
     if (renderHash.isNotEmpty) 'renderHash': renderHash,
     'previewOnly': false,
   };
   if (!omitQuestionBody) options.remove('omitQuestionBody');
+  if (safeExplanationSource != 'original_then_ai') {
+    options.remove('explanationSource');
+    options.remove('explanationAttachVersion');
+  }
   if (renderHash.isEmpty) {
     options.remove('renderHash');
     options.remove('render_hash');
@@ -18567,6 +18656,7 @@ Future<LearningProblemExportJob?> _ensurePbExportJob({
             includeAnswerSheet: includeAnswerSheet,
             includeExplanation: includeExplanation,
             omitQuestionBody: omitQuestionBody,
+            explanationSource: safeExplanationSource,
             selectedQuestionUids: selectedQuestionUids,
             followsOriginalQuestionTypes: followsOriginalQuestionTypes,
             renderConfig: renderConfig,
@@ -18657,6 +18747,7 @@ Future<_ResolvedHomeworkPrintSource?> _resolvePbPrintSource(
   ValueNotifier<String>? progressText,
   bool Function()? isCancelled,
   HomeworkCardPrintSelection? selection,
+  String explanationSource = '',
 }) async {
   _throwIfHomePrintCancelled(isCancelled);
   final pbService = problemBankService ?? LearningProblemBankService();
@@ -18817,6 +18908,7 @@ Future<_ResolvedHomeworkPrintSource?> _resolvePbPrintSource(
     progressText: progressText,
     isCancelled: isCancelled,
     selection: selection,
+    explanationSource: explanationSource,
   );
   _throwIfHomePrintCancelled(isCancelled);
   if (createdOrLatestJob == null) return null;
@@ -19559,6 +19651,7 @@ Future<_PreparedHomeworkPrintTarget> _prepareHomeworkPrintTarget({
   ValueNotifier<String>? progressText,
   bool Function()? isCancelled,
   HomeworkCardPrintSelection? selection,
+  String explanationSource = '',
 }) async {
   _throwIfHomePrintCancelled(isCancelled);
   final resolvedAssignments = assignmentByItemId.isNotEmpty
@@ -19592,6 +19685,7 @@ Future<_PreparedHomeworkPrintTarget> _prepareHomeworkPrintTarget({
             progressText: progressText,
             isCancelled: isCancelled,
             selection: selection,
+            explanationSource: explanationSource,
           ) ??
           const _ResolvedHomeworkPrintSource(
             pathRaw: '',
@@ -19904,21 +19998,517 @@ Future<_ResolvedHomeworkPrintSource?> _resolveAssignmentTimePbSource({
   );
 }
 
+class _HomeworkExplanationPlan {
+  bool useOriginalPdf = false;
+}
+
+Future<List<Map<String, dynamic>>> _rowsInChunks({
+  required String table,
+  required String columns,
+  required String filterColumn,
+  required List<String> values,
+  String academyId = '',
+}) async {
+  final unique = values
+      .map((value) => value.trim())
+      .where((value) => value.isNotEmpty)
+      .toSet()
+      .toList(growable: false);
+  if (unique.isEmpty) return const <Map<String, dynamic>>[];
+  final supa = Supabase.instance.client;
+  final out = <Map<String, dynamic>>[];
+  for (var i = 0; i < unique.length; i += 150) {
+    final end = math.min(i + 150, unique.length);
+    final chunk = unique.sublist(i, end);
+    final rows = academyId.trim().isEmpty
+        ? await supa.from(table).select(columns).inFilter(filterColumn, chunk)
+        : await supa
+            .from(table)
+            .select(columns)
+            .eq('academy_id', academyId.trim())
+            .inFilter(filterColumn, chunk);
+    for (final row in rows) {
+      if (row is Map<String, dynamic>) {
+        out.add(row);
+      } else if (row is Map) {
+        out.add(row.map((key, value) => MapEntry('$key', value)));
+      }
+    }
+  }
+  return out;
+}
+
+Future<List<String>> _presetQuestionUidsForPrint({
+  required String academyId,
+  required HomeworkItem hw,
+  HomeworkAssignmentDetail? assignment,
+}) async {
+  final pbService = LearningProblemBankService();
+  var presetId = (hw.pbPresetId ?? '').trim();
+  final liveReleaseId = (assignment?.liveReleaseId ?? '').trim();
+  if (presetId.isEmpty && liveReleaseId.isNotEmpty) {
+    try {
+      final liveRelease = await pbService.getLiveReleaseById(
+        academyId: academyId,
+        liveReleaseId: liveReleaseId,
+      );
+      presetId = (liveRelease?.presetId ?? '').trim();
+    } catch (_) {}
+  }
+  if (presetId.isEmpty) {
+    final naesinPreset = await _resolveNaesinPresetForPrint(
+      academyId: academyId,
+      linkKey: _naesinLinkKeyForPrint(hw),
+      problemBankService: pbService,
+    );
+    presetId = (naesinPreset?.id ?? '').trim();
+  }
+  if (presetId.isEmpty) return const <String>[];
+  final preset = await pbService.getExportPresetById(
+    academyId: academyId,
+    presetId: presetId,
+  );
+  if (preset == null) return const <String>[];
+  return _extractSelectedQuestionUidsFromPreset(preset);
+}
+
+Future<List<String>> _questionUidsOnTextbookPages({
+  required String academyId,
+  required String bookId,
+  required String gradeLabel,
+  required List<int> pages,
+}) async {
+  final safeBookId = bookId.trim();
+  final safeGrade = gradeLabel.trim();
+  final safePages = pages.where((page) => page > 0).toSet().toList()..sort();
+  if (academyId.trim().isEmpty ||
+      safeBookId.isEmpty ||
+      safeGrade.isEmpty ||
+      safePages.isEmpty) {
+    return const <String>[];
+  }
+  final supa = Supabase.instance.client;
+  final uids = <String>{};
+  final cropIds = <String>[];
+  for (var i = 0; i < safePages.length; i += 150) {
+    final end = math.min(i + 150, safePages.length);
+    final rows = await supa
+        .from('textbook_problem_crops')
+        .select('id, pb_question_uid')
+        .eq('academy_id', academyId.trim())
+        .eq('book_id', safeBookId)
+        .eq('grade_label', safeGrade)
+        .inFilter('raw_page', safePages.sublist(i, end));
+    for (final row in rows) {
+      final cropId = '${row['id'] ?? ''}'.trim();
+      final uid = '${row['pb_question_uid'] ?? ''}'.trim();
+      if (cropId.isNotEmpty) cropIds.add(cropId);
+      if (uid.isNotEmpty) uids.add(uid);
+    }
+  }
+  if (cropIds.isEmpty) return uids.toList(growable: false);
+  final links = await _rowsInChunks(
+    table: 'textbook_crop_question_links',
+    columns: 'pb_question_id',
+    filterColumn: 'crop_id',
+    values: cropIds,
+    academyId: academyId,
+  );
+  final questionIds = links
+      .map((row) => '${row['pb_question_id'] ?? ''}'.trim())
+      .where((id) => id.isNotEmpty)
+      .toList(growable: false);
+  if (questionIds.isEmpty) return uids.toList(growable: false);
+  final questions = await _rowsInChunks(
+    table: 'pb_questions',
+    columns: 'question_uid',
+    filterColumn: 'id',
+    values: questionIds,
+    academyId: academyId,
+  );
+  for (final row in questions) {
+    final uid = '${row['question_uid'] ?? ''}'.trim();
+    if (uid.isNotEmpty) uids.add(uid);
+  }
+  return uids.toList(growable: false);
+}
+
+Future<({bool published, bool ai})> _explanationPresenceForQuestionUids({
+  required String academyId,
+  required List<String> questionUids,
+}) async {
+  if (academyId.trim().isEmpty || questionUids.isEmpty) {
+    return (published: false, ai: false);
+  }
+  final questions = await _rowsInChunks(
+    table: 'pb_questions',
+    columns: 'id, question_uid',
+    filterColumn: 'question_uid',
+    values: questionUids,
+    academyId: academyId,
+  );
+  final ids = questions
+      .map((row) => '${row['id'] ?? ''}'.trim())
+      .where((id) => id.isNotEmpty)
+      .toList(growable: false);
+  if (ids.isEmpty) return (published: false, ai: false);
+  final solutions = await _rowsInChunks(
+    table: 'pb_question_solutions',
+    columns: 'kind, body',
+    filterColumn: 'question_id',
+    values: ids,
+    academyId: academyId,
+  );
+  final published = solutions.any((row) {
+    final kind = '${row['kind'] ?? ''}'.trim();
+    final body = '${row['body'] ?? ''}'.trim();
+    return body.isNotEmpty && (kind == 'original' || kind == 'corrected');
+  });
+  if (published) return (published: true, ai: false);
+  final linked = await _rowsInChunks(
+    table: 'textbook_crop_question_links',
+    columns: 'crop_id',
+    filterColumn: 'pb_question_id',
+    values: ids,
+    academyId: academyId,
+  );
+  final cropIds = linked
+      .map((row) => '${row['crop_id'] ?? ''}'.trim())
+      .where((id) => id.isNotEmpty)
+      .toSet();
+  final crops = await _rowsInChunks(
+    table: 'textbook_problem_crops',
+    columns: 'id',
+    filterColumn: 'pb_question_uid',
+    values: questionUids,
+    academyId: academyId,
+  );
+  for (final row in crops) {
+    final id = '${row['id'] ?? ''}'.trim();
+    if (id.isNotEmpty) cropIds.add(id);
+  }
+  if (cropIds.isEmpty) return (published: false, ai: false);
+  final analyses = await _rowsInChunks(
+    table: 'textbook_problem_analyses',
+    columns: 'ai_solution',
+    filterColumn: 'crop_id',
+    values: cropIds.toList(growable: false),
+    academyId: academyId,
+  );
+  final ai = analyses.any(
+    (row) => '${row['ai_solution'] ?? ''}'.trim().isNotEmpty,
+  );
+  return (published: false, ai: ai);
+}
+
+Future<bool> _loadHomeworkExplanationPlan({
+  required String studentId,
+  required HomeworkGroup group,
+  required HomeworkItem summary,
+  required List<HomeworkItem> children,
+  required _HomeworkExplanationPlan plan,
+}) async {
+  plan.useOriginalPdf = false;
+  try {
+    final request = await _buildHomeworkGroupPrintRequest(
+      studentId: studentId,
+      group: group,
+      summary: summary,
+      children: children,
+    );
+    if ((request.error ?? '').isNotEmpty) return false;
+    final seed = request.seed;
+    final assignment = request.assignmentByItemId[seed.id.trim()];
+    final isPb = _isPbPrintTarget(hw: seed, assignment: assignment);
+    final academyId = await _resolveAcademyIdForPrint();
+    if (academyId.isEmpty) return false;
+    if (!isPb) {
+      final source = request.sourceByItemId[seed.id] ??
+          await _resolveTextbookPrintSource(seed, allowFlowFallback: true);
+      final pages = _rawPagesFromPrintRange(request.initialRange);
+      final bookId = source.bookId.trim();
+      final grade = source.gradeLabel.trim();
+      if (bookId.isEmpty || grade.isEmpty || pages.isEmpty) return false;
+      final companion =
+          await ResourceService.instance.loadTextbookCompanionPdfPages(
+        bookId: bookId,
+        gradeLabel: grade,
+        bodyRawPages: pages,
+      );
+      if (companion.solutionRawPages.isNotEmpty) {
+        plan.useOriginalPdf = true;
+        return true;
+      }
+      final uids = await _questionUidsOnTextbookPages(
+        academyId: academyId,
+        bookId: bookId,
+        gradeLabel: grade,
+        pages: pages,
+      );
+      final presence = await _explanationPresenceForQuestionUids(
+        academyId: academyId,
+        questionUids: uids,
+      );
+      return presence.published || presence.ai;
+    }
+    final uids = await _presetQuestionUidsForPrint(
+      academyId: academyId,
+      hw: seed,
+      assignment: assignment,
+    );
+    final presence = await _explanationPresenceForQuestionUids(
+      academyId: academyId,
+      questionUids: uids,
+    );
+    return presence.published || presence.ai;
+  } catch (_) {
+    return false;
+  }
+}
+
+String? _homeworkCardPreviewPartLabel(HomeworkCardPrintSelection selection) {
+  if (selection.problems ||
+      (!selection.quickAnswer && !selection.explanation)) {
+    return null;
+  }
+  if (selection.explanation && !selection.quickAnswer) return '해설';
+  return '정답';
+}
+
+Future<String> _prepareTypesetExplanationPreview({
+  required String studentId,
+  required _HomeworkGroupPrintRequest request,
+  required ValueNotifier<String> progressText,
+}) async {
+  final seed = request.seed;
+  final source = request.sourceByItemId[seed.id] ??
+      await _resolveTextbookPrintSource(seed, allowFlowFallback: true);
+  final pages = _rawPagesFromPrintRange(request.initialRange);
+  final academyId = await _resolveAcademyIdForPrint();
+  final uids = await _questionUidsOnTextbookPages(
+    academyId: academyId,
+    bookId: source.bookId,
+    gradeLabel: source.gradeLabel,
+    pages: pages,
+  );
+  if (academyId.isEmpty || uids.isEmpty) {
+    throw StateError('해설 PDF를 찾지 못했습니다.');
+  }
+  final questions = await _rowsInChunks(
+    table: 'pb_questions',
+    columns: 'document_id',
+    filterColumn: 'question_uid',
+    values: uids,
+    academyId: academyId,
+  );
+  final documentId = questions
+      .map((row) => '${row['document_id'] ?? ''}'.trim())
+      .firstWhere((id) => id.isNotEmpty, orElse: () => '');
+  if (documentId.isEmpty) {
+    throw StateError('해설 PDF를 찾지 못했습니다.');
+  }
+  progressText.value = '해설 PDF를 준비하는 중입니다...';
+  final pbService = LearningProblemBankService();
+  final queued = await pbService.createExportJob(
+    academyId: academyId,
+    documentId: documentId,
+    templateProfile: 'assignment',
+    paperSize: 'A4',
+    includeAnswerSheet: false,
+    includeExplanation: true,
+    selectedQuestionUids: uids,
+    options: const <String, dynamic>{
+      'omitQuestionBody': true,
+      'explanationSource': 'original_then_ai',
+      'explanationAttachVersion': 2,
+      'templateProfile': 'assignment',
+      'paperSize': 'A4',
+    },
+  );
+  final completed = await _waitPbExportCompleted(
+    academyId: academyId,
+    initialJob: queued,
+    problemBankService: pbService,
+    progressText: progressText,
+    maxAttempts: 60,
+  );
+  if (completed == null || completed.status.trim() != 'completed') {
+    final detail = (completed?.errorMessage ?? '').trim().isNotEmpty
+        ? completed!.errorMessage.trim()
+        : (completed?.errorCode ?? '').trim();
+    throw StateError(
+      detail.isEmpty ? '해설 PDF를 만들지 못했습니다.' : '해설 PDF 생성 실패: $detail',
+    );
+  }
+  final resolved = await _sourceFromPbExportJobForPrint(
+    academyId: academyId,
+    exportJobId: completed.id,
+    sourceKey: 'pb_export_job:${completed.id}',
+    problemBankService: pbService,
+    preferredPaperSize: 'A4',
+  );
+  if (resolved == null || resolved.isEmpty) {
+    throw StateError('해설 PDF를 찾지 못했습니다.');
+  }
+  final bodyPath = await _materializePrintablePathFromSource(
+    resolved,
+    cacheKey: 'hw_preview_${seed.id}_sol',
+  );
+  if (bodyPath == null || bodyPath.isEmpty) {
+    throw StateError('해설 PDF를 찾지 못했습니다.');
+  }
+  final selected = request.eligibleChildren
+      .where((child) => request.initialSelectedById[child.id] ?? false)
+      .toList(growable: false);
+  final overlay = await _resolveHomeworkPrintOverlayMeta(
+    studentId: studentId,
+    fallbackHomework: request.seed,
+    selectedHomeworks: selected,
+  );
+  progressText.value = '해설 PDF를 만드는 중입니다...';
+  final out = await _buildPdfForPrintRange(
+    inputPath: bodyPath,
+    pageRange: '',
+    overlayMeta: overlay,
+    preferredPaperSize: 'A4',
+  );
+  if (out == null || out.isEmpty) {
+    throw StateError('해설 PDF를 만들지 못했습니다.');
+  }
+  return out;
+}
+
+Future<String> _prepareHomeworkCardPartPreviewPath({
+  required String studentId,
+  required _HomeworkGroupPrintRequest request,
+  required HomeworkCardPrintSelection selection,
+  required ValueNotifier<String> progressText,
+  bool useOriginalPdf = false,
+  String explanationSource = '',
+}) async {
+  final label = _homeworkCardPreviewPartLabel(selection) ?? '정답';
+  final selected = request.eligibleChildren
+      .where((child) => request.initialSelectedById[child.id] ?? false)
+      .toList(growable: false);
+  if (selected.isEmpty) {
+    throw StateError('볼 수 있는 하위 과제가 없습니다.');
+  }
+  final seed = request.seed;
+  final assignment = request.assignmentByItemId[seed.id.trim()];
+  final isPb = _isPbPrintTarget(hw: seed, assignment: assignment);
+  final typesetExplanation =
+      explanationSource.trim() == 'original_then_ai' && !useOriginalPdf;
+  if (!useOriginalPdf && isPb) {
+    progressText.value = '$label PDF를 준비하는 중입니다...';
+    final prepared = await _prepareHomeworkPrintTarget(
+      studentId: studentId,
+      hw: seed,
+      assignmentByItemId: request.assignmentByItemId,
+      progressText: progressText,
+      selection: selection,
+      explanationSource: typesetExplanation ? explanationSource : '',
+    );
+    if (prepared.printablePath.trim().isEmpty) {
+      throw StateError('$label PDF를 찾지 못했습니다.');
+    }
+    final overlay = await _resolveHomeworkPrintOverlayMeta(
+      studentId: studentId,
+      fallbackHomework: request.seed,
+      selectedHomeworks: selected,
+    );
+    progressText.value = '$label PDF를 만드는 중입니다...';
+    final out = await _buildPdfForPrintRange(
+      inputPath: prepared.printablePath,
+      pageRange: '',
+      overlayMeta: overlay,
+      preferredPaperSize: prepared.source.preferredPaperSize.trim(),
+    );
+    if (out == null || out.isEmpty) {
+      throw StateError('$label PDF를 만들지 못했습니다.');
+    }
+    return out;
+  }
+
+  if (typesetExplanation) {
+    return _prepareTypesetExplanationPreview(
+      studentId: studentId,
+      request: request,
+      progressText: progressText,
+    );
+  }
+
+  var source = request.sourceByItemId[seed.id];
+  source ??= await _resolveTextbookPrintSource(
+    seed,
+    allowFlowFallback: true,
+  );
+  final bookId = source.bookId.trim();
+  final grade = source.gradeLabel.trim();
+  final bodyPages = _rawPagesFromPrintRange(request.initialRange);
+  if (bookId.isEmpty || grade.isEmpty || bodyPages.isEmpty) {
+    throw StateError('과제 페이지를 찾지 못해 $label을 열지 못했습니다.');
+  }
+  progressText.value = '$label 페이지를 찾는 중입니다...';
+  final companion = await ResourceService.instance.loadTextbookCompanionPdfPages(
+    bookId: bookId,
+    gradeLabel: grade,
+    bodyRawPages: bodyPages,
+  );
+  final pages = selection.quickAnswer
+      ? companion.answerRawPages
+      : companion.solutionRawPages;
+  if (pages.isEmpty) {
+    throw StateError('$label 페이지를 찾지 못했습니다.');
+  }
+  final kind = selection.quickAnswer ? 'ans' : 'sol';
+  progressText.value = '$label PDF를 준비하는 중입니다...';
+  final sourcePath = await _materializeTextbookKindForPrint(
+    bookId: bookId,
+    gradeLabel: grade,
+    kind: kind,
+    cacheKey: 'hw_preview_${seed.id}_$kind',
+  );
+  if (sourcePath == null || sourcePath.isEmpty) {
+    throw StateError('$label PDF를 찾지 못했습니다.');
+  }
+  progressText.value = '$label PDF를 만드는 중입니다...';
+  final out = await _buildPdfForPrintRange(
+    inputPath: sourcePath,
+    pageRange: pages.join(','),
+    preferredPaperSize: 'A4',
+  );
+  if (out == null || out.isEmpty) {
+    throw StateError('$label 페이지 범위를 확인하세요.');
+  }
+  return out;
+}
+
 Future<void> _openHomeworkAssignmentPreview({
   required BuildContext context,
   required String studentId,
   required HomeworkGroup group,
   required HomeworkItem summary,
   required List<HomeworkItem> children,
+  HomeworkCardPrintSelection selection = const HomeworkCardPrintSelection(
+    problems: true,
+    quickAnswer: false,
+    explanation: false,
+  ),
+  _HomeworkExplanationPlan? explanationPlan,
 }) async {
+  final partLabel = _homeworkCardPreviewPartLabel(selection);
   String? warning;
   String? previewPath;
   try {
     await _runWithPrintProgressDialog(
       context,
-      initialMessage: '과제 PDF를 준비하는 중입니다...',
+      initialMessage: partLabel == null
+          ? '과제 PDF를 준비하는 중입니다...'
+          : '$partLabel PDF를 준비하는 중입니다...',
       run: (progressText) async {
-        progressText.value = '과제 PDF를 준비하는 중입니다...';
+        progressText.value = partLabel == null
+            ? '과제 PDF를 준비하는 중입니다...'
+            : '$partLabel PDF를 준비하는 중입니다...';
         final request = await _buildHomeworkGroupPrintRequest(
           studentId: studentId,
           group: group,
@@ -19928,6 +20518,21 @@ Future<void> _openHomeworkAssignmentPreview({
         warning = request.warning;
         if ((request.error ?? '').isNotEmpty) {
           throw StateError(request.error!);
+        }
+        if (partLabel != null) {
+          final explainWithOriginalPdf = partLabel == '해설' &&
+              (explanationPlan?.useOriginalPdf ?? false);
+          previewPath = await _prepareHomeworkCardPartPreviewPath(
+            studentId: studentId,
+            request: request,
+            selection: selection,
+            progressText: progressText,
+            useOriginalPdf: explainWithOriginalPdf,
+            explanationSource: partLabel == '해설' && !explainWithOriginalPdf
+                ? 'original_then_ai'
+                : '',
+          );
+          return;
         }
         final selected = request.eligibleChildren
             .where((child) => request.initialSelectedById[child.id] ?? false)
@@ -20000,9 +20605,10 @@ Future<void> _openHomeworkAssignmentPreview({
     return;
   }
   if (!context.mounted || previewPath == null || previewPath!.isEmpty) return;
-  final title = summary.title.trim().isNotEmpty
+  final baseTitle = summary.title.trim().isNotEmpty
       ? summary.title.trim()
       : (group.title.trim().isNotEmpty ? group.title.trim() : '과제');
+  final title = partLabel == null ? baseTitle : '$baseTitle · $partLabel';
   try {
     await Navigator.of(context, rootNavigator: true).push<void>(
       MaterialPageRoute<void>(
@@ -20860,6 +21466,7 @@ Widget _buildHomeworkChipVisual(
   bool isExpanded = false,
   bool showAdditionalPrefix = false,
   List<HomeworkItem> groupChildren = const <HomeworkItem>[],
+  String? additionResult,
   HomeworkAssignmentCycleMeta? cycleMeta,
   bool isPendingConfirm = false,
   bool isCompleteCheckbox = false,
@@ -21588,6 +22195,11 @@ Widget _buildHomeworkChipVisual(
         row2,
         const SizedBox(height: 7),
         collapsedRow3,
+        if (additionResult != null) ...[
+          const SizedBox(height: 8),
+          Text('덧셈 평가', style: secondaryRowStyle.copyWith(fontWeight: FontWeight.w700)),
+          Text(additionResult, style: secondaryRowStyle),
+        ],
       ],
     ),
     collapsedBody: Column(

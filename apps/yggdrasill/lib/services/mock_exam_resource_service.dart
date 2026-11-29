@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'learning_problem_bank_service.dart';
+
 /// 자료 화면 "고N 모의고사" 폴더용 모의고사 읽기. docs/architecture/mock-exam.md 참고.
 
 const Map<String, String> kMockExamOrgLabels = <String, String>{
@@ -72,6 +74,10 @@ class MockExamResourceCard {
 
   String get id => '$examId|$elective';
 
+  /// `mock_preset.js`의 `H학년|연도|월|org|선택과목`. 선택과목이 없으면 끝이 `|`다.
+  String get presetLinkKey =>
+      'H$grade|$examYear|$month|$org|${elective.trim()}';
+
   String get line1 =>
       '${examYear % 100} $month월 ${kMockExamOrgLabels[org] ?? org}';
 
@@ -117,6 +123,32 @@ class MockExamResourceService {
       : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
+
+  /// `render_config.mockExamLinkKey`가 있는 모의고사 프리셋. 키는 카드의 [MockExamResourceCard.presetLinkKey].
+  Future<Map<String, LearningProblemDocumentExportPreset>> listPresetsByLinkKey({
+    required String academyId,
+  }) async {
+    final safeAcademyId = academyId.trim();
+    if (safeAcademyId.isEmpty) return const {};
+    final rows = await _client
+        .from('pb_export_presets')
+        .select('*')
+        .eq('academy_id', safeAcademyId)
+        .eq('preset_kind', 'settings')
+        .filter('render_config->>mockExamLinkKey', 'neq', '')
+        .limit(1000);
+    final out = <String, LearningProblemDocumentExportPreset>{};
+    for (final raw in rows as List<dynamic>) {
+      if (raw is! Map) continue;
+      final preset = LearningProblemDocumentExportPreset.fromMap(
+        Map<String, dynamic>.from(raw),
+      );
+      final key = '${preset.renderConfig['mockExamLinkKey'] ?? ''}'.trim();
+      if (key.isEmpty || preset.id.isEmpty) continue;
+      out.putIfAbsent(key, () => preset);
+    }
+    return out;
+  }
 
   Future<List<MockExamResourceCard>> listCards({
     required String academyId,

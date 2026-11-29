@@ -47,7 +47,7 @@ class _ThinkMemoryTabState extends State<ThinkMemoryTab> {
   }
 
   Widget _build() {
-    final selected = _creating ? null : _c.memoryById(_c.selectedMemoryId);
+    final selected = _c.memoryById(_c.selectedMemoryId);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -57,7 +57,7 @@ class _ThinkMemoryTabState extends State<ThinkMemoryTab> {
           child: ThinkPanel(
             child: _creating || selected != null
                 ? _MemoryEditor(
-                    key: ValueKey(_creating ? 'new' : selected!.id),
+                    key: ValueKey(selected?.id ?? 'new'),
                     memory: selected,
                     initialKind: _kind ?? ThinkMemoryKind.note,
                     onSaved: (m) {
@@ -192,7 +192,7 @@ class _ThinkMemoryTabState extends State<ThinkMemoryTab> {
   }
 
   Widget _memoryTile(ThinkMemory m) {
-    final selected = !_creating && _c.selectedMemoryId == m.id;
+    final selected = _c.selectedMemoryId == m.id;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
@@ -305,6 +305,7 @@ class _MemoryEditorState extends State<_MemoryEditor> {
   ThinkDepartmentId? _scopeDepartment;
   int _loadedVersion = 0;
   bool _dirty = false;
+  bool _saving = false;
   bool _filling = false;
 
   ThinkController get _c => ThinkController.instance;
@@ -360,27 +361,67 @@ class _MemoryEditorState extends State<_MemoryEditor> {
     _dirty = false;
   }
 
-  Future<void> _save() async {
-    showMemoryApprovalOnly(context);
+  void _notify(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _approve() async {
-    showMemoryApprovalOnly(context);
+  Future<void> _save({ThinkMemoryStatus? status}) async {
+    if (_saving) return;
+    final current = widget.memory;
+    if (current != null && current.version != _loadedVersion) {
+      _notify('다른 곳에서 먼저 수정했습니다. 최신 기억을 확인한 뒤 다시 편집하세요.');
+      return;
+    }
+    if (_title.text.trim().isEmpty || _content.text.trim().isEmpty) {
+      _notify('제목과 내용을 입력하세요.');
+      return;
+    }
+    final order = int.tryParse(_sortOrder.text.trim());
+    if (order == null) {
+      _notify('순서는 정수로 입력하세요.');
+      return;
+    }
+    final draft = current == null ? ThinkMemoryDraft(kind: _kind, status: _status) : ThinkMemoryDraft.fromMemory(current);
+    draft
+      ..kind = _kind
+      ..status = status ?? _status
+      ..title = _title.text
+      ..content = _content.text
+      ..decisionContext = _context.text
+      ..decisionReason = _reason.text
+      ..alternatives = _alternatives.text.split('\n')
+      ..tags = _tags.text.split(',')
+      ..sortOrder = order
+      ..memoryScope = _memoryScope
+      ..scopeDepartment = _scopeDepartment;
+    await _persist(() => _c.saveMemory(draft, existing: current));
   }
 
-  Future<void> _delete() async {
-    showMemoryApprovalOnly(context);
+  Future<void> _persist(Future<ThinkMemory> Function() write) async {
+    FocusScope.of(context).unfocus();
+    setState(() => _saving = true);
+    try {
+      final saved = await write();
+      if (!mounted) return;
+      setState(() => _fill(saved));
+      widget.onSaved(saved);
+      _notify('기억을 저장했습니다.');
+    } catch (error) {
+      if (mounted) _notify('저장하지 못했습니다. $error');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _history() async {
-    final m = widget.memory;
-    if (m == null) return;
+    final memory = widget.memory;
+    if (memory == null || _saving || _dirty) return;
     final restored = await showDialog<ThinkMemoryRevision>(
       context: context,
-      builder: (_) => _RevisionDialog(memory: m),
+      builder: (_) => _RevisionDialog(memory: memory),
     );
-    if (restored == null || !mounted) return;
-    showMemoryApprovalOnly(context);
+    if (restored == null || !mounted || _saving || _dirty) return;
+    await _persist(() => _c.restoreRevision(memory, restored));
   }
 
   @override
@@ -418,14 +459,8 @@ class _MemoryEditorState extends State<_MemoryEditor> {
                 IconButton(
                   tooltip: '변경 이력',
                   color: kThinkSub,
-                  onPressed: _history,
+                  onPressed: _dirty || _saving ? null : _history,
                   icon: const Icon(Icons.history),
-                ),
-                IconButton(
-                  tooltip: '삭제',
-                  color: kThinkSub,
-                  onPressed: _delete,
-                  icon: const Icon(Icons.delete_outline),
                 ),
                 if (m.kind == ThinkMemoryKind.decision && m.status == ThinkMemoryStatus.active) ...[
                   const SizedBox(width: 4),
@@ -439,7 +474,7 @@ class _MemoryEditorState extends State<_MemoryEditor> {
                 if (m.status == ThinkMemoryStatus.draft) ...[
                   const SizedBox(width: 8),
                   OutlinedButton.icon(
-                    onPressed: _approve,
+                    onPressed: _saving ? null : () => _save(status: ThinkMemoryStatus.active),
                     style: thinkOutlineButton(),
                     icon: const Icon(Icons.verified_outlined, size: 16, color: kThinkAccent),
                     label: const Text('확정하기'),
@@ -448,125 +483,121 @@ class _MemoryEditorState extends State<_MemoryEditor> {
               ],
               const SizedBox(width: 8),
               ElevatedButton.icon(
-                onPressed: (m != null && !_dirty) ? null : _save,
+                onPressed: _saving || (m != null && !_dirty) ? null : _save,
                 style: thinkPrimaryButton(),
                 icon: const Icon(Icons.save_outlined, size: 18),
-                label: const Text('저장'),
+                label: Text(_saving ? '저장 중' : '저장'),
               ),
             ],
           ),
         ),
         const Divider(color: kThinkBorder, height: 1),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              const ThinkNotice(
-                icon: Icons.verified_outlined,
-                text: kMemoryApprovalOnly,
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<ThinkMemoryKind>(
-                      key: ValueKey('kind-${m?.version}'),
-                      initialValue: _kind,
-                      dropdownColor: kThinkPanel,
-                      style: const TextStyle(color: kThinkText, fontSize: 14),
-                      decoration: thinkInputDecoration(label: '종류'),
-                      items: [
-                        for (final k in ThinkMemoryKind.values) DropdownMenuItem(value: k, child: Text(k.label)),
-                      ],
-                      onChanged: (v) => setState(() {
-                        _kind = v ?? _kind;
-                        _dirty = true;
-                      }),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: DropdownButtonFormField<ThinkMemoryStatus>(
-                      key: ValueKey('status-${m?.version}'),
-                      initialValue: _status,
-                      dropdownColor: kThinkPanel,
-                      style: const TextStyle(color: kThinkText, fontSize: 14),
-                      decoration: thinkInputDecoration(label: '상태'),
-                      items: [
-                        for (final s in ThinkMemoryStatus.values) DropdownMenuItem(value: s, child: Text(s.label)),
-                      ],
-                      onChanged: (v) => setState(() {
-                        _status = v ?? _status;
-                        _dirty = true;
-                      }),
-                    ),
-                  ),
-                  if (ordered) ...[
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: 120,
-                      child: TextField(
-                        controller: _sortOrder,
-                        keyboardType: TextInputType.number,
+          child: AbsorbPointer(
+            absorbing: _saving,
+            child: ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<ThinkMemoryKind>(
+                        key: ValueKey('kind-${m?.version}'),
+                        initialValue: _kind,
+                        dropdownColor: kThinkPanel,
                         style: const TextStyle(color: kThinkText, fontSize: 14),
-                        decoration: thinkInputDecoration(label: '순서'),
+                        decoration: thinkInputDecoration(label: '종류'),
+                        items: [
+                          for (final k in ThinkMemoryKind.values) DropdownMenuItem(value: k, child: Text(k.label)),
+                        ],
+                        onChanged: (v) => setState(() {
+                          _kind = v ?? _kind;
+                          _dirty = true;
+                        }),
                       ),
                     ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButtonFormField<ThinkMemoryStatus>(
+                        key: ValueKey('status-${m?.version}'),
+                        initialValue: _status,
+                        dropdownColor: kThinkPanel,
+                        style: const TextStyle(color: kThinkText, fontSize: 14),
+                        decoration: thinkInputDecoration(label: '상태'),
+                        items: [
+                          for (final s in ThinkMemoryStatus.values) DropdownMenuItem(value: s, child: Text(s.label)),
+                        ],
+                        onChanged: (v) => setState(() {
+                          _status = v ?? _status;
+                          _dirty = true;
+                        }),
+                      ),
+                    ),
+                    if (ordered) ...[
+                      const SizedBox(width: 12),
+                      SizedBox(
+                        width: 120,
+                        child: TextField(
+                          controller: _sortOrder,
+                          keyboardType: TextInputType.number,
+                          style: const TextStyle(color: kThinkText, fontSize: 14),
+                          decoration: thinkInputDecoration(label: '순서'),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
-              ),
-              if (_c.rolesReady) ...[
-                const SizedBox(height: 12),
-                ThinkMemoryScopePicker(
-                  scope: _memoryScope,
-                  department: _scopeDepartment,
-                  showLegacy: widget.memory?.memoryScope == ThinkMemoryScope.legacyUnscoped,
-                  enabled: true,
-                  onChanged: (scope, dept) => setState(() {
-                    _memoryScope = scope;
-                    _scopeDepartment = dept;
-                    _dirty = true;
-                  }),
                 ),
-              ],
-              const SizedBox(height: 12),
-              Text(
-                switch (_kind) {
-                  ThinkMemoryKind.identity => '교육철학·정체성: 확정 상태면 모든 대화에 전문이 들어갑니다. 길면 비용이 늘어납니다.',
-                  ThinkMemoryKind.principle => '원칙: 확정 상태면 모든 대화에 요약이 들어갑니다.',
-                  ThinkMemoryKind.decision => '결정: 최근 확정 결정 몇 개가 대화에 들어가고, 나머지는 질문과 관련 있을 때 찾아 씁니다.',
-                  ThinkMemoryKind.note => '메모: 질문과 관련 있을 때만 찾아 씁니다.',
-                },
-                style: const TextStyle(color: kThinkHint, fontSize: 12, height: 1.5),
-              ),
-              const SizedBox(height: 16),
-              _field(_title, '제목'),
-              const SizedBox(height: 12),
-              _field(_content, isDecision ? '결정 내용' : '내용', lines: 10),
-              if (isDecision) ...[
+                if (_c.rolesReady) ...[
+                  const SizedBox(height: 12),
+                  ThinkMemoryScopePicker(
+                    scope: _memoryScope,
+                    department: _scopeDepartment,
+                    showLegacy: widget.memory?.memoryScope == ThinkMemoryScope.legacyUnscoped,
+                    enabled: true,
+                    onChanged: (scope, dept) => setState(() {
+                      _memoryScope = scope;
+                      _scopeDepartment = dept;
+                      _dirty = true;
+                    }),
+                  ),
+                ],
                 const SizedBox(height: 12),
-                _field(_context, '배경', lines: 3),
-                const SizedBox(height: 12),
-                _field(_reason, '이유', lines: 3),
-                const SizedBox(height: 12),
-                _field(_alternatives, '검토한 대안 (한 줄에 하나)', lines: 3),
-              ],
-              const SizedBox(height: 12),
-              _field(_tags, '태그 (쉼표로 구분)'),
-              if (m != null) ...[
-                const SizedBox(height: 24),
-                const Divider(color: kThinkBorder, height: 1),
+                Text(
+                  switch (_kind) {
+                    ThinkMemoryKind.identity => '교육철학·정체성: 확정 상태면 모든 대화에 전문이 들어갑니다. 길면 비용이 늘어납니다.',
+                    ThinkMemoryKind.principle => '원칙: 확정 상태면 모든 대화에 요약이 들어갑니다.',
+                    ThinkMemoryKind.decision => '결정: 최근 확정 결정 몇 개가 대화에 들어가고, 나머지는 질문과 관련 있을 때 찾아 씁니다.',
+                    ThinkMemoryKind.note => '메모: 질문과 관련 있을 때만 찾아 씁니다.',
+                  },
+                  style: const TextStyle(color: kThinkHint, fontSize: 12, height: 1.5),
+                ),
                 const SizedBox(height: 16),
-                _meta('만든 때', formatDateTime(m.createdAt)),
-                _meta('마지막 수정', formatDateTime(m.updatedAt)),
-                if (m.approvedAt != null) _meta('확정한 때', formatDateTime(m.approvedAt)),
-                if (m.specPath != null) _meta('내보낸 스펙', '${m.specPath} (${formatDateTime(m.specExportedAt)})'),
-                if (superseded != null)
-                  _metaLink('대체한 결정', superseded.title, () => _c.selectMemory(superseded.id)),
-                if (m.sourceConversationId != null)
-                  _metaLink('원본 대화', '대화 열기', () => _c.openConversation(m.sourceConversationId!)),
+                _field(_title, '제목'),
+                const SizedBox(height: 12),
+                _field(_content, isDecision ? '결정 내용' : '내용', lines: 10),
+                if (isDecision) ...[
+                  const SizedBox(height: 12),
+                  _field(_context, '배경', lines: 3),
+                  const SizedBox(height: 12),
+                  _field(_reason, '이유', lines: 3),
+                  const SizedBox(height: 12),
+                  _field(_alternatives, '검토한 대안 (한 줄에 하나)', lines: 3),
+                ],
+                const SizedBox(height: 12),
+                _field(_tags, '태그 (쉼표로 구분)'),
+                if (m != null) ...[
+                  const SizedBox(height: 24),
+                  const Divider(color: kThinkBorder, height: 1),
+                  const SizedBox(height: 16),
+                  _meta('만든 때', formatDateTime(m.createdAt)),
+                  _meta('마지막 수정', formatDateTime(m.updatedAt)),
+                  if (m.approvedAt != null) _meta('확정한 때', formatDateTime(m.approvedAt)),
+                  if (m.specPath != null) _meta('내보낸 스펙', '${m.specPath} (${formatDateTime(m.specExportedAt)})'),
+                  if (superseded != null)
+                    _metaLink('대체한 결정', superseded.title, () => _c.selectMemory(superseded.id)),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ],

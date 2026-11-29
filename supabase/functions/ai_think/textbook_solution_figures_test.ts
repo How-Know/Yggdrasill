@@ -11,6 +11,22 @@ import {
   transferFigureMarkers,
 } from './textbook_solution_figures.ts';
 
+Deno.test('긴 해설의 작은 인라인 도형은 문장 안에서 앞뒤 단어와 그림 순서를 지킨다', () => {
+  const found = normalizeFigures([
+    { bbox_1k: [80, 30, 180, 80], placement: 'below_text' },
+    { bbox_1k: [480, 135, 491, 160], placement: 'inline' },
+    { bbox_1k: [480, 135, 481, 136], placement: 'inline' },
+  ]);
+  const placements = found.map((f) => f.placement);
+  assertEquals(placements, ['below', 'inline']);
+  const plain = '그림 설명\n\n색칠되는 모양의 넓이';
+  const marked = '[그림]\n\n그림 설명\n\n색칠되는 [그림] 모양의 넓이';
+  assertEquals(transferFigureMarkers(plain, marked, placements), marked);
+  assertEquals(syncStagedFigureMarkers(marked, plain, placements), marked);
+  assertEquals(syncStagedFigureMarkers(marked, marked, placements), null);
+  assertEquals(syncStagedFigureMarkers(marked, '다른 문장', placements), null);
+});
+
 Deno.test('반영 대기 해설 글의 그림 자리는 저장된 해설 글의 자리를 줄 단위로 따라간다', () => {
   // 저장된 글: 그림을 다시 찾아 표시가 3개(둘은 (ⅰ) 앞, 하나는 결론 앞). 반영 대기 글: 점 이름만 곧게 바꾼 예전 글(표시 2개).
   const base = [

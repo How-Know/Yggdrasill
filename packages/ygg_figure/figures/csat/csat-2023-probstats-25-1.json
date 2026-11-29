@@ -1,0 +1,17 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "csat-2023-probstats-25-1",
+  "kind": "illustration",
+  "tags": ["number-card"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 69.85, "height": 21.59, "origin": [0, 21.59], "unit": 1},
+  "objects": [
+    {"id": "card1", "type": "use", "part": "card_shadow", "at": [5.59, 7.134], "rotate": 20.24, "with": {"n": 1, "dx": 0.05, "dy": -0.02}},
+    {"id": "card2", "type": "use", "part": "card_shadow", "at": [17.166, 15.494], "rotate": -17.54, "with": {"n": 2, "dx": 0, "dy": 0}},
+    {"id": "card3", "type": "use", "part": "card_shadow", "at": [27.912, 7.377], "rotate": 5.44, "with": {"n": 3, "dx": 0.03, "dy": -0.07}},
+    {"id": "card4", "type": "use", "part": "card_shadow", "at": [39.866, 15.619], "rotate": 18.1, "with": {"n": 4, "dx": 0.01}},
+    {"id": "card5", "type": "use", "part": "card_shadow", "at": [51.128, 6.163], "rotate": -13.12, "with": {"n": 5, "dy": -0.08}},
+    {"id": "card6", "type": "use", "part": "card_shadow", "at": [64.203, 11.611], "rotate": -18.44, "with": {"n": 6, "dx": 0.03, "dy": -0.03}}
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "csat-2020-ga-9-1",
+  "kind": "illustration",
+  "tags": ["number-card"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 69.3, "height": 14.859, "origin": [0, 14.859], "unit": 1},
+  "objects": [
+    {"id": "cardA", "type": "use", "part": "card_soft", "at": [3.929, 4.816], "rotate": 20.25, "words": {"n": "A"}, "with": {"pt": 12, "dx": 0.107, "dy": -0.051}},
+    {"id": "cardB", "type": "use", "part": "card_soft", "at": [11.491, 10.769], "rotate": -17.5, "words": {"n": "B"}, "with": {"pt": 12, "dx": -0.015, "dy": -0.185}},
+    {"id": "cardC", "type": "use", "part": "card_soft", "at": [19.095, 4.991], "rotate": 5.5, "words": {"n": "C"}, "with": {"pt": 12, "dx": 0, "dy": -0.214}},
+    {"id": "cardD", "type": "use", "part": "card_soft", "at": [26.988, 10.854], "rotate": 18, "words": {"n": "D"}, "with": {"pt": 12, "dx": -0.011, "dy": -0.059}},
+    {"id": "cardE", "type": "use", "part": "card_soft", "at": [34.966, 4.129], "rotate": -13, "words": {"n": "E"}, "with": {"pt": 12, "dx": -0.122, "dy": -0.139}},
+    {"id": "cardN1", "type": "use", "part": "card_soft", "at": [43.72, 9.43], "rotate": -18.5, "with": {"n": 1}},
+    {"id": "cardN2", "type": "use", "part": "card_soft", "at": [51.537, 4.121], "rotate": 5.5, "with": {"n": 2, "dy": -0.014}},
+    {"id": "cardN3", "type": "use", "part": "card_soft", "at": [58.229, 10.857], "rotate": 18, "with": {"n": 3, "dy": -0.084}},
+    {"id": "cardN4", "type": "use", "part": "card_soft", "at": [66.201, 4.133], "rotate": -13, "with": {"n": 4, "dy": -0.028}}
+  ]
+}

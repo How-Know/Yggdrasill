@@ -57,6 +57,7 @@ class HomeworkQuickAddProxyDialog extends StatefulWidget {
   final String? lockedGroupTitle;
   final String? lockedBookId;
   final String? lockedGradeLabel;
+  final bool libraryMode;
   const HomeworkQuickAddProxyDialog({
     required this.studentId,
     required this.flows,
@@ -69,6 +70,7 @@ class HomeworkQuickAddProxyDialog extends StatefulWidget {
     this.lockedGroupTitle,
     this.lockedBookId,
     this.lockedGradeLabel,
+    this.libraryMode = false,
   });
   @override
   State<HomeworkQuickAddProxyDialog> createState() =>
@@ -93,6 +95,7 @@ class HomeworkQuickAddProxyDialogState
   late final TextEditingController _timeLimitMinutes;
   late final TextEditingController _memo;
   late final TextEditingController _groupTitle;
+  final TextEditingController _libraryBookQuery = TextEditingController();
   String _type = '프린트';
 
   /// 연결 교재로 과제를 만들 때 사용하는 유형 (기본 교재).
@@ -388,6 +391,7 @@ class HomeworkQuickAddProxyDialogState
     _memo.dispose();
     _groupTitle.removeListener(_onGroupTitleEdited);
     _groupTitle.dispose();
+    _libraryBookQuery.dispose();
     _rangeRightScrollController.dispose();
     _leftTreeScrollController.dispose();
     _rangeFallbackScrollController.dispose();
@@ -465,6 +469,8 @@ class HomeworkQuickAddProxyDialogState
         return Colors.green;
       case '학습':
         return Colors.purple;
+      case '앱':
+        return kDlgAccent;
       case '테스트':
         return Colors.red;
       default:
@@ -1245,7 +1251,7 @@ class HomeworkQuickAddProxyDialogState
                 timeLimitMinutes: draftItem.timeLimitMinutes,
               ),
             );
-      Navigator.pop(context, {
+      _emitSubmit({
         'studentId': widget.studentId,
         'groupMode': true,
         'groupTitle': groupTitle,
@@ -1342,6 +1348,18 @@ class HomeworkQuickAddProxyDialogState
 
   bool _isTextbookActive(_LinkedTextbook link) =>
       _textbookActiveOverrides[link.key] ?? true;
+
+  List<_LinkedTextbook> _libraryBookMatches(List<_LinkedTextbook> links) {
+    final query = _libraryBookQuery.text.trim().toLowerCase();
+    if (query.isEmpty) return const <_LinkedTextbook>[];
+    return links
+        .where((link) {
+          final label = '${link.bookName} ${link.gradeLabel}'.toLowerCase();
+          return label.contains(query);
+        })
+        .take(8)
+        .toList(growable: false);
+  }
 
   Future<void> _loadAllFlowLinkedBooks() async {
     if (!mounted) return;
@@ -5392,12 +5410,19 @@ class HomeworkQuickAddProxyDialogState
     }
   }
 
+  bool get _additionAppLocked => _draftGroupItems.any(
+        (item) => item.content.contains('natural_addition_assessment_v4'),
+      );
+
   Widget _buildHomeworkTypeDropdown() {
     final hasBookSelection = _selectedLinkedBookKey != null;
     final fixedPrintType = _useNaesinSource;
-    final currentType = fixedPrintType
-        ? '프린트'
-        : (hasBookSelection ? _linkedHomeworkType : _type);
+    final lockedApp = _additionAppLocked;
+    final currentType = lockedApp
+        ? '앱'
+        : fixedPrintType
+            ? '프린트'
+            : (hasBookSelection ? _linkedHomeworkType : _type);
     final fallbackType = hasBookSelection ? '교재' : '프린트';
     final safe =
         _homeworkTypeValues.contains(currentType) ? currentType : fallbackType;
@@ -5408,7 +5433,7 @@ class HomeworkQuickAddProxyDialogState
         for (final t in _homeworkTypeValues)
           DropdownMenuItem<String>(value: t, child: Text(t)),
       ],
-      onChanged: fixedPrintType
+      onChanged: fixedPrintType || lockedApp
           ? null
           : (v) {
               final next = v ?? fallbackType;
@@ -5848,6 +5873,7 @@ class HomeworkQuickAddProxyDialogState
         ImeAwareTextEditingController(text: source.content);
     final linkedDraftKey = (source.linkedBookKey ?? '').trim();
     final isNaesinDraft = linkedDraftKey.startsWith(_kNaesinDraftLinkPrefix);
+    final isAdditionDraft = source.content.contains('natural_addition_assessment_v4');
     final isLinkedTextbookDraft = linkedDraftKey.isNotEmpty && !isNaesinDraft;
     var type = source.type;
     try {
@@ -5902,6 +5928,25 @@ class HomeworkQuickAddProxyDialogState
                         const SizedBox(height: 4),
                         const Text(
                           '내신 셀 과제는 내신 기출 출처로 고정됩니다.',
+                          style: TextStyle(
+                            color: kDlgTextSub,
+                            fontSize: 12.3,
+                            height: 1.35,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                      ] else if (isAdditionDraft) ...[
+                        const Text(
+                          '과제 양식: 앱',
+                          style: TextStyle(
+                            color: kDlgText,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          '트레이닝은 학생 앱에서만 진행합니다.',
                           style: TextStyle(
                             color: kDlgTextSub,
                             fontSize: 12.3,
@@ -6045,11 +6090,14 @@ class HomeworkQuickAddProxyDialogState
           _parsePositiveIntText(recommendedController.text);
       final memo = memoController.text.trim();
       final content = contentController.text.trim();
-      final resolvedType = isLinkedTextbookDraft
-          ? (_homeworkTypeValues.contains(_linkedHomeworkType)
-              ? _linkedHomeworkType
-              : '교재')
-          : (isNaesinDraft ? '프린트' : type);
+      final additionDraft = isAdditionDraft || content.contains('natural_addition_assessment_v4');
+      final resolvedType = additionDraft
+          ? '앱'
+          : isLinkedTextbookDraft
+              ? (_homeworkTypeValues.contains(_linkedHomeworkType)
+                  ? _linkedHomeworkType
+                  : '교재')
+              : (isNaesinDraft ? '프린트' : type);
       final updated = source.copyWith(
         type: resolvedType,
         title: title,
@@ -6749,6 +6797,13 @@ class HomeworkQuickAddProxyDialogState
             ],
           ],
         ),
+        if (_additionAppLocked) ...[
+          const SizedBox(height: 6),
+          const Text(
+            '트레이닝은 학생 앱에서만 진행하고, 과제 양식은 앱으로 고정됩니다.',
+            style: TextStyle(color: kDlgTextSub, fontSize: 12.3, height: 1.35, fontWeight: FontWeight.w600),
+          ),
+        ],
         const SizedBox(height: 12),
         if (showRepeatCheckbox)
           Row(
@@ -8404,7 +8459,7 @@ class HomeworkQuickAddProxyDialogState
       );
       final groupTitle =
           _groupTitle.text.trim().isEmpty ? title : _groupTitle.text.trim();
-      Navigator.pop(context, {
+      _emitSubmit({
         'studentId': widget.studentId,
         'groupMode': true,
         if (_isChildAddMode) 'childAddMode': true,
@@ -8478,7 +8533,7 @@ class HomeworkQuickAddProxyDialogState
           ),
         );
       }).toList(growable: false);
-      Navigator.pop(context, {
+      _emitSubmit({
         'studentId': widget.studentId,
         'groupMode': true,
         if (_isChildAddMode) 'childAddMode': true,
@@ -8527,7 +8582,7 @@ class HomeworkQuickAddProxyDialogState
         count: _parsePositiveIntText(count),
         pageText: page,
       );
-      Navigator.pop(context, {
+      _emitSubmit({
         'studentId': widget.studentId,
         'flowId': _flowId,
         'action': resolvedAction,
@@ -8590,7 +8645,7 @@ class HomeworkQuickAddProxyDialogState
       final groupItems = autoSubtasks
           .map((e) => e.copyWith(splitParts: 1))
           .toList(growable: false);
-      Navigator.pop(context, {
+      _emitSubmit({
         'studentId': widget.studentId,
         'groupMode': true,
         if (_isChildAddMode) 'childAddMode': true,
@@ -8653,7 +8708,7 @@ class HomeworkQuickAddProxyDialogState
       );
     }();
 
-    Navigator.pop(context, {
+    _emitSubmit({
       'studentId': widget.studentId,
       'flowId': _flowId,
       'action': resolvedAction,
@@ -9514,6 +9569,32 @@ class HomeworkQuickAddProxyDialogState
     );
   }
 
+  bool get _needsPlanDestination =>
+      widget.requirePlanDestination && !widget.libraryMode;
+
+  void _emitSubmit(Map<String, dynamic> payload) {
+    final flowName = () {
+      for (final flow in widget.flows) {
+        if (flow.id == _flowId) return flow.name;
+      }
+      return '';
+    }();
+    payload['flowName'] = flowName;
+    if (!widget.libraryMode) {
+      Navigator.pop(context, payload);
+      return;
+    }
+    unawaited(() async {
+      try {
+        await saveDialogPayloadAsLibrary(payload);
+        LearningProblemBankService.generatedAssignmentChanged.add(null);
+        if (mounted) Navigator.pop(context, const {'librarySaved': true});
+      } catch (_) {
+        if (mounted) _showDialogSnackBar('목록에 저장하지 못했습니다.');
+      }
+    }());
+  }
+
   bool get _isArithmeticFlow {
     for (final flow in widget.flows) {
       if (flow.id == _flowId && StudentFlow.normalizeName(flow.name) == '연산') {
@@ -9524,6 +9605,9 @@ class HomeworkQuickAddProxyDialogState
   }
 
   Future<bool> _publishAndApplyAddition(String title, String content, int count) async {
+    if (content.contains('"kind":"natural_addition_assessment_v4"')) {
+      return _applyAdditionSet(title, content, count);
+    }
     String? presetId;
     try {
       presetId = await publishAdditionAssignmentPreset(title: title, content: content);
@@ -9550,17 +9634,20 @@ class HomeworkQuickAddProxyDialogState
       _useCustomSource = true;
       _autoSubtaskMode = false;
       _showGroupPanel = true;
+      _type = '앱';
+      _linkedHomeworkType = '앱';
       _draftGroupItems.add(_DraftGroupItem(
         key: 'draft_${_draftGroupItemSeq++}',
-        type: '기타',
+        type: '앱',
         title: title,
         page: '',
-        count: '$count',
+        count: count == 0 ? '' : '$count',
         memo: '',
         content: content,
         body: _additionDraftBody(content),
-        color: _colorForType('기타'),
+        color: _colorForType('앱'),
         splitParts: 1,
+        timeLimitMinutes: _additionTimeLimitMinutes(content),
         pbPresetId: presetId,
       ));
     });
@@ -9583,6 +9670,19 @@ class HomeworkQuickAddProxyDialogState
       }
     } catch (_) {}
     return '자연수 덧셈';
+  }
+
+  int? _additionTimeLimitMinutes(String content) {
+    try {
+      final decoded = jsonDecode(content);
+      if (decoded is! Map || decoded['kind'] != 'natural_addition_assessment_v4') return null;
+      if (decoded['stop'] != 'time') return null;
+      final seconds = (decoded['timeLimitSec'] as num?)?.toInt() ?? 0;
+      if (seconds <= 0) return null;
+      return (seconds / 60).ceil();
+    } catch (_) {
+      return null;
+    }
   }
 
   Widget _buildFlowBookPicker() {
@@ -9629,7 +9729,9 @@ class HomeworkQuickAddProxyDialogState
         .where(
           (link) => testFlowSelected
               ? _looksLikeWonriBook(link)
-              : (!_isChildAddMode || link.flowId == _flowId),
+              : _isArithmeticFlow
+                  ? link.flowId == _flowId
+                  : (!_isChildAddMode || link.flowId == _flowId),
         )
         .where(
           (link) =>
@@ -9681,6 +9783,7 @@ class HomeworkQuickAddProxyDialogState
             _testOriginFlowId = keepTestFlow ? link.flowId : null;
             if (!keepTestFlow) _flowId = link.flowId;
             _selectedLinkedBookKey = link.key;
+            if (widget.libraryMode) _libraryBookQuery.clear();
             final nextType = keepTestFlow ? '앱' : '교재';
             _linkedHomeworkType = nextType;
             _syncLinkedHomeworkTypeToLinkedDraftItems(nextType);
@@ -9736,17 +9839,7 @@ class HomeworkQuickAddProxyDialogState
           ),
               ),
             ),
-            OutlinedButton.icon(
-              onPressed: _isArithmeticFlow ? () => setState(() => _additionGeneratorOpen = true) : null,
-              icon: const Icon(Icons.auto_awesome, size: 17),
-              label: const Text('자동 생성'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: _isArithmeticFlow ? kDlgAccent : kDlgTextSub,
-                side: const BorderSide(color: kDlgBorder),
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
-            const SizedBox(width: 8),
+            if (!widget.libraryMode)
             OutlinedButton.icon(
               onPressed:
                   _loadingAllFlowTextbooks ? null : _showActiveTextbooksDialog,
@@ -9784,6 +9877,22 @@ class HomeworkQuickAddProxyDialogState
               enabled: false,
               onTap: () {},
             ),
+            if (_isArithmeticFlow)
+              _buildPickerChip(
+                label: '트레이닝',
+                selected: _additionGeneratorOpen,
+                enabled: canSelectCustomSource,
+                onTap: () async {
+                  if (!canSelectCustomSource) {
+                    _showDialogSnackBar('교재 과제와 트레이닝은 같은 그룹에 섞어 추가할 수 없습니다.');
+                    return;
+                  }
+                  setState(() {
+                    _useNaesinSource = false;
+                    _additionGeneratorOpen = true;
+                  });
+                },
+              ),
             _buildPickerChip(
               label: '기타',
               selected: _useCustomSource,
@@ -9817,6 +9926,34 @@ class HomeworkQuickAddProxyDialogState
             ),
           ],
         ),
+        if (widget.libraryMode) ...[
+          const SizedBox(height: 10),
+          TextField(
+            controller: _libraryBookQuery,
+            onChanged: (_) => setState(() {}),
+            style: const TextStyle(color: kDlgText, fontWeight: FontWeight.w600),
+            decoration: _inputDecoration('교재 검색', hint: '이름 또는 학년'),
+          ),
+          const SizedBox(height: 8),
+          if (_libraryBookQuery.text.trim().isEmpty) ...[
+            if (_selectedLinkedBook == null)
+              _buildNoticeCard('교재 이름이나 학년을 검색해서 고르세요.')
+            else
+              linkedBookChip(_selectedLinkedBook!),
+          ] else ...[
+            if (_libraryBookMatches(visibleLinks).isEmpty)
+              _buildNoticeCard('맞는 교재가 없습니다.')
+            else
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final link in _libraryBookMatches(visibleLinks))
+                    linkedBookChip(link),
+                ],
+              ),
+          ],
+        ] else ...[
         if (visibleLinks.isNotEmpty) ...[
           const SizedBox(height: 10),
           LayoutBuilder(
@@ -9864,6 +10001,7 @@ class HomeworkQuickAddProxyDialogState
                 ? '연결된 교재가 없습니다. 플로우 선택 상태로 하위 과제를 추가하세요.'
                 : '현재 그룹 플로우에 연결된 교재가 없습니다.',
           ),
+        ],
         ],
       ],
     );
@@ -10436,7 +10574,7 @@ class HomeworkQuickAddProxyDialogState
           ],
         );
       }
-      final leading = widget.requirePlanDestination
+      final leading = _needsPlanDestination
           ? Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -10464,11 +10602,13 @@ class HomeworkQuickAddProxyDialogState
           ),
           const SizedBox(width: 8),
           confirmButton(
-            label: _isChildAddMode ? '하위 과제 추가' : '과제 내기',
+            label: widget.libraryMode
+                ? '목록에 저장'
+                : (_isChildAddMode ? '하위 과제 추가' : '과제 내기'),
             onTap: _submitting
                 ? null
                 : () {
-                    if (widget.requirePlanDestination && _selectedPlanDestination == null) {
+                    if (_needsPlanDestination && _selectedPlanDestination == null) {
                       _showDialogSnackBar('오늘, 숙제, 다음 중 하나를 고르세요.');
                       return;
                     }
@@ -10629,7 +10769,9 @@ class HomeworkQuickAddProxyDialogState
       child: UtilityGlassDialogShell(
         title: showNaesinStandalone
             ? '기출 선택'
-            : (_isChildAddMode ? '하위 과제 추가' : '과제 추가'),
+            : (widget.libraryMode
+                ? '과제 만들기'
+                : (_isChildAddMode ? '하위 과제 추가' : '과제 추가')),
         icon: Icons.assignment_add,
         preferredWidth: shellWidth,
         maxHeight: shellHeight,

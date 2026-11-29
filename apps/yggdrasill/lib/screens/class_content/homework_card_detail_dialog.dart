@@ -41,6 +41,9 @@ Future<void> showHomeworkCardDetailDialog({
   bool showAdditionalPrefix = false,
   void Function(HomeworkItem child)? onChildPageTap,
   Future<void> Function()? onViewAssignment,
+  Future<void> Function()? onViewQuickAnswer,
+  Future<void> Function()? onViewExplanation,
+  Future<bool> Function()? loadExplanationAvailable,
   Future<void> Function(HomeworkCardPrintSelection selection)? onPrint,
 }) {
   return showDialog<void>(
@@ -59,6 +62,9 @@ Future<void> showHomeworkCardDetailDialog({
         showAdditionalPrefix: showAdditionalPrefix,
         onChildPageTap: onChildPageTap,
         onViewAssignment: onViewAssignment,
+        onViewQuickAnswer: onViewQuickAnswer,
+        onViewExplanation: onViewExplanation,
+        loadExplanationAvailable: loadExplanationAvailable,
         onPrint: onPrint,
       );
     },
@@ -77,6 +83,9 @@ class HomeworkCardDetailDialog extends StatefulWidget {
     this.showAdditionalPrefix = false,
     this.onChildPageTap,
     this.onViewAssignment,
+    this.onViewQuickAnswer,
+    this.onViewExplanation,
+    this.loadExplanationAvailable,
     this.onPrint,
   });
 
@@ -89,6 +98,9 @@ class HomeworkCardDetailDialog extends StatefulWidget {
   final bool showAdditionalPrefix;
   final void Function(HomeworkItem child)? onChildPageTap;
   final Future<void> Function()? onViewAssignment;
+  final Future<void> Function()? onViewQuickAnswer;
+  final Future<void> Function()? onViewExplanation;
+  final Future<bool> Function()? loadExplanationAvailable;
   final Future<void> Function(HomeworkCardPrintSelection selection)? onPrint;
 
   @override
@@ -104,12 +116,22 @@ class _HomeworkCardDetailDialogState extends State<HomeworkCardDetailDialog> {
   bool _historyOpen = false;
   bool _printBusy = false;
   bool _viewBusy = false;
+  bool _explanationReady = false;
 
   @override
   void initState() {
     super.initState();
     _loadHistory();
     _loadRounds();
+    final loadExplanation = widget.loadExplanationAvailable;
+    if (loadExplanation == null) {
+      _explanationReady = widget.onViewExplanation != null;
+    } else {
+      loadExplanation().then((available) {
+        if (!mounted || !available) return;
+        setState(() => _explanationReady = true);
+      });
+    }
   }
 
   Future<void> _loadHistory() async {
@@ -196,12 +218,11 @@ class _HomeworkCardDetailDialogState extends State<HomeworkCardDetailDialog> {
     }
   }
 
-  Future<void> _openAssignmentPreview() async {
-    final onView = widget.onViewAssignment;
-    if (onView == null || _viewBusy || _printBusy) return;
+  Future<void> _runViewAction(Future<void> Function()? action) async {
+    if (action == null || _viewBusy || _printBusy) return;
     setState(() => _viewBusy = true);
     try {
-      await onView();
+      await action();
     } finally {
       if (mounted) setState(() => _viewBusy = false);
     }
@@ -268,7 +289,27 @@ class _HomeworkCardDetailDialogState extends State<HomeworkCardDetailDialog> {
             label: '과제보기',
             filled: false,
             showIcon: false,
-            onPressed: _viewBusy || _printBusy ? null : _openAssignmentPreview,
+            onPressed: _viewBusy || _printBusy
+                ? null
+                : () => _runViewAction(widget.onViewAssignment),
+          ),
+        if (widget.onViewQuickAnswer != null)
+          AppDialogConfirmButton(
+            label: '정답보기',
+            filled: false,
+            showIcon: false,
+            onPressed: _viewBusy || _printBusy
+                ? null
+                : () => _runViewAction(widget.onViewQuickAnswer),
+          ),
+        if (widget.onViewExplanation != null && _explanationReady)
+          AppDialogConfirmButton(
+            label: '해설 보기',
+            filled: false,
+            showIcon: false,
+            onPressed: _viewBusy || _printBusy
+                ? null
+                : () => _runViewAction(widget.onViewExplanation),
           ),
         if (widget.onPrint != null)
           AppDialogConfirmButton(

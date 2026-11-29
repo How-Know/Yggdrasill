@@ -24,12 +24,16 @@ class ExamResourcePrint {
   Future<({String path, String paperSize})> preparePresetPdf({
     required LearningProblemDocumentExportPreset preset,
     required void Function(String message) onProgress,
+    bool? includeAnswerSheet,
+    bool? includeExplanation,
   }) async {
     final academyId = await _academyId();
     final job = await _ensurePresetExport(
       academyId: academyId,
       preset: preset,
       onProgress: onProgress,
+      includeAnswerSheet: includeAnswerSheet,
+      includeExplanation: includeExplanation,
     );
     onProgress('프리셋 PDF를 받는 중입니다...');
     final url = await _problemBank.resolveExportPdfUrl(job);
@@ -88,10 +92,13 @@ class ExamResourcePrint {
       if (pageCount <= 0) {
         throw StateError('인쇄할 페이지가 없습니다.');
       }
+      final keepAnswerPages = !_isA4Label(paperSize);
       var needsFit = false;
       for (var i = 0; i < pageCount; i++) {
         final srcSize = src.pages[i].size;
-        final target = _orientPaper(portrait, srcSize);
+        final target = keepAnswerPages && _isA4Page(srcSize)
+            ? srcSize
+            : _orientPaper(portrait, srcSize);
         if (!_nearSize(srcSize, target)) {
           needsFit = true;
           break;
@@ -104,7 +111,9 @@ class ExamResourcePrint {
       for (var i = 0; i < pageCount; i++) {
         final srcPage = src.pages[i];
         final srcSize = srcPage.size;
-        final target = _orientPaper(portrait, srcSize);
+        final target = keepAnswerPages && _isA4Page(srcSize)
+            ? srcSize
+            : _orientPaper(portrait, srcSize);
         try {
           dst.pageSettings.size = target;
           dst.pageSettings.margins.all = 0;
@@ -162,6 +171,18 @@ class ExamResourcePrint {
     return Size(portrait.height, portrait.width);
   }
 
+  bool _isA4Label(String raw) {
+    final normalized =
+        raw.trim().toUpperCase().replaceAll(RegExp(r'[\s\-_]+'), '');
+    return normalized == 'A4';
+  }
+
+  bool _isA4Page(Size size) {
+    final a4 = _paperPortraitPoints('A4');
+    if (a4 == null) return false;
+    return _nearSize(size, a4) || _nearSize(size, Size(a4.height, a4.width));
+  }
+
   bool _nearSize(Size a, Size b) {
     bool near(double x, double y) => (x - y).abs() <= 8;
     return near(a.width, b.width) && near(a.height, b.height);
@@ -181,6 +202,8 @@ class ExamResourcePrint {
     required String academyId,
     required LearningProblemDocumentExportPreset preset,
     required void Function(String message) onProgress,
+    bool? includeAnswerSheet,
+    bool? includeExplanation,
   }) async {
     final documentId = preset.sourceDocumentId.trim().isNotEmpty
         ? preset.sourceDocumentId.trim()
@@ -193,18 +216,31 @@ class ExamResourcePrint {
       throw StateError('프리셋에 인쇄할 문항이 없습니다.');
     }
 
-    final renderConfig = preset.renderConfig;
+    final renderConfig = Map<String, dynamic>.from(preset.renderConfig);
     final templateProfile =
         preset.templateProfile.isNotEmpty ? preset.templateProfile : 'csat';
     final paperSize = preset.paperSize.isNotEmpty ? preset.paperSize : 'A4';
-    final includeAnswerSheet = _parseBool(
+    final storedAnswerSheet = _parseBool(
       renderConfig['includeAnswerSheet'],
       fallback: false,
     );
-    final includeExplanation = _parseBool(
+    final storedExplanation = _parseBool(
       renderConfig['includeExplanation'],
       fallback: false,
     );
+    final answerSheet = includeAnswerSheet ?? storedAnswerSheet;
+    final explanation = includeExplanation ?? storedExplanation;
+    // 저장된 프리셋과 다른 정답·해설이면 그 조합의 PDF를 새로 만든다.
+    if (answerSheet != storedAnswerSheet || explanation != storedExplanation) {
+      renderConfig.remove('renderHash');
+    }
+    // 빠른정답·해설은 본문 용지와 다른 A4다. 예전 8절/B4 부록 PDF는 재사용하지 않는다.
+    if (answerSheet || explanation) {
+      renderConfig.remove('renderHash');
+      renderConfig['quickAnswerPaper'] = 'A4';
+    }
+    renderConfig['includeAnswerSheet'] = answerSheet;
+    renderConfig['includeExplanation'] = explanation;
     final followsOriginal = naesinLinkKeyOfPreset(preset).isNotEmpty;
     final hasOriginalPolicy =
         renderConfig['naesinOriginalModePolicyVersion'] == 1;
@@ -213,8 +249,8 @@ class ExamResourcePrint {
         : '${renderConfig['renderHash'] ?? ''}'.trim();
     final options = <String, dynamic>{
       ...renderConfig,
-      'includeAnswerSheet': includeAnswerSheet,
-      'includeExplanation': includeExplanation,
+      'includeAnswerSheet': answerSheet,
+      'includeExplanation': explanation,
       if (followsOriginal) 'naesinOriginalModePolicyVersion': 1,
       if (renderHash.isNotEmpty) 'renderHash': renderHash,
       'previewOnly': false,
@@ -272,6 +308,10 @@ class ExamResourcePrint {
         );
         if (wantBlank != jobBlank) return false;
       }
+      if ((answerSheet || explanation) &&
+          '${job.options['quickAnswerPaper'] ?? ''}'.trim() != 'A4') {
+        return false;
+      }
       if (renderConfig['pageColumnQuestionCounts'] is List &&
           (renderConfig['pageColumnQuestionCounts'] as List).isNotEmpty) {
         final wantCounts =
@@ -289,8 +329,8 @@ class ExamResourcePrint {
           job.templateProfile.trim() == expectedTemplate.trim() &&
           job.paperSize.trim().toUpperCase() ==
               paperSize.trim().toUpperCase() &&
-          job.includeAnswerSheet == includeAnswerSheet &&
-          job.includeExplanation == includeExplanation &&
+          job.includeAnswerSheet == answerSheet &&
+          job.includeExplanation == explanation &&
           _sameUids(job.selectedQuestionUids, selectedQuestionUids);
     }
 
@@ -343,8 +383,8 @@ class ExamResourcePrint {
       documentId: documentId,
       templateProfile: templateProfile,
       paperSize: paperSize,
-      includeAnswerSheet: includeAnswerSheet,
-      includeExplanation: includeExplanation,
+      includeAnswerSheet: answerSheet,
+      includeExplanation: explanation,
       selectedQuestionUids: selectedQuestionUids,
       renderHash: renderHash,
       previewOnly: false,

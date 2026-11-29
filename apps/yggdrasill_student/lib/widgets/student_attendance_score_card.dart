@@ -15,6 +15,8 @@ class StudentAttendanceScoreCard extends StatelessWidget {
     this.goalTitle,
     this.goalValue,
     this.onGoalTap,
+    this.expanded,
+    this.detail,
   });
 
   final String title;
@@ -40,27 +42,26 @@ class StudentAttendanceScoreCard extends StatelessWidget {
 
   /// 내 목표 영역 탭 (희망 등급 설정).
   final VoidCallback? onGoalTap;
+  final bool? expanded;
+  final Widget? detail;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final surface = isDark
-        ? theme.colorScheme.surfaceContainerHigh
-        : Colors.white;
+    final surface =
+        isDark ? theme.colorScheme.surfaceContainerHigh : Colors.white;
     final text = theme.colorScheme.onSurface;
     final subText = theme.colorScheme.onSurface.withValues(alpha: 0.55);
-    final track = isDark
-        ? Colors.white.withValues(alpha: 0.12)
-        : const Color(0xFFE5E5EA);
-    final fill = isDark
-        ? Colors.white.withValues(alpha: 0.78)
-        : const Color(0xFF3A3A3C);
+    final track =
+        isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFE5E5EA);
+    final fill =
+        isDark ? Colors.white.withValues(alpha: 0.78) : const Color(0xFF3A3A3C);
 
     final hasScore = valueLabel != null || score100 != null;
     final clamped = (score100 ?? 0).clamp(0.0, 100.0);
-    final scoreLabel = valueLabel ??
-        (score100 != null ? clamped.toStringAsFixed(1) : '—');
+    final scoreLabel =
+        valueLabel ?? (score100 != null ? clamped.toStringAsFixed(1) : '—');
 
     final numberStyle = theme.textTheme.displaySmall?.copyWith(
       fontSize: 44,
@@ -134,22 +135,31 @@ class StudentAttendanceScoreCard extends StatelessWidget {
               : Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Text(
-                      title,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: subText,
-                        height: 1.0,
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: subText,
+                          height: 1.0,
+                        ),
                       ),
                     ),
-                    const Spacer(),
-                    _ScoreValueWithUnit(
-                      value: scoreLabel,
-                      unit: unit,
-                      numberStyle: numberStyle,
-                      unitStyle: unitStyle,
-                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        flex: 2,
+                        child: Align(
+                            alignment: Alignment.centerRight,
+                            child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: _ScoreValueWithUnit(
+                                  value: scoreLabel,
+                                  unit: unit,
+                                  numberStyle: numberStyle,
+                                  unitStyle: unitStyle,
+                                )))),
                   ],
                 ),
           const SizedBox(height: 6),
@@ -198,13 +208,28 @@ class StudentAttendanceScoreCard extends StatelessWidget {
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(22),
         clipBehavior: Clip.antiAlias,
-        child: onTap == null
-            ? content
-            : InkWell(
-                onTap: onTap,
-                borderRadius: BorderRadius.circular(22),
-                child: content,
-              ),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (onTap == null)
+            content
+          else
+            Semantics(
+              expanded: expanded,
+              child: InkWell(
+                  onTap: onTap,
+                  borderRadius: BorderRadius.circular(22),
+                  child: content),
+            ),
+          if (expanded != null)
+            AnimatedSize(
+              alignment: Alignment.topCenter,
+              curve: Curves.easeInOutCubic,
+              duration: const Duration(milliseconds: 280),
+              child: expanded! && detail != null
+                  ? detail!
+                  : const SizedBox.shrink(),
+            ),
+        ]),
       ),
     );
   }

@@ -512,9 +512,10 @@ class TextbookReviewPipeline {
       }
       if (problemUrl.isEmpty && solUrl.isEmpty && solError.isEmpty) return null;
       final original = problemUrl.isEmpty ? const <String, dynamic>{} : await service.originalImagesJson(scope, it);
-      final solutionOriginal = solUrl.isEmpty ? const <String, dynamic>{} : await service.solutionOriginalJson(scope, it);
+      final solutionOriginal = solUrl.isEmpty ? const <String, dynamic>{} : await service.solutionOriginalJson(scope, it, answerSolutionUrl: solUrl);
       return {
         'crop_id': it.cropId,
+        'card_signature': it.renderCardSignature,
         if (problemUrl.isNotEmpty) 'problem_url': problemUrl,
         if (solUrl.isNotEmpty) 'answer_solution_url': solUrl,
         if (solError.isNotEmpty) 'answer_solution_error': solError,

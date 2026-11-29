@@ -26,7 +26,7 @@ export function countSolutionFigureMarkers(text: unknown): number {
   return (String(text ?? '').match(SOLUTION_FIGURE_MARKER_RE) ?? []).length;
 }
 
-export type SolutionFigurePlacement = 'right' | 'below';
+export type SolutionFigurePlacement = 'right' | 'below' | 'inline';
 
 /**
  * 모델이 준 그림 상자([ymin, xmin, ymax, xmax], 이미지 기준 0..1000)를 정수로 묶고 너무 작거나 틀린 것은 버린다.
@@ -42,11 +42,15 @@ export function normalizeFigures(
     if (!Array.isArray(box) || box.length !== 4) continue;
     const n = box.map((x) => Math.round(Math.max(0, Math.min(1000, Number(x)))));
     if (n.some((x) => !Number.isFinite(x))) continue;
-    if (n[2] - n[0] < MIN_BOX_1K || n[3] - n[1] < MIN_BOX_1K) continue;
+    const detected = (f as Rec).placement;
+    const placement = detected === 'inline' ? 'inline' : detected === 'right_of_text' ? 'right' : 'below';
+    // 한 글자 크기의 도형은 긴 풀이 전체에서 보면 블록 그림보다 작다.
+    const minSize = placement === 'inline' ? 3 : MIN_BOX_1K;
+    if (n[2] - n[0] < minSize || n[3] - n[1] < minSize) continue;
     // 조각을 따로 보낸 해설: 그림이 있는 조각 번호(1부터). 범위를 벗어난 번호의 그림은 자리를 알 수 없어 버린다.
     const piece = pieceCount > 1 ? Math.round(Number((f as Rec).piece)) : 1;
     if (!Number.isFinite(piece) || piece < 1 || piece > pieceCount) continue;
-    out.push({ bbox: n, placement: (f as Rec).placement === 'right_of_text' ? 'right' : 'below', piece });
+    out.push({ bbox: n, placement, piece });
     if (out.length >= MAX_FIGURES) break;
   }
   return out;
@@ -75,7 +79,7 @@ export function markedSolutionText(original: string, proposed: unknown, figureCo
  * 표시는 따로 한 문단이 되고, 모델이 표시 뒤 같은 줄에 글을 붙였으면 그 글이 표시와 같은 줄에 온다(그림 옆·아래 설명).
  * marked 는 markedSolutionText 를 통과한 글(표시를 뺀 글자가 original 과 같음)이어야 한다.
  */
-export function transferFigureMarkers(original: string, marked: string): string {
+export function transferFigureMarkers(original: string, marked: string, placements: SolutionFigurePlacement[] = []): string {
   const nonSpace = (s: string) => s.replace(/\s+/g, '').length;
   // 표시마다: 그 앞까지의 글자 수(공백·표시 제외), 표시 뒤 같은 줄에 글이 있는지
   const marks: Array<{ at: number; sameLine: boolean }> = [];
@@ -89,13 +93,14 @@ export function transferFigureMarkers(original: string, marked: string): string 
     const rest = marked.slice(last, lineEnd < 0 ? marked.length : lineEnd);
     marks.push({ at: seen, sameLine: !/^\s*\[그림/.test(rest) && nonSpace(rest.replace(SOLUTION_FIGURE_MARKER_RE, '')) > 0 });
   }
-  const base = original.replace(SOLUTION_FIGURE_MARKER_RE, '\n\n');
+  let removed = 0;
+  const base = original.replace(SOLUTION_FIGURE_MARKER_RE, () => placements[removed++] === 'inline' ? ' ' : '\n\n');
   let out = '';
   let count = 0;
   let next = 0;
   const flush = (all = false) => {
     while (next < marks.length && (all || marks[next].at <= count)) {
-      out += `\n\n[그림]${marks[next].sameLine ? ' ' : '\n\n'}`;
+      out += placements[next] === 'inline' ? '[그림] ' : `\n\n[그림]${marks[next].sameLine ? ' ' : '\n\n'}`;
       next += 1;
     }
   };
@@ -121,7 +126,14 @@ const lineKey = (s: string) => s.replace(/\\mathrm|[\s${}]/g, '');
  * 그 줄을 찾지 못하는 표시가 하나라도 있으면(줄 가운데에 놓인 표시, 글이 달라진 줄) 아무것도 바꾸지 않는다.
  * 반환: 바뀐 반영 대기 글. 바꿀 것이 없거나 맞출 수 없으면 null.
  */
-export function syncStagedFigureMarkers(base: string, staged: string): string | null {
+export function syncStagedFigureMarkers(base: string, staged: string, placements: SolutionFigurePlacement[] = []): string | null {
+  if (placements.includes('inline')) {
+    // 서로 다른 문장에 글줄 속 표시를 추측해 넣지 않는다. 원문 글자가 같으면 정확한 글자 위치를 옮긴다.
+    if (base.replace(/\s+/g, '') === staged.replace(/\s+/g, '')) return null;
+    if (stripForCompare(base) !== stripForCompare(staged)) return null;
+    const synced = transferFigureMarkers(staged, base, placements);
+    return synced === staged ? null : synced;
+  }
   // 저장된 글: 줄(표시 제외)과 표시마다 { 뒤에 오는 줄 번호, 표시 뒤 같은 줄에 글이 있는지 }
   const baseLines: string[] = [];
   const marks: Array<{ before: number; sameLine: boolean }> = [];
@@ -206,7 +218,7 @@ const SOLUTION_FIGURES_SCHEMA: Rec = {
               properties: {
                 bbox_1k: { type: 'array', items: { type: 'integer' } },
                 kind: { type: 'string', enum: ['graph', 'diagram', 'number_line', 'other'] },
-                placement: { type: 'string', enum: ['right_of_text', 'below_text'] },
+                placement: { type: 'string', enum: ['right_of_text', 'below_text', 'inline'] },
               },
             },
           },
@@ -229,7 +241,8 @@ const SOLUTION_FIGURES_INSTRUCTIONS = `당신은 Yggdrasill 교재 검수 엔진
    - 글자로 된 표, 수식, 문항 번호·정답 줄, 요청 문항이 아닌 다른 문항의 그림은 넣지 마세요.
    - 그림이 없으면 figures=[] 입니다.
    - placement: 그림이 바로 앞 풀이 글줄들과 같은 높이에서 그 오른쪽에 나란히 인쇄돼 있으면 "right_of_text",
-     풀이 글 아래(또는 위)에 따로 한 줄을 차지하면 "below_text".
+     문장 안에서 단어·수식 사이의 작은 도형이면 "inline", 풀이 글 아래(또는 위)에 따로 한 줄을 차지하면 "below_text".
+     작은 음영 모양도 하나의 그림입니다. "inline"은 원본의 두 단어 사이에 [그림]을 넣고 옆 글자는 상자에서 제외하세요.
    - 이미지가 회색 가로선으로 위아래 두 조각으로 나뉘어 있으면 아래 조각은 해설지 다음 단(또는 다음 쪽) 맨 위에서 이어진 풀이입니다. 상자가 회색 선을 넘지 않게 잡으세요.
 2. solution_with_markers: 전사본을 한 글자도 바꾸지 말고 그대로 두되, figures 의 각 그림이 해설에서 놓인 자리에 [그림] 을 순서대로 끼워 넣으세요.
    [그림] 개수는 figures 개수와 같아야 합니다. 전사본에 이미 [그림] 이나 [그림: 설명] 표시가 있으면 그 자리를 [그림] 하나로 쓰세요.
@@ -474,6 +487,7 @@ export async function handleTextbookSolutionFigures(
     const original = String(a.solution_transcribed ?? '');
     const found = normalizeFigures(r.figures, withPieces ? x.imageUrls.length : 1);
     const figures = found.map((f) => f.bbox);
+    const placements = found.map((f) => f.placement);
     let text = original;
     let stagedSync: string | null = null;
     // 운영자가 고친 해설은 글자를 바꾸지 않는다(그림은 렌더할 때 표시가 모자라면 끝에 붙인다).
@@ -481,7 +495,7 @@ export async function handleTextbookSolutionFigures(
       const accepted = markedSolutionText(original, r.solution_with_markers, figures.length);
       // 줄마다 문단으로 나눈 전사본은 모델이 돌려준 줄바꿈 대신 원래 줄 구분을 지킨다(그 전 양식의 전사본은 하던 대로).
       const marked = accepted !== null && solutionLinesToParagraphs(original) === original
-        ? transferFigureMarkers(original, accepted)
+        ? transferFigureMarkers(original, accepted, placements)
         : accepted;
       if (marked !== null && marked !== original) {
         const { error } = await auth.admin
@@ -494,7 +508,7 @@ export async function handleTextbookSolutionFigures(
       const staged = (a.staged_changes ?? {}) as Rec;
       const stagedText = typeof staged.solution_transcribed === 'string' ? staged.solution_transcribed : '';
       if (stagedText && ((staged.sources ?? {}) as Rec).solution_transcribed !== 'owner') {
-        const synced = syncStagedFigureMarkers(text, stagedText);
+        const synced = syncStagedFigureMarkers(text, stagedText, placements);
         if (synced !== null) {
           const { error } = await auth.userClient.rpc('textbook_review_stage_changes', {
             p_crop_id: x.cropId,
@@ -509,7 +523,7 @@ export async function handleTextbookSolutionFigures(
     results.push({
       crop_id: x.cropId,
       figures,
-      placements: found.map((f) => f.placement),
+      placements,
       // 조각을 따로 보낸 경우에만: 그림마다 그 그림이 있는 조각 번호(1부터). figures 의 좌표는 그 조각 기준이다.
       ...(withPieces ? { pieces: found.map((f) => f.piece) } : {}),
       solution_transcribed: text,

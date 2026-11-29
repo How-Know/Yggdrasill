@@ -2,10 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show compute;
+import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'problem_bank_service.dart';
+import 'textbook_review_image_details.dart';
 import 'textbook_review_solution_image_service.dart';
 
 /// 공통 발문(common_stem)이 개별 발문(stem) 앞머리에 그대로 들어 있으면(공백·[문단] 차이는 무시)
@@ -1282,7 +1286,7 @@ class TextbookProblemReviewItem {
     required this.totalDifficulty,
     required this.visualTags,
     required this.qualityChecks,
-    required this.renderChecks,
+    required Map<String, dynamic> renderChecks,
     required this.renderCheckedAt,
     required this.draftProposals,
     required this.mathStatus,
@@ -1328,7 +1332,7 @@ class TextbookProblemReviewItem {
     this.reviewMode = '',
     this.protectAnswerKey = false,
     this.scoreOnCard = false,
-  });
+  }) : rawRenderChecks = renderChecks;
 
   factory TextbookProblemReviewItem.fromJson(Map<String, dynamic> m) {
     List<Map<String, dynamic>> mapList(Object? v) => [
@@ -1522,7 +1526,61 @@ class TextbookProblemReviewItem {
   final Map<String, dynamic> qualityChecks;
 
   /// V2 렌더 학생 시점 검수 결과 {problem_ok, answer_ok, solution_ok, issue_title, issue_detail, solution_kind}
-  final Map<String, dynamic> renderChecks;
+  final Map<String, dynamic> rawRenderChecks;
+
+  /// Stable across JSON object ordering and short-lived preview URLs.
+  String get renderCardSignature {
+    Object? sorted(Object? v) {
+      if (v is List) return v.map(sorted).toList();
+      if (v is Map) {
+        final keys = v.keys.cast<String>().toList()..sort();
+        return {for (final key in keys) key: sorted(v[key])};
+      }
+      return v;
+    }
+    final source = [cropId, questionUid, problemNumber, label, rawPage, itemRegion1k,
+      setHeaderRawPage, setHeaderRegion1k, storageBucket, storageKey, setType, questionType,
+      stem, commonStem, rawChoices, pbFigureAssets, pbFigureLayout, pbCommonFigureLayout,
+      pbAllowObjective, pbAllowSubjective, pbAllowEssay, stagedChanges['blank_choice_labels'],
+      displayAnswer, answerKind, answerImageBucket, answerImagePath, answerRawPage, answerBbox1k,
+      primarySolutionKind, primarySolutionText, solutionFigureAssets, solutionSourceKind,
+      for (final s in solutionSegments) [s.rawPage, s.region1k],
+      sourceCorrection, scoreOnCard, protectAnswerKey];
+    return sha256.convert(utf8.encode(jsonEncode(sorted(source)))).toString();
+  }
+
+  static const renderFieldLabels = {
+    'problem_ok': '문항 카드', 'answer_ok': '정답', 'solution_ok': '해설 내용',
+    'fidelity_ok': '문항 원본 대조', 'figure_position_ok': '문항 그림 위치',
+    'solution_figures_ok': '해설 그림', 'solution_figure_position_ok': '해설 그림 위치',
+  };
+
+  bool get ownerReviewedRender {
+    final receipt = rawRenderChecks['owner_review'];
+    return receipt is Map && renderCheckedAt != null && !renderCheckStale &&
+        rawRenderChecks['checked_answer_solution'] == true && rawRenderChecks['answer_solution_error'] == null &&
+        receipt['card_signature'] == renderCardSignature && (receipt['fields'] is List);
+  }
+
+  Map<String, dynamic> get renderChecks {
+    if (!ownerReviewedRender) return rawRenderChecks;
+    final fields = rawRenderChecks['owner_review']['fields'] as List;
+    final checks = {...rawRenderChecks, for (final field in renderFieldLabels.keys.where(fields.contains)) field: true};
+    if (!renderFieldLabels.keys.any((key) => checks[key] == false)) {
+      checks.addAll({'issue_title': null, 'issue_detail': null, 'issue_kind': null, 'flagged_after_approval': false});
+    }
+    return checks;
+  }
+
+  // A missing card or a measurement outside tolerance must still be fixed.
+  bool get canAcceptRenderFinding => renderHasIssue && !isEngineHeld && !renderCheckStale &&
+      renderCheckedAt != null && rawRenderChecks['checked_problem'] == true &&
+      rawRenderChecks['checked_answer_solution'] == true && originalCompared &&
+      solutionCardError.isEmpty && !figureNeedsResize && !solutionFigureNeedsResize &&
+      renderFieldLabels.keys.any((key) => renderChecks[key] == false) &&
+      (rawRenderChecks['card_signature'] == null || rawRenderChecks['card_signature'] == renderCardSignature) &&
+      (rawRenderChecks['owner_review'] == null || ownerReviewedRender) &&
+      rawRenderChecks['issue_title'] != null;
   final DateTime? renderCheckedAt;
   final List<Map<String, dynamic>> draftProposals;
   final String mathStatus;
@@ -2303,6 +2361,7 @@ class TextbookProblemReviewItem {
       renderChecks['fidelity_ok'] == false ||
       renderChecks['figure_position_ok'] == false ||
       renderChecks['solution_figures_ok'] == false ||
+      renderChecks['solution_figure_position_ok'] == false ||
       figureNeedsResize;
 
   /// 준비됨을 막는 V2 렌더 이상(그림 크기 ±30% 와 해설 그림 포함)
@@ -2378,7 +2437,8 @@ class TextbookProblemReviewItem {
   }
 
   /// 해설·정답 카드가 바뀌었거나 아직 V2 렌더 검수를 안 한 문항
-  bool get needsRenderCheck => (renderCheckedAt == null || renderCheckStale) && (hasAiSolution || hasOriginalSolution);
+  bool get needsRenderCheck => (renderCheckedAt == null || renderCheckStale ||
+      (rawRenderChecks['owner_review'] != null && !ownerReviewedRender)) && (hasAiSolution || hasOriginalSolution);
 
   /// 학생에게 보여줄 해설 본문: 원본 해설이 있으면 원본, 없으면 AI 풀이
   String get primarySolutionText => hasOriginalSolution ? solutionTranscribed!.trim() : (aiSolution ?? '').trim();
@@ -2863,7 +2923,8 @@ class TextbookProblemReviewService {
 
   /// 렌더 검수에서 해설 카드가 원본 해설을 빠짐없이 옮겼는지 대조할 원본 해설 이미지(다음 단으로 이어진 부분 포함).
   /// 학생에게 원본 해설을 보여주는 문항만 보낸다. 못 찍으면 빈 값.
-  Future<Map<String, dynamic>> solutionOriginalJson(TextbookReviewUnitScope scope, TextbookProblemReviewItem it) async {
+  Future<Map<String, dynamic>> solutionOriginalJson(TextbookReviewUnitScope scope, TextbookProblemReviewItem it,
+      {String? answerSolutionUrl}) async {
     if (it.primarySolutionKind != 'textbook' || !it.canCropSolution) return const {};
     try {
       final stack = await _solutionImages.renderSolutionStack(
@@ -2874,7 +2935,45 @@ class TextbookProblemReviewService {
         segments: it.solutionSegments,
       );
       if (stack == null || stack.bytes.isEmpty) return const {};
-      return {'solution_original_image_base64': base64Encode(stack.bytes), 'solution_original_image_mime': 'image/png'};
+      final result = <String, dynamic>{
+        'solution_original_image_base64': base64Encode(stack.bytes), 'solution_original_image_mime': 'image/png',
+      };
+      if (answerSolutionUrl != null && answerSolutionUrl.isNotEmpty) {
+        // These are additional views of the exact two full images the operator sees.
+        final client = http.Client();
+        try {
+          final response = await client.send(http.Request('GET', Uri.parse(answerSolutionUrl))).timeout(const Duration(seconds: 12));
+          if (response.statusCode == 200) {
+            final bytes = BytesBuilder(copy: false);
+            bool inspectedHeader = false;
+            await for (final chunk in response.stream.timeout(const Duration(seconds: 12))) {
+              bytes.add(chunk);
+              if (bytes.length > 8000000) break;
+              if (!inspectedHeader && bytes.length >= 24) {
+                inspectedHeader = true;
+                final header = ByteData.sublistView(bytes.toBytes());
+                if (header.getUint32(0) != 0x89504e47 ||
+                    (stack.heightPx <= 2 * stack.widthPx && header.getUint32(20) <= 2 * header.getUint32(16))) {
+                  return result;
+                }
+              }
+            }
+            final card = bytes.takeBytes();
+            if (card.length >= 24 && card.length <= 8000000) {
+              final h = ByteData.sublistView(card);
+              if (h.getUint32(20) > 2 * h.getUint32(16) || stack.heightPx > 2 * stack.widthPx) {
+                result['solution_card_details'] = await compute(solutionReadingWindows, card);
+                result['solution_original_details'] = await compute(solutionReadingWindows, stack.bytes);
+              }
+            }
+          }
+        } catch (_) {
+          // Supplementary windows are optional. Always retain the full original.
+        } finally {
+          client.close();
+        }
+      }
+      return result;
     } catch (_) {
       return const {};
     }
@@ -3718,11 +3817,24 @@ class TextbookProblemReviewService {
         for (final p in await Future.wait(chunk.map((it) async {
           final url = urls[it.cropId] ?? '';
           if (url.isEmpty) return null;
+          // A problem-only verdict cannot replace a human decision about the solution card.
+          var solution = <String, dynamic>{};
+          if (it.rawRenderChecks['owner_review'] != null) {
+            await ensureSourcePdfs(scope, [it]);
+            final card = await renderAnswerSolutionCard(academyId: scope.academyId, item: it,
+                solutionText: it.primarySolutionText, solutionKind: it.primarySolutionKind);
+            if (card.isEmpty) return null;
+            solution = {'answer_solution_url': card, 'has_solution_figures': it.solutionFigureAssets.isNotEmpty,
+              ...await solutionOriginalJson(scope, it, answerSolutionUrl: card)};
+          }
           return <String, dynamic>{
             'crop_id': it.cropId,
+            'card_signature': it.renderCardSignature,
             'problem_url': url,
+            'figure_at_card_width': it.figureAtCardWidth,
             'solution_kind': it.primarySolutionKind,
             'is_fill_in_blank': it.isFillInBlank,
+            ...solution,
             ...await originalImagesJson(scope, it),
           };
         }))) {
@@ -3964,6 +4076,18 @@ class TextbookProblemReviewService {
       'p_quality_status': qualityStatus,
     });
     return [for (final x in (res is Map && res['changed'] is List ? res['changed'] as List : const [])) '$x'];
+  }
+
+  Future<void> acceptRenderFinding(TextbookReviewUnitScope scope, TextbookProblemReviewItem shown, String field) async {
+    final current = (await fetchUnitItems(scope)).singleWhere((it) => it.cropId == shown.cropId);
+    if (!current.canAcceptRenderFinding || current.renderCardSignature != shown.renderCardSignature ||
+        current.renderCheckedAt != shown.renderCheckedAt) {
+      throw StateError('카드 또는 검수 결과가 바뀌었습니다. 다시 열어 확인해 주세요.');
+    }
+    await _db.rpc('textbook_review_accept_render_finding', params: {
+      'p_crop_id': shown.cropId, 'p_checked_at': shown.renderCheckedAt!.toUtc().toIso8601String(),
+      'p_checks': shown.rawRenderChecks, 'p_card_signature': shown.renderCardSignature, 'p_field': field,
+    });
   }
 
   /// 교정 의견 처리. 교재 원본은 바꾸지 않는다. dismiss=false 면 교재 오류로 확인, true 면 교재 오류 아님으로 기각.

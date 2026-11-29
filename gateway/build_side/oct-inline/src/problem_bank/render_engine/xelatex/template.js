@@ -1,0 +1,8022 @@
+/**
+ * question data -> .tex source file content
+ *
+ * Two modes:
+ *   buildTexSource(question)         — single question (standalone, for PNG preview)
+ *   buildDocumentTexSource(questions) — full document (for PDF export)
+ *
+ * Strategy:
+ *   1. Parse [박스시작]/[박스끝] segments and detect <보기> boxes
+ *   2. Split text into Korean-text segments and non-Korean (math) segments
+ *   3. Korean segments → escapeLatexText
+ *   4. Math segments   → $\displaystyle ...$
+ *   5. Render boxes with tcolorbox, apply hanging indent via \leftskip
+ */
+
+import { resolveFigureLayout } from '../utils/figure_layout.js';
+import {
+  applyInlineAlignmentMarkers,
+  expandCasesEnvironmentToDisplayArray,
+  normalizeLineAlignValue,
+  splitBySpaceMarkers,
+  splitByUnderlineMarkers,
+  SPACE_MARKER_REGEX,
+} from '../utils/text.js';
+
+function measuredWrapMacroLines() {
+  return [
+    '\\newsavebox{\\YggWrapObjectBox}',
+    '\\newcount\\YggWrapLineCount',
+    '\\newcount\\YggWrapTextLineCount',
+    '\\newcount\\YggWrapClearCount',
+    '\\newdimen\\YggWrapObjectHeight',
+    '\\newcommand{\\YggWrapClearRemaining}[2]{%',
+    '  \\YggWrapClearCount=#1\\relax',
+    '  \\advance\\YggWrapClearCount by -#2\\relax',
+    '  \\ifnum\\YggWrapClearCount>0',
+    '    \\ifnum\\YggWrapClearCount>8 \\YggWrapClearCount=8\\fi',
+    '    \\loop\\ifnum\\YggWrapClearCount>0',
+    '      \\par\\noindent\\mbox{}%',
+    '      \\advance\\YggWrapClearCount by -1\\relax',
+    '    \\repeat',
+    '  \\fi',
+    '}',
+    '\\long\\def\\YggMeasuredWrapBegin#1#2#3#4{%',
+    '  \\par\\begingroup',
+    '  \\setlength{\\columnsep}{#4}%',
+    '  \\setlength{\\intextsep}{0pt}%',
+    '  \\sbox{\\YggWrapObjectBox}{\\begin{minipage}{#2}\\vspace{0pt}#3\\end{minipage}}%',
+    '  \\YggWrapObjectHeight=\\dimexpr\\ht\\YggWrapObjectBox+\\dp\\YggWrapObjectBox+0.35\\baselineskip\\relax',
+    '  \\YggWrapLineCount=0\\relax',
+    '  \\loop\\ifdim\\YggWrapObjectHeight>0pt',
+    '    \\advance\\YggWrapLineCount by 1\\relax',
+    '    \\advance\\YggWrapObjectHeight by -\\baselineskip',
+    '  \\repeat',
+    '  \\ifnum\\YggWrapLineCount<2 \\YggWrapLineCount=2\\fi',
+    '  \\begin{wrapfigure}[\\the\\YggWrapLineCount]{#1}{#2}',
+    '    \\vspace{-0.35\\baselineskip}',
+    '    \\usebox{\\YggWrapObjectBox}',
+    '    \\vspace{-0.15\\baselineskip}',
+    '  \\end{wrapfigure}',
+    '}',
+    '\\long\\def\\YggMeasuredWrapBeginFixed#1#2#3#4#5{%',
+    '  \\par\\begingroup',
+    '  \\setlength{\\columnsep}{#4}%',
+    '  \\setlength{\\intextsep}{0pt}%',
+    '  \\sbox{\\YggWrapObjectBox}{\\begin{minipage}{#2}\\vspace{0pt}#3\\end{minipage}}%',
+    '  \\YggWrapLineCount=#5\\relax',
+    '  \\ifnum\\YggWrapLineCount<2 \\YggWrapLineCount=2\\fi',
+    '  \\ifnum\\YggWrapLineCount>16 \\YggWrapLineCount=16\\fi',
+    '  \\begin{wrapfigure}[\\the\\YggWrapLineCount]{#1}{#2}',
+    '    \\vspace{-0.35\\baselineskip}',
+    '    \\usebox{\\YggWrapObjectBox}',
+    '    \\vspace{-0.15\\baselineskip}',
+    '  \\end{wrapfigure}',
+    '}',
+    '\\newcommand{\\YggMeasuredWrapEnd}[1]{%',
+    '  \\YggWrapClearRemaining{\\the\\YggWrapLineCount}{#1}%',
+    '  \\par\\endgroup',
+    '}',
+  ];
+}
+
+function tableColumnLengthLines() {
+  return [
+    ...Array.from({ length: 26 }, (_, i) => (
+      `\\newlength{\\tblcelwd${String.fromCharCode(0x41 + i)}}`
+    )),
+    // 수식 셀 자연 폭 측정용 임시 레지스터.
+    '\\newlength{\\YggCellNat}',
+  ];
+}
+
+function useLegacyInlineWrapMode() {
+  const mode = String(process.env.PB_XELATEX_INLINE_WRAP_MODE || '').trim().toLowerCase();
+  return mode === 'legacy' || mode === 'minipage';
+}
+
+// -----------------------------------------------------------------------------
+// LaTeX 제어문자 복구 (렌더 시점 safety net).
+//   VLM 경로에서 Gemini 가 \frac / \bullet / \vec / \t... 를 single-escape(\f ..)
+//   로 내보내면 JSON.parse 가 이를 제어문자(Form Feed / Backspace / Vertical Tab /
+//   Tab)로 "정상 해석" 해서 문자열에 박아버린다. 이 경우 기존 repairLatexBackslashes
+//   는 파싱 실패가 아니므로 호출되지 않아 복구 기회를 놓친다.
+//   - 1차 방어선: vlm/client.js 의 recoverMangledLatexControls (추출 시점)
+//   - 2차 방어선(여기): 이미 DB 에 박혀 저장된 기존 데이터도 LaTeX 로 흘러가기 전에
+//                       무조건 복구해서 "! Missing $ inserted" / "^^L rac{...}"
+//                       컴파일 실패를 막는다.
+//   Form Feed (\x0c) / Backspace (\x08) / VT (\x0b) 는 합법 LaTeX 본문에 등장할
+//   이유가 없으므로 무조건 \f / \b / \v 로 되돌린다. Tab (\x09) 은 tabular 사이
+//   공백으로 쓰이므로 "뒤에 영문자" 인 경우에만 \t<cmd> 로 복구.
+//   CR (\x0d) / LF (\x0a) 는 자연 줄바꿈으로도 쓰이므로 "뒤에 LaTeX 명령 이름 패턴
+//   (소문자 영문자들 + `\`/`{`/`^`/`_`)" 인 경우에만 \r<cmd> / \n<cmd> 로 복구.
+//   대표 사례: \right\} → JSON.parse → \x0dight\} → "l.120 ight\}$" 컴파일 실패.
+function sanitizeLatexControlChars(value) {
+  if (typeof value === 'string') {
+    const displayBlockLfToken = '__YGG_DISPLAY_MATH_BLOCK_LF__';
+    const displayBlockRe = /(\[(?:수식제시시작|수식제시줄시작|displaymath:start|displaymath-start|mathline:start|mathline-start)\])([\s\S]*?)(\[(?:수식제시끝|수식제시줄끝|displaymath:end|displaymath-end|mathline:end|mathline-end)\])/gi;
+    let s = value;
+    s = s.replace(displayBlockRe, (_match, start, body, end) => (
+      `${start}${String(body || '').replace(/\x0d?\x0a/g, displayBlockLfToken)}${end}`
+    ));
+    s = s.replace(/\x0c/g, '\\f');
+    s = s.replace(/\x08/g, '\\b');
+    s = s.replace(/\x0b/g, '\\v');
+    s = s.replace(/\x09(?=[A-Za-z])/g, '\\t');
+    s = s.replace(
+      /\x0a(?=(?:abla|atural|e(?:q|g)?|i|otin|u)(?![A-Za-z]))/g,
+      '\\n',
+    );
+    // terminator 는 LaTeX 명령 뒤에 자주 오는 문자들 전부 커버: \ {} () [] ^ _
+    // 과거 실수: ")" terminator 를 빠뜨려 "\right)" 가 "ight)" 로 깨져 재발한 적 있음.
+    s = s.replace(/\x0d(?=[a-z][a-zA-Z]*[\\{}()\[\]^_])/g, '\\r');
+    s = s.replace(/\x0a(?=[a-z][a-zA-Z]*[\\{}()\[\]^_])/g, '\\n');
+    s = s.replaceAll(displayBlockLfToken, '\n');
+    return s;
+  }
+  if (Array.isArray(value)) return value.map(sanitizeLatexControlChars);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const k of Object.keys(value)) {
+      out[k] = sanitizeLatexControlChars(value[k]);
+    }
+    return out;
+  }
+  return value;
+}
+
+// `[문단]` + 속성부 포함 변형 `[문단:가운데]`, `[문단:center]` 등을 모두 매칭.
+// 전처리 단계(applyInlineAlignmentMarkers)에서 이미 plain `[문단]` 으로 정규화되지만,
+// safety net 으로 속성 변형도 strip/split 대상에 포함해 속성이 LaTeX 본문에 새어
+// 나가지 않도록 한다.
+const PARAGRAPH_MARKER_RE = /\[문단(?::[^\]]*)?\]/g;
+const MATH_LINE_BREAK_MARKER_RE = /\[수식줄바꿈(?::([^\]]*))?\]/gi;
+const MATH_DISPLAY_LINE_MARKER_RE = /\[(?:수식제시|수식제시줄|displaymath|mathline)\]/gi;
+const MATH_DISPLAY_BLOCK_START_RE = /\[(?:수식제시시작|수식제시줄시작|displaymath:start|displaymath-start|mathline:start|mathline-start)\]/i;
+const MATH_DISPLAY_BLOCK_END_RE = /\[(?:수식제시끝|수식제시줄끝|displaymath:end|displaymath-end|mathline:end|mathline-end)\]/i;
+const BOX_ALIGN_MARKER_RE = /^\s*\[(?:정렬|align)\s*:\s*(왼쪽|좌측|left|가운데|중앙|center|오른쪽|우측|right)\]\s*$/i;
+const BOGI_MARKER_RE = /\[박스시작\]|\[박스끝\]/g;
+const BOX_PARAGRAPH_BREAK = '__PB_BOX_PARAGRAPH_BREAK__';
+const RIGHT_TAIL_MARKER = '[우측꼬리]';
+// 세트형 문제에서 추출기가 주입하는 하위문항 경계 표식. 라인 하나를 단독으로 차지한다.
+// 렌더러는 이 마커를 "소비" 하되 화면에는 표시하지 않고, 마커 사이에 수직 간격만 주입한다.
+const SUBQ_MARKER_LINE_RE = /^\s*\[\s*소문항\s*\d+\s*\]\s*$/;
+// 본문 그림 마커 정규식.
+//   - 기존 plain 마커: [그림], [도형], [도표]
+//   - HWPX binaryItemIDRef 를 보존한 토큰: [[PB_FIG_<itemID>]]
+//   두 형태 모두 하나의 "그림 한 장" 슬롯을 가리킨다.
+//   capture group 1: 값이 있으면 PB_FIG itemID, 없으면 plain 마커.
+const FIGURE_MARKER_RE = /\[\[PB_FIG_([^\]]+)\]\]|\[(?:그림|도형|도표)\]/g;
+
+function normalizeLiteralJsonNewlineText(input) {
+  const src = String(input || '');
+  if (!src.includes('\\n')) return src;
+  const preserves = [
+    /^abla(?![A-Za-z])/,
+    /^atural(?![A-Za-z])/,
+    /^e(?![A-Za-z])/,
+    /^eq(?![A-Za-z])/,
+    /^eg(?![A-Za-z])/,
+    /^i(?![A-Za-z])/,
+    /^ot(?:in)?(?![A-Za-z])/,
+    /^u(?![A-Za-z])/,
+    /^ew(?:command|length|page|line|theorem)\b/,
+    /^oindent\b/,
+    /^onumber\b/,
+    /^ormal(?:font|size)\b/,
+    /^obreakspace\b/,
+    /^ull\b/,
+  ];
+  let out = '';
+  for (let i = 0; i < src.length; i += 1) {
+    if (src[i] === '\\' && src[i + 1] === 'n') {
+      const rest = src.slice(i + 2);
+      if (preserves.some((re) => re.test(rest))) {
+        out += '\\n';
+      } else {
+        out += '\n';
+      }
+      i += 1;
+      continue;
+    }
+    out += src[i];
+  }
+  return out;
+}
+
+// tabular 셀을 안전한 수식/텍스트 모드로 변환.
+//   - "\text{...}" 셀: 그대로 (LaTeX 가 tabular 바깥 mode 에서도 문제없이 처리)
+//   - "$...$"   셀: 그대로
+//   - LaTeX 백슬래시 명령( \times, \frac, \pm, \leq ... ) 이 들어있는 셀: "$...$" 로 감싼다
+//   - 한글이 포함된 셀: "\text{...}" 로 감싼다 (tabular bare 한글은 XeTeX 에서도 안전하지만
+//     Math-ISH 주변 셀과 시각 정렬을 맞추기 위해 동일 처리).
+//   - 빈 셀 / 단순 숫자·기호 셀: 그대로 둠.
+function autoWrapTabularCells(rawTexBlock) {
+  return rawTexBlock.replace(/\\begin\{tabular\}(\{[^}]*\})([\s\S]*?)\\end\{tabular\}/g, (_, colSpec, body) => {
+    body = normalizeLiteralJsonNewlineText(body);
+    const rows = body.split(/\\\\/); // 행 구분은 \\ (LaTeX)
+    const patchedRows = rows.map((row) => {
+      // tabular 맨 끝의 공백/개행 row 는 그대로.
+      if (!row.trim()) return row;
+      // \hline / \cline 같은 tabular 행 규칙은 셀 내용으로 감싸지 않는다.
+      if (/^\s*(?:(?:\\hline|\\cline\s*\{\s*\d+\s*-\s*\d+\s*\})\s*)+$/.test(row)) return row;
+      const cells = splitTabularRowCells(row);
+      const patchedCells = cells.map((cellRaw) => {
+        // 셀 앞뒤 공백/개행은 보존.
+        const leading = cellRaw.match(/^\s*/)[0];
+        const trailing = cellRaw.match(/\s*$/)[0];
+        let inner = cellRaw.slice(leading.length, cellRaw.length - trailing.length);
+
+        // 행 처음 셀 앞에 \hline / \cline 이 붙어 있을 수 있음 → 분리 보존.
+        // 특히 `\\ ... \\cline{2-3}\n & ...` 형태의 \cline 을 수식 셀로
+        // 감싸면 alignment 전용 \omit 이 parbox 안에 들어가 XeLaTeX가 실패한다.
+        const ruleMatch = inner.match(
+          /^((?:(?:\\hline|\\cline\s*\{\s*\d+\s*-\s*\d+\s*\})\s*)+)([\s\S]*)$/,
+        );
+        let rulePrefix = '';
+        if (ruleMatch) {
+          rulePrefix = ruleMatch[1];
+          inner = ruleMatch[2];
+        }
+
+        if (!inner.trim()) return leading + rulePrefix + inner + trailing;
+        // \multicolumn must remain a top-level tabular command. Wrapping it in
+        // $...$ or \text{...} turns the underlying \omit into invalid TeX.
+        if (/^\s*\\multicolumn\s*\{/.test(inner)) {
+          return leading + rulePrefix + inner + trailing;
+        }
+
+        // 이미 $...$ 혹은 \text{...} 로 감싸진 셀: 그대로.
+        if (/^\s*\$[\s\S]*\$\s*$/.test(inner)) return leading + rulePrefix + inner + trailing;
+        if (/^\s*\\text\{[\s\S]*\}\s*$/.test(inner)) return leading + rulePrefix + inner + trailing;
+
+        const hasLatexCmd = /\\[a-zA-Z]+/.test(inner);
+        // 한글 음절(가-힣)뿐 아니라 호환 자모(ㄱ,ㄴ,...)·옛한글 자모 영역까지 포함해
+        //   "(ㄱ)~(ㅂ)" 같은 셀이 수식 모드($...$)로 감싸져 글리프가 사라지는 것을 막는다.
+        const hasHangul = /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F가-힣]/.test(inner);
+        // 한글이 섞여 있으면 LaTeX 명령이 같이 있어도 텍스트 모드로 처리해야 한글이 보인다.
+        if (hasHangul) return leading + rulePrefix + `\\text{${inner.trim()}}` + trailing;
+        if (hasLatexCmd) return leading + rulePrefix + `$${inner.trim()}$` + trailing;
+        // 나머지(숫자/영문 알파벳/+,- 등 단순 기호) 도 수식 모드로 감싼다 → 서체 일관성.
+        return leading + rulePrefix + `$${inner.trim()}$` + trailing;
+      });
+      return patchedCells.join('&');
+    });
+    return `\\begin{tabular}${colSpec}${patchedRows.join('\\\\')}\\end{tabular}`;
+  });
+}
+
+function splitTabularRowCells(row) {
+  // '&' 로 분리하되 중괄호 깊이를 추적해 \text{a & b} 같은 내부 & 는 분리하지 않는다.
+  // \{ \} 는 리터럴 중괄호라 깊이에 넣지 않는다. 넣으면 그 행의 열 구분자가
+  // 칸 내용으로 남아 \settowidth 안에서 "Misplaced alignment tab character &" 가 난다.
+  const cells = [];
+  let depth = 0;
+  let buf = '';
+  for (let i = 0; i < row.length; i += 1) {
+    const ch = row[i];
+    if (ch === '\\') {
+      const next = row[i + 1];
+      if (next === '\\' || next === '{' || next === '}') {
+        buf += ch + next;
+        i += 1;
+        continue;
+      }
+    }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') depth = Math.max(0, depth - 1);
+    if (ch === '&' && depth === 0) {
+      cells.push(buf);
+      buf = '';
+    } else {
+      buf += ch;
+    }
+  }
+  cells.push(buf);
+  return cells;
+}
+
+const BOX_START_RE = /\[박스시작\]/;
+const BOX_END_RE = /\[박스끝\]/;
+// VLM 추출 경로에서 넣는 "보기" 박스 경계 마커. 기존 HWPX 파이프라인은 `<보기>` 기호가 있는
+// [박스시작]...[박스끝] 을 bogi 로 분류하지만, VLM 경로는 [보기시작]/[보기끝] 한 쌍으로
+// 내려보낸다. 전처리 단계에서 [박스시작]+<보기>/[박스끝] 로 정규화해 기존 분기를 재사용한다.
+const BOGI_MARKER_START_RE = /\[보기시작\]/g;
+const BOGI_MARKER_END_RE = /\[보기끝\]/g;
+// VLM 추출 경로에서 넣는 "이미 LaTeX tabular 로 재현된 표" 경계 마커.
+// parseStemSegments 가 이 마커를 만나면 사이 내용을 그대로 raw LaTeX 블록으로 내보낸다.
+const RAW_TABLE_START_RE = /\[표시작\]/;
+const RAW_TABLE_END_RE = /\[표끝\]/;
+const BOGI_RE = /<\s*보\s*기\s*>/;
+// 원문자(동그라미) 라벨: 동그라미 한글 ㉠–㉭(U+3260–U+326D), 동그라미 숫자 ①–⑳.
+// 조건제시박스에서 `㉠ y=...` 처럼 항목 머리표로 자주 쓰인다. 라벨 뒤 공백이 있어야 항목으로 인식.
+const BOGI_ITEM_SPLIT_RE =
+  /(?=(?:[ㄱ-ㅎ]\.\s*|(?:\(|（)\s*[ㄱ-ㅎ가나다라마바사아자차카타파하]\s*(?:\)|）)\s*|[\u3260-\u326D\u2460-\u2473]\s+))/;
+const BOGI_ITEM_RE =
+  /^(?:([ㄱ-ㅎ])\.\s*|(?:\(|（)\s*([ㄱ-ㅎ가나다라마바사아자차카타파하]|\d{1,2})\s*(?:\)|）)\s*|([\u3260-\u326D\u2460-\u2473])\s+)/;
+
+function bogiLabelTextFromMatch(match) {
+  if (!match) return '';
+  // match[3] = 원문자(㉠/①…) 라벨. 장식 없이 글자 그대로 라벨로 사용.
+  if (match[3]) return match[3];
+  const label = match[1] || match[2] || '';
+  return match[1] ? `${label}.` : `(${label})`;
+}
+
+function stripMarkers(text) {
+  return String(text || '')
+    .replace(PARAGRAPH_MARKER_RE, ' ')
+    .replace(MATH_LINE_BREAK_MARKER_RE, ' ')
+    .replace(MATH_DISPLAY_LINE_MARKER_RE, ' ')
+    .replace(MATH_DISPLAY_BLOCK_START_RE, ' ')
+    .replace(MATH_DISPLAY_BLOCK_END_RE, ' ')
+    .replace(BOGI_MARKER_RE, '');
+}
+
+// 방어적 전처리: 외부에서 흘러들어온 MathJax 스타일 수식 구분자(\(...\), \[...\], $...$, $$...$$)
+// 를 모두 "구분자만 벗기고 내부 내용은 그대로" 남긴다.
+//
+// 배경: 이 렌더러의 smartTexLine 은 한국어가 아닌 모든 연속 구간을 자동으로
+//   $\displaystyle ...$ 로 감싼다. 그래서 stem/choice 본문에 이미 $...$ 나 \(...\)
+//   가 들어 있으면 이중 감싸기가 발생해 xelatex 에서 "Bad math environment" 로 실패한다.
+//   DB 에 들어오는 정상 경로(HWPX 추출기)는 구분자 없이 raw LaTeX 명령만 남기므로
+//   이 전처리는 "그 규약을 지키지 않은 입력을 한 번 정리" 하는 역할.
+function stripMathDelimiters(text) {
+  let s = String(text || '');
+  if (!s) return s;
+  // "\\(" → "\(" / "\\[" → "\[" (오탈자 방어)
+  s = s.replace(/\\\\\(/g, '\\(').replace(/\\\\\)/g, '\\)');
+  s = s.replace(/\\\\\[/g, '\\[').replace(/\\\\\]/g, '\\]');
+  // \[...\] → inner / \(...\) → inner
+  s = s.replace(/\\\[([\s\S]*?)\\\]/g, (_, inner) => inner);
+  s = s.replace(/\\\(([\s\S]*?)\\\)/g, (_, inner) => inner);
+  // $$...$$ → inner / $...$ → inner (개행 미포함, 너무 긴 매치 방지)
+  s = s.replace(/\$\$([\s\S]*?)\$\$/g, (_, inner) => inner);
+  s = s.replace(/\$([^$\n]+?)\$/g, (_, inner) => inner);
+  return s;
+}
+
+function escapeLatexText(text) {
+  return String(text || '')
+    .replace(/\\/g, '\x00BK\x00')
+    .replace(/[&%$#_{}]/g, (ch) => `\\${ch}`)
+    .replace(/~/g, '\\textasciitilde{}')
+    .replace(/\^/g, '\\textasciicircum{}')
+    .replace(/\x00BK\x00/g, '\\textbackslash{}');
+}
+
+/**
+ * Korean segment regex — MUST start with a Hangul syllable.
+ * Then continues through Hangul + whitespace + common Korean punctuation.
+ * Standalone spaces/commas between non-Korean chars do NOT match,
+ * so "x = 6, y = -2" stays as one contiguous math segment.
+ */
+const KOREAN_SEG_RE =
+  /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F가-힣][\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F가-힣\s,.\u3001\u3002?!:;·…\u00B7]*/g;
+
+function wrapHangulRunsForMath(input) {
+  return String(input || '').replace(KOREAN_SEG_RE, (match) => `\\text{${escapeLatexText(match)}}`);
+}
+
+/**
+ * 수식 명령(\xrightarrow, \overset 등) 인자 안의 한글을 \text{}로 감싼다.
+ * `\xrightarrow{(가)}` 라벨의 한글이 KOREAN_SEG_RE 분할로 떨어져 나가
+ * `\xrightarrow{($가$...)}` 같은 깨진 LaTeX 가 생성되는 것을 방지한다.
+ */
+const MATH_LABEL_COMMAND_RE =
+  /^\\(xrightarrow|xleftarrow|xRightarrow|xLeftarrow|xrightleftharpoons|xleftrightarrow|overset|underset|stackrel)(?![A-Za-z])/;
+const HANGUL_RUN_RE = /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F가-힣]+/g;
+
+function wrapKoreanRunsInLabelArg(content) {
+  if (!/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F가-힣]/.test(content)) return content;
+  return content.replace(HANGUL_RUN_RE, (run) => `\\text{${escapeLatexText(run)}}`);
+}
+
+function wrapKoreanInMathLabelArgs(input) {
+  const source = String(input || '');
+  if (!/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F가-힣]/.test(source)) return source;
+  if (!source.includes('\\')) return source;
+
+  let out = '';
+  let i = 0;
+  while (i < source.length) {
+    const m = source.slice(i).match(MATH_LABEL_COMMAND_RE);
+    if (!m) {
+      out += source[i];
+      i += 1;
+      continue;
+    }
+    out += m[0];
+    i += m[0].length;
+
+    let argsConsumed = 0;
+    while (argsConsumed < 2 && i < source.length) {
+      let j = i;
+      while (j < source.length && /\s/.test(source[j])) j += 1;
+      const open = source[j];
+      if (open !== '{' && open !== '[') break;
+      const close = open === '{' ? '}' : ']';
+      let depth = 0;
+      let k = j;
+      let end = -1;
+      while (k < source.length) {
+        const ch = source[k];
+        if (ch === '\\') {
+          k += 2;
+          continue;
+        }
+        if (ch === open) depth += 1;
+        else if (ch === close) {
+          depth -= 1;
+          if (depth === 0) {
+            end = k;
+            break;
+          }
+        }
+        k += 1;
+      }
+      if (end < 0) break;
+      out += source.slice(i, j);
+      out += open + wrapKoreanRunsInLabelArg(source.slice(j + 1, end)) + close;
+      i = end + 1;
+      argsConsumed += 1;
+    }
+  }
+  return out;
+}
+
+function firstUnmatchedRightParenDelimiter(source) {
+  const src = String(source || '');
+  const re = /\\(left|right)\s*([()])/g;
+  let depth = 0;
+  let match;
+  while ((match = re.exec(src)) !== null) {
+    const [, side, delim] = match;
+    if (side === 'left' && delim === '(') {
+      depth += 1;
+      continue;
+    }
+    if (side === 'right' && delim === ')') {
+      if (depth === 0) return { index: match.index, length: match[0].length };
+      depth -= 1;
+    }
+  }
+  return null;
+}
+
+function downgradeKoreanSplitLeftRightParens(parts) {
+  if (!Array.isArray(parts) || parts.length < 3) return parts;
+  for (let i = 0; i + 2 < parts.length; i += 1) {
+    const leftSeg = parts[i];
+    const textSeg = parts[i + 1];
+    const rightSeg = parts[i + 2];
+    if (leftSeg?.type !== 'math' || textSeg?.type !== 'text' || rightSeg?.type !== 'math') {
+      continue;
+    }
+    const leftMatch = String(leftSeg.value || '').match(/\\left\s*\((\s*)$/);
+    if (!leftMatch) continue;
+    const right = firstUnmatchedRightParenDelimiter(rightSeg.value);
+    if (!right) continue;
+
+    // A Korean text segment can split `\left( 단, ... \right)` into separate
+    // math modes. Only that compile-failing boundary case is downgraded.
+    leftSeg.value = String(leftSeg.value || '').replace(/\\left\s*\((\s*)$/, `($1`);
+    rightSeg.value =
+      String(rightSeg.value || '').slice(0, right.index) +
+      ')' +
+      String(rightSeg.value || '').slice(right.index + right.length);
+  }
+  return parts;
+}
+
+function buildEquationLookup(equations) {
+  if (!Array.isArray(equations) || equations.length === 0) return [];
+  return equations
+    .filter((eq) => eq?.latex && (eq.raw || eq.latex))
+    .map((eq) => ({ raw: String(eq.raw || eq.latex), latex: String(eq.latex) }))
+    .sort((a, b) => b.raw.length - a.raw.length);
+}
+
+function applyEquationLookup(mathContent, lookup) {
+  if (lookup.length === 0) return mathContent;
+  let result = mathContent;
+  for (const { raw, latex } of lookup) {
+    if (raw === latex) continue;
+    if (!result.includes(raw)) continue;
+    if (latex === `\\${raw}` && result.includes(latex)) continue;
+    const escaped = raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(?<!\\\\)${escaped}`, 'g');
+    result = result.replace(re, latex);
+  }
+  return result;
+}
+
+function splitMathAtTopLevelCommaSpace(math) {
+  const chunks = [];
+  let start = 0;
+  let depth = 0;
+  for (let i = 0; i < math.length; i++) {
+    const ch = math[i];
+    // \left ... \right 는 논리적 괄호 쌍이므로 depth 로 추적.
+    if (ch === '\\') {
+      if (math.startsWith('\\left', i)) {
+        depth += 1;
+        i += 4;
+        continue;
+      }
+      if (math.startsWith('\\right', i)) {
+        depth = Math.max(0, depth - 1);
+        i += 5;
+        continue;
+      }
+      // 백슬래시만 건너뛰면 `\, ` 의 쉼표가 목록 구분자로 오인되어
+      // `$A_k \$` 처럼 닫는 $ 가 이스케이프되고 문서 컴파일이 실패한다.
+      const next = math[i + 1];
+      if (next && /[A-Za-z]/.test(next)) {
+        i += 1;
+        while (i + 1 < math.length && /[A-Za-z]/.test(math[i + 1])) i += 1;
+      } else if (next) {
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === '{' || ch === '(' || ch === '[') depth += 1;
+    else if (ch === '}' || ch === ')' || ch === ']') depth = Math.max(0, depth - 1);
+    else if (depth === 0 && ch === ',' && i + 1 < math.length && /\s/.test(math[i + 1])) {
+      const piece = math.substring(start, i).trim();
+      if (piece) chunks.push(piece);
+      let j = i + 1;
+      while (j < math.length && /\s/.test(math[j])) j += 1;
+      start = j;
+      i = j - 1;
+    }
+  }
+  const tail = math.substring(start).trim();
+  if (tail) chunks.push(tail);
+  if (chunks.length === 0) chunks.push(math);
+  return chunks;
+}
+
+function normalizeCompactFractionCommands(input) {
+  let out = String(input || '');
+  for (let i = 0; i < 4; i += 1) {
+    const next = out
+      .replace(
+        /\\(?:dfrac|tfrac|frac)\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g,
+        (_, a, b) => `\\frac{${String(a).trim()}}{${String(b).trim()}}`,
+      )
+      .replace(
+        /\\(?:dfrac|tfrac|frac)\s*\{([^{}]+)\}\s*([A-Za-z0-9])/g,
+        (_, a, b) => `\\frac{${String(a).trim()}}{${b}}`,
+      )
+      .replace(
+        /\\(?:dfrac|tfrac|frac)\s*([A-Za-z0-9])\s*\{([^{}]+)\}/g,
+        (_, a, b) => `\\frac{${a}}{${String(b).trim()}}`,
+      )
+      .replace(
+        /\\(?:dfrac|tfrac|frac)\s*([A-Za-z0-9])\s*([A-Za-z0-9])/g,
+        (_, a, b) => `\\frac{${a}}{${b}}`,
+      );
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
+function stripLatexTextWrappers(input) {
+  let out = String(input || '');
+  for (let i = 0; i < 6; i += 1) {
+    const next = out
+      .replace(/\\(?:text|mathrm)\s*\{([^{}]*)\}/g, '$1')
+      .replace(/\\textstyle\b/g, '')
+      .replace(/\\displaystyle\b/g, '');
+    if (next === out) break;
+    out = next;
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+function findMatchingCurlyBrace(src, openIdx) {
+  if (src[openIdx] !== '{') return -1;
+  let depth = 0;
+  for (let i = openIdx; i < src.length; i += 1) {
+    const ch = src[i];
+    if (ch === '\\') {
+      i += 1;
+      continue;
+    }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+function isFractionOnlySqrtArgument(arg) {
+  const body = String(arg || '').trim().replace(/^\\displaystyle\s+/, '');
+  return /^\\(?:dfrac|frac|tfrac)\s*\{[\s\S]*\}\s*\{[\s\S]*\}$/.test(body);
+}
+
+function padSqrtFractionContent(math) {
+  const src = String(math || '');
+  if (!src.includes('\\sqrt')) return src;
+  let out = '';
+  let pos = 0;
+
+  while (pos < src.length) {
+    const idx = src.indexOf('\\sqrt', pos);
+    if (idx < 0) {
+      out += src.slice(pos);
+      break;
+    }
+    out += src.slice(pos, idx);
+    let cursor = idx + '\\sqrt'.length;
+    while (cursor < src.length && /\s/.test(src[cursor])) cursor += 1;
+    // n-th roots have separate visual constraints; leave them unchanged for now.
+    if (src[cursor] === '[') {
+      out += src.slice(idx, cursor + 1);
+      pos = cursor + 1;
+      continue;
+    }
+    if (src[cursor] !== '{') {
+      out += src.slice(idx, cursor);
+      pos = cursor;
+      continue;
+    }
+    const close = findMatchingCurlyBrace(src, cursor);
+    if (close < 0) {
+      out += src.slice(idx);
+      break;
+    }
+    const inner = src.slice(cursor + 1, close);
+    if (isFractionOnlySqrtArgument(inner)) {
+      const normalizedInner = inner.trim().replace(/^\\displaystyle\s+/, '');
+      out += `\\mtsqrtpad{${normalizedInner}}`;
+    } else {
+      out += src.slice(idx, close + 1);
+    }
+    pos = close + 1;
+  }
+  return out;
+}
+
+function findTopLevelSetBar(body) {
+  let braceDepth = 0;
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  for (let i = 0; i < body.length; i += 1) {
+    const ch = body[i];
+    if (ch === '\\') {
+      const command = body.slice(i).match(/^\\[A-Za-z]+/);
+      if (command) {
+        i += command[0].length - 1;
+        continue;
+      }
+      i += 1;
+      continue;
+    }
+    if (ch === '{') braceDepth += 1;
+    else if (ch === '}') braceDepth = Math.max(0, braceDepth - 1);
+    else if (ch === '(') parenDepth += 1;
+    else if (ch === ')') parenDepth = Math.max(0, parenDepth - 1);
+    else if (ch === '[') bracketDepth += 1;
+    else if (ch === ']') bracketDepth = Math.max(0, bracketDepth - 1);
+    else if (ch === '|' && braceDepth === 0 && parenDepth === 0 && bracketDepth === 0) {
+      if (/\\middle\s*$/.test(body.slice(0, i))) continue;
+      return i;
+    }
+  }
+  return -1;
+}
+
+function normalizeSetBuilderBars(math) {
+  const src = String(math || '');
+  if (!src.includes('\\{') || !src.includes('|') || !src.includes('\\}')) return src;
+  let out = '';
+  let cursor = 0;
+  while (cursor < src.length) {
+    const start = src.indexOf('\\{', cursor);
+    if (start < 0) {
+      out += src.slice(cursor);
+      break;
+    }
+    out += src.slice(cursor, start);
+    if (/\\(?:left|right)\s*$/.test(src.slice(0, start))) {
+      out += '\\{';
+      cursor = start + 2;
+      continue;
+    }
+    let pos = start + 2;
+    let nested = 0;
+    let end = -1;
+    while (pos < src.length) {
+      if (src.startsWith('\\{', pos)) {
+        nested += 1;
+        pos += 2;
+        continue;
+      }
+      if (src.startsWith('\\}', pos)) {
+        if (nested === 0) {
+          end = pos;
+          break;
+        }
+        nested -= 1;
+        pos += 2;
+        continue;
+      }
+      pos += 1;
+    }
+    if (end < 0) {
+      out += src.slice(start);
+      break;
+    }
+    const body = src.slice(start + 2, end);
+    const bar = findTopLevelSetBar(body);
+    if (bar < 0) {
+      out += src.slice(start, end + 2);
+    } else {
+      const left = body.slice(0, bar).trim();
+      const right = body.slice(bar + 1).trim();
+      if (left && right) {
+        out += `\\YggSetBuilder{${wrapHangulRunsForMath(left)}}{${wrapHangulRunsForMath(right)}}`;
+      } else {
+        out += src.slice(start, end + 2);
+      }
+    }
+    cursor = end + 2;
+  }
+  return out;
+}
+
+function normalizeMathSegment(mathContent) {
+  let out = String(mathContent || '');
+
+  out = out.replace(/×/g, '\\times');
+  out = out.replace(/÷/g, '\\div');
+  out = out.replace(/(?<!\\)%/g, '\\%');
+  // VLM/answer text may save Celsius as "\circC". TeX reads that as one
+  // undefined command (\circC), so separate the unit letter before compile.
+  out = out.replace(/℃/g, '^{\\circ}C');
+  out = out.replace(/\\circ(?=[CFKcfk]\b)/g, '\\circ ');
+  out = out.replace(/\\pi(?=(?:cm|mm|m|km|g|kg)\b)/g, '\\pi ');
+  out = normalizeCompactFractionCommands(out);
+  // Some extracted box/display lines carry a LaTeX line-break marker at the
+  // very end of a standalone math segment. Once wrapped as "$...$", that
+  // becomes "$... \\$" and XeLaTeX fails with "There's no line here to end".
+  // Keep internal row breaks intact; only trim orphaned final breaks.
+  out = out.replace(/(?:\\\\\s*)+$/g, '');
+
+  // 분수 크기 일관성: \frac 은 주변 math style(text/display) 에 따라 크기가 바뀐다.
+  //   본문은 $\displaystyle ...$ 로 감싸지만, 중첩 분수(분자/분모 안의 \frac)는
+  //   자동으로 \textstyle 로 축소되어 '큰 분수 안의 작은 분수' 가 생긴다.
+  //   → \dfrac 은 어느 컨텍스트에서도 강제 displaystyle 이므로 모든 \frac 을 \dfrac 로 통일.
+  //   이미 \dfrac 또는 \tfrac 로 명시된 경우는 건드리지 않는다.
+  out = out.replace(/\\frac(?![a-zA-Z])/g, '\\dfrac');
+
+  // 지수 자리에 들어간 빈칸은 일반 답안 빈칸보다 작은 정사각형으로 렌더링.
+  out = out.replace(/\^\s*\{\s*box\s*\{\s*~~\s*\}\s*\}/gi, '^{\\mtexponentemptybox{}}');
+  out = out.replace(/\^\s*\{\s*box\s*\{\s*\}\s*\}/gi, '^{\\mtexponentemptybox{}}');
+  out = out.replace(/\^\s*box\s*\{\s*~~\s*\}/gi, '^{\\mtexponentemptybox{}}');
+  out = out.replace(/\^\s*box\s*\{\s*\}/gi, '^{\\mtexponentemptybox{}}');
+  out = out.replace(/\^\s*\{\s*\\square\s*\}/g, '^{\\mtexponentemptybox{}}');
+  out = out.replace(/\^\s*\\square(?!\s*[A-Za-z가-힣])(?![a-zA-Z])/g, '^{\\mtexponentemptybox{}}');
+
+  // box{~~} (빈 박스) → 정사각형 빈칸 네모.
+  out = out.replace(/\[(?:BOX|box|blank|빈칸|네모)\]/g, '\\mtemptybox{}');
+  out = out.replace(/\bBOX\b/g, '\\mtemptybox{}');
+  out = out.replace(/(?<![\\A-Za-z])box\s*\{\s*(?:~~)?\s*\}/gi, '\\mtemptybox{}');
+  // □ABFE / □CDEF 처럼 도형 이름 앞의 사각형 기호는 빈칸이 아니라 \square 로 유지.
+  // 도형 이름은 \text{ABCD} 처럼 서체 매크로로 감싸져 들어오는 경우가 대부분이다.
+  out = out.replace(/[□▢◻](?=\s*(?:[A-Z]{2,}|\\(?:text|mathrm|mathit|mathsf|mbox|rm)\s*\{\s*[A-Z]))/g, '\\square ');
+  out = out.replace(/[□▢◻]/g, '\\mtemptybox{}');
+  // \square ABCD / \square \text{ABCD} 처럼 도형 이름 앞에 붙은 사각형 기호는
+  // 빈칸이 아니라 "사각형 ABCD" 를 뜻하는 도형 기호이므로 정사각형으로 렌더한다.
+  // 이 단계에서는 \text{ABCD} 가 이미 protectLatexTextBlocks 의 센티널로 치환돼 있으므로
+  // 센티널도 도형 이름으로 인정해야 한다.
+  out = out.replace(
+    /\\square(?![a-zA-Z])\s*(?=[A-Za-z가-힣]|\u0000LATEXTEXT|\\(?:text|mathrm|mathit|mathsf|mbox|rm)\s*\{)/g,
+    '\\mtshapesquare{}',
+  );
+  out = out.replace(/\\square(?![a-zA-Z])/g, '\\mtemptybox{}');
+  // ◆ x^2 같은 마름모 라벨 뒤 일반 공백은 math mode 에서 사라진다.
+  // 라벨 기호 뒤의 추출 공백은 수식 공백 명령으로 고정해 보이게 유지한다.
+  out = out.replace(/([◆◇⬦⬥⋄])\s+/g, '\\text{$1}\\;');
+  out = out.replace(/\\(?:diamond|lozenge|blacklozenge)(?![A-Za-z])\s+/g, (m) => `${m.trim()}\\;`);
+  // ① 7처럼 박스 안에서 동그라미 번호 바로 뒤에 숫자/수식이 오면 해당 조각이
+  // math mode 로 감싸져 일반 공백이 사라진다. 라벨 뒤 공백을 명시적 수식 공백으로 고정.
+  out = out.replace(/([①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳])\s+(?=[+\-−]?\d|\\(?:d?frac|text)(?![A-Za-z]))/g, '$1\\;');
+  // 원문자 범위 표기 "㉠~㉧" 의 물결(~)은 math mode 에서 공백으로 사라지므로 ∼(\sim) 으로 고정.
+  out = out.replace(/([\u3260-\u326D\u2460-\u2473])\s*~\s*([\u3260-\u326D\u2460-\u2473])/g, '$1\\sim $2');
+  // 동그라미 한글(㉠–㉭)·동그라미 숫자(①–⑳) 는 수식 폰트에 글리프가 없어 math mode 로 들어가면
+  // 서버 PDF 에서 통째로 누락된다(본문 폰트엔 글리프 존재). \text{} 로 감싸 본문 폰트로 강제 출력.
+  out = out.replace(/[\u3260-\u326D\u2460-\u2473]/g, (ch) => `\\text{${ch}}`);
+  // DB 에 이미 들어가 있는 \boxed{\phantom{...}} 또는 \boxed{~~} 형태도 정사각형 빈칸 네모로 치환.
+  out = out.replace(/\\boxed\s*\{\s*\\phantom\s*\{[^}]*\}\s*\}/g, '\\mtemptybox{}');
+  out = out.replace(/\\boxed\s*\{\s*(?:~+|\s*)\s*\}/g, '\\mtemptybox{}');
+  // VLM 추출에서 \times·\div 등 연산자 매크로가 box{} placeholder 와 공백 없이 붙어
+  //   \timesbox{(나)} 처럼 미정의 제어열이 되는 경우가 있다. 분리해 placeholder 변환이
+  //   되도록 연산자 매크로 뒤에 공백을 넣어 box{} 를 노출시킨다.
+  out = out.replace(/\\(times|div|cdot|pm|mp|ast|star|circ|bullet)box\{/g, '\\$1 box{');
+  // box{X} (내용이 있는 박스) → \boxed{X}. 한글 라벨이 들어간 box{(가)}류는
+  // math mode 안에서 한글이 깨지지 않도록 \text{}로 감싼다.
+  out = out.replace(/(?<![\\A-Za-z])box\{([^}]+)\}/g, (_match, inner) => {
+    const content = String(inner || '');
+    if (/^\s*(?:\(|（)\s*[ㄱ-ㅎ가나다라마바사아자차카타파하]\s*(?:\)|）)\s*$/.test(content)) {
+      return `\\boxed{\\text{\\hspace{0.5em}${escapeLatexText(content.trim())}\\hspace{0.5em}}}`;
+    }
+    if (/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F가-힣]/.test(content)) {
+      return `\\boxed{\\text{${escapeLatexText(content)}}}`;
+    }
+    return `\\boxed{${content}}`;
+  });
+  out = out.replace(/\\mtexponentempty\\mtemptybox\{\}/g, '\\mtexponentemptybox{}');
+
+  // 한국식 평행기호: slash 두 개를 쓰되 줄 높이에 영향을 주지 않게 격리한다.
+  out = out.replace(/∥/g, '\\mtparallel{}');
+  out = out.replace(/\\parallel(?![a-zA-Z])/g, '\\mtparallel{}');
+
+  out = out.replace(/\\left\s*\{/g, '\\left\\{');
+  out = out.replace(/\\left\s*\}/g, '\\left\\}');
+  out = out.replace(/\\right\s*\{/g, '\\right\\{');
+  out = out.replace(/\\right\s*\}/g, '\\right\\}');
+
+  out = out.replace(/\\left\s+([()\[\]|.])/g, '\\left$1');
+  out = out.replace(/\\right\s+([()\[\]|.])/g, '\\right$1');
+
+  out = out.replace(/\\left\s+\\([a-zA-Z]+)/g, '\\left\\\\$1');
+  out = out.replace(/\\right\s+\\([a-zA-Z]+)/g, '\\right\\\\$1');
+
+  out = normalizeSetBuilderBars(out);
+
+  out = out.replace(/\\left\|/g, '\\left|\\,');
+  out = out.replace(/\\right\|/g, '\\,\\right|');
+  out = out.replace(/(?<!\\left|\\right)\|([^|]+)\|/g, '\\left|\\,$1\\,\\right|');
+  out = out.replace(
+    /\\left\s*(?:\\\{|\\lbrace)\s*\\begin\{array\}\{[^}]*\}([\s\S]*?)\\end\{array\}\s*\\right\s*\./g,
+    (_, body) => `\\begin{cases}${body}\\end{cases}`,
+  );
+  out = expandCasesEnvironmentToDisplayArray(out, {
+    thinBrace: true,
+    braceXScale: 0.58,
+    braceYScale: 0.76,
+    braceGap: '\\hspace{0.33em}',
+    rowGap: '0em',
+    // v98: cases 의 행간을 50% 더 넓힘 (이전 0.88 → 1.32).
+    arrayStretch: '1.32',
+    wrapCaseConditionCells: true,
+  });
+  out = padSqrtFractionContent(out);
+
+  return out;
+}
+
+function shouldSymmetrizeTallMathChunk(mathContent) {
+  const src = String(mathContent || '');
+  if (!src || src.includes('\\mtsymmathbox')) return false;
+  // 큰 수식(분수/극한/시그마/적분/루트/array/큰 집합 묶음 등)이 inline math 에
+  // 들어가면 자연 ht/dp 가 비대칭이라 줄 위/아래 간격이 어긋난다. 해당 chunk 를
+  // `\mtsymmathbox` 로 감싸 math axis 중심으로 ht=dp 정규화한다.
+  // `\b` 는 `_` 를 word char 로 보기 때문에 `\lim_{...}` 같은 subscript 직결 형태가
+  // 매치되지 않는다. → letter 만 boundary 로 인정하는 `(?![A-Za-z])` 사용.
+  return (
+    /\\sqrt(?![A-Za-z])/.test(src) ||
+    /\\left\\\{/.test(src) ||
+    /\\begin\{array\}/.test(src) ||
+    /\\(?:dfrac|frac|tfrac|cfrac|binom|dbinom|tbinom)(?![A-Za-z])/.test(src) ||
+    /\\(?:lim|sum|prod|int|oint|iint|iiint|bigcup|bigcap|bigvee|bigwedge)(?![A-Za-z])/.test(src) ||
+    /\\(?:overbrace|underbrace)(?![A-Za-z])/.test(src)
+  );
+}
+
+function symmetrizeTallMathChunk(mathContent) {
+  const src = String(mathContent || '').trim();
+  if (!shouldSymmetrizeTallMathChunk(src)) return src;
+  return `\\mtsymmathbox{${src}}`;
+}
+
+/**
+ * `[공백:N]` 마커를 `\hspace*{Nem}` 로 치환.
+ *   - star 버전(`\hspace*`) 을 써서 줄 시작/끝에서도 collapse 되지 않도록 보장.
+ *   - `Nem` 은 em 단위 → 본문 폰트 크기에 비례해 한글 글자 폭과 일관.
+ */
+function spaceMarkerToTex(amount) {
+  const n = Number.isFinite(amount) ? amount : 1;
+  return `\\hspace*{${n}em}`;
+}
+
+function normalizeBlankParenthesisSpaceMarkers(input) {
+  return String(input || '')
+    .replace(/\(\s*\[공백:3\]\s*\)/g, '([공백:1.5])')
+    .replace(/（\s*\[공백:3\]\s*）/g, '（[공백:1.5]）')
+    .replace(/\[\s*\[공백:3\]\s*\]/g, '[[공백:1.5]]');
+}
+
+function normalizeBlankBoxNotation(input) {
+  return String(input || '')
+    // `\text{box{(가)}}` 처럼 추출된 라벨 박스는 \text{} 래퍼를 벗겨 box{} 변환 경로를 타게 한다.
+    .replace(/\\text\s*\{\s*(box\s*\{[^{}]*\})\s*\}/gi, '$1')
+    // VLM 추출에서 \times·\div 등 연산자 매크로가 box{} placeholder 와 공백 없이 붙어
+    //   \timesbox{(나)} 처럼 들어오는 경우가 있다. 이 단계(한글 기준 math 분할 및
+    //   protectLatexBoxBlocks 보호 이전)에서 먼저 분리해 두어야 box{} 가 정상적으로
+    //   보호·\boxed 변환된다. (normalizeMathSegment 에서 분리하면 이미 분할되어 늦음.)
+    .replace(/\\(times|div|cdot|pm|mp|ast|star|circ|bullet)box\s*\{/g, '\\$1 box{')
+    .replace(/[□▢◻](?=\s*(?:[A-Z]{2,}|\\(?:text|mathrm|mathit|mathsf|mbox|rm)\s*\{\s*[A-Z]))/g, '\\square ')
+    .replace(/\[(?:BOX|box|blank|빈칸|네모)\]/g, 'box{~~}')
+    .replace(/\bBOX\b/g, 'box{~~}')
+    .replace(/\bbox\s*\{\s*(?:~~)?\s*\}/gi, 'box{~~}')
+    .replace(/[□▢◻]/g, 'box{~~}');
+}
+
+function bogiLabelFullTex(labelTex) {
+  // A TeX control space at the end of an hbox can visually collapse before
+  // a following pure-math segment. Use explicit hspace so "(ㄱ) x^2" never
+  // renders as "(ㄱ)x^2" in <보기> boxes.
+  return `${escapeLatexText(labelTex)}\\hspace{0.45em}`;
+}
+
+/**
+ * 텍스트를 [공백:N] 마커로 분해한 뒤, 텍스트 조각은 smartTexLineCore 로,
+ * 공백 조각은 `\hspace*{Nem}` 로 각각 변환해 이어 붙인다.
+ *
+ * 마커를 smartTexLineCore 안쪽까지 흘려보내면 KOREAN_SEG_RE 가 `[` / `]` / 숫자에서
+ * 세그먼트를 끊어서 math 모드로 잘못 분류되거나 사라질 수 있다. 최상단에서 미리
+ * 분리해 처리하면 rendering hint 가 안전하게 LaTeX 공간 명령으로 치환된다.
+ */
+function smartTexLine(text, equations, options = {}) {
+  const raw = normalizeBlankParenthesisSpaceMarkers(text);
+  if (!raw) return '';
+
+  if (raw.includes(RIGHT_TAIL_MARKER)) {
+    const markerIdx = raw.indexOf(RIGHT_TAIL_MARKER);
+    const left = smartTexLine(raw.slice(0, markerIdx), equations);
+    const right = smartTexLine(raw.slice(markerIdx + RIGHT_TAIL_MARKER.length), equations);
+    return `${left}\\hfill ${right}`;
+  }
+
+  if (raw.includes('[밑줄]')) {
+    const pieces = splitByUnderlineMarkers(raw);
+    if (!pieces.some((piece) => piece.type === 'underline')) {
+      return smartTexLineCore(raw.replace(/\[\/?밑줄\]/g, ''), equations);
+    }
+    const edgeSpaceTex = (value, atStart) => {
+      const match = atStart
+        ? String(value || '').match(/^\s+/)
+        : String(value || '').match(/\s+$/);
+      if (!match) return '';
+      return '\\hspace*{0.33em}';
+    };
+    const renderPieceWithEdgeSpaces = (value) => {
+      const source = String(value || '');
+      const body = source.trim();
+      const tex = body ? smartTexLine(body, equations, options) : '';
+      return `${edgeSpaceTex(source, true)}${tex}${edgeSpaceTex(source, false)}`;
+    };
+    const rendered = [];
+    for (const piece of pieces) {
+      if (piece.type === 'underline') {
+        const source = String(piece.value || '');
+        const inner = smartTexLine(source.trim(), equations, options);
+        if (inner) rendered.push(`${edgeSpaceTex(source, true)}\\uline{${inner}}${edgeSpaceTex(source, false)}`);
+        continue;
+      }
+      const tex = renderPieceWithEdgeSpaces(piece.value);
+      if (tex) rendered.push(tex);
+    }
+    return rendered.join('');
+  }
+
+  // 공백 마커가 없는 일반 경로: 기존 동작과 완전히 동일.
+  if (!raw.includes('[공백:')) {
+    return smartTexLineCore(raw, equations, options);
+  }
+
+  const pieces = splitBySpaceMarkers(raw);
+  const parts = [];
+  for (const piece of pieces) {
+    if (piece.type === 'space') {
+      parts.push(spaceMarkerToTex(piece.amount));
+      continue;
+    }
+    const tex = smartTexLineCore(piece.value, equations, options);
+    if (tex) parts.push(tex);
+  }
+  return parts.join('');
+}
+
+function protectLatexTextBlocks(input) {
+  const source = String(input || '');
+  if (!source.includes('\\text{')) {
+    return {
+      text: source,
+      restore: (value) => value,
+    };
+  }
+
+  const blocks = [];
+  let out = '';
+  let cursor = 0;
+  while (cursor < source.length) {
+    const start = source.indexOf('\\text{', cursor);
+    if (start < 0) {
+      out += source.slice(cursor);
+      break;
+    }
+
+    let i = start + '\\text{'.length;
+    let depth = 1;
+    while (i < source.length && depth > 0) {
+      const ch = source[i];
+      if (ch === '\\') {
+        i += 2;
+        continue;
+      }
+      if (ch === '{') depth += 1;
+      if (ch === '}') depth -= 1;
+      i += 1;
+    }
+
+    if (depth !== 0) {
+      out += source.slice(cursor);
+      break;
+    }
+
+    const token = `\u0000LATEXTEXT${blocks.length}\u0000`;
+    blocks.push(source.slice(start, i));
+    out += source.slice(cursor, start) + token;
+    cursor = i;
+  }
+
+  return {
+    text: out,
+    restore(value) {
+      let restored = String(value || '');
+      for (let i = 0; i < blocks.length; i += 1) {
+        restored = restored.replaceAll(`\u0000LATEXTEXT${i}\u0000`, blocks[i]);
+      }
+      return restored;
+    },
+  };
+}
+
+function protectLatexBoxBlocks(input) {
+  const source = String(input || '');
+  if (!/box\s*\{/.test(source)) {
+    return {
+      text: source,
+      restore: (value) => value,
+    };
+  }
+
+  const blocks = [];
+  const text = source.replace(/(?<![\\A-Za-z])box\s*\{[^{}]*[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F가-힣][^{}]*\}/gi, (match) => {
+    const token = `\u0000LATEXBOX${blocks.length}\u0000`;
+    blocks.push(match);
+    return token;
+  });
+
+  return {
+    text,
+    restore(value) {
+      let restored = String(value || '');
+      for (let i = 0; i < blocks.length; i += 1) {
+        restored = restored.replaceAll(`\u0000LATEXBOX${i}\u0000`, blocks[i]);
+      }
+      return restored;
+    },
+  };
+}
+
+function protectLatexSetBuilderBlocks(input) {
+  const source = String(input || '');
+  if (!source.includes('\\{') || !source.includes('|') || !source.includes('\\}')) {
+    return {
+      text: source,
+      restore: (value) => value,
+    };
+  }
+
+  const blocks = [];
+  let out = '';
+  let cursor = 0;
+  while (cursor < source.length) {
+    const start = source.indexOf('\\{', cursor);
+    if (start < 0) {
+      out += source.slice(cursor);
+      break;
+    }
+    out += source.slice(cursor, start);
+    let pos = start + 2;
+    let nested = 0;
+    let end = -1;
+    while (pos < source.length) {
+      if (source.startsWith('\\{', pos)) {
+        nested += 1;
+        pos += 2;
+        continue;
+      }
+      if (source.startsWith('\\}', pos)) {
+        if (nested === 0) {
+          end = pos;
+          break;
+        }
+        nested -= 1;
+        pos += 2;
+        continue;
+      }
+      pos += 1;
+    }
+    if (end < 0) {
+      out += source.slice(start);
+      break;
+    }
+
+    const block = source.slice(start, end + 2);
+    if (block.includes('|') && /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F가-힣]/.test(block)) {
+      const token = `\u0000LATEXSET${blocks.length}\u0000`;
+      blocks.push(block);
+      out += token;
+    } else {
+      out += block;
+    }
+    cursor = end + 2;
+  }
+
+  return {
+    text: out,
+    restore(value) {
+      let restored = String(value || '');
+      for (let i = 0; i < blocks.length; i += 1) {
+        restored = restored.replaceAll(`\u0000LATEXSET${i}\u0000`, blocks[i]);
+      }
+      return restored;
+    },
+  };
+}
+
+function normalizeLiteralEscapedNewlines(input) {
+  const src = String(input || '');
+  if (!src.includes('\\n')) return src;
+
+  const preserves = [
+    /^abla(?![A-Za-z])/,       // \nabla
+    /^atural(?![A-Za-z])/,     // \natural
+    /^e(?![A-Za-z])/,          // \ne
+    /^eq(?![A-Za-z])/,         // \neq
+    /^eg(?![A-Za-z])/,         // \neg
+    /^i(?![A-Za-z])/,          // \ni
+    /^ot(?:in)?(?![A-Za-z])/,  // \not, \notin
+    /^u(?![A-Za-z])/,          // \nu
+    /^ew(?:command|length|page|line|theorem)\b/,
+    /^oindent\b/,
+    /^onumber\b/,
+    /^ormal(?:font|size)\b/,
+    /^obreakspace\b/,
+    /^ull\b/,
+  ];
+
+  let out = '';
+  for (let i = 0; i < src.length; i += 1) {
+    if (src[i] === '\\' && src[i + 1] === 'n') {
+      const rest = src.slice(i + 2);
+      if (preserves.some((re) => re.test(rest))) {
+        out += '\\n';
+      } else {
+        // VLM/JSON 경로에서 줄바꿈이 실제 LF가 아니라 두 글자 "\n" 으로
+        // 저장된 경우. 그대로 두면 "\na", "\nf", "\nx" 같은 미정의
+        // LaTeX 명령이 되므로, 수식 경계 보존을 위해 공백 하나로 치환한다.
+        out += ' ';
+      }
+      i += 1;
+      continue;
+    }
+    out += src[i];
+  }
+  return out.replace(/[ \t]{2,}/g, ' ');
+}
+
+function normalizeSoftLineBreakArtifacts(input) {
+  return String(input || '')
+    // VLM sometimes drops the backslash of \neq at a visual line break:
+    //   "a\neq0" in source PDF -> "a\neq0" in stored text.
+    // Rebuild it before Korean/math segmentation so the condition renders as
+    // the intended "a \ne 0" instead of leaking "eq0" into the body.
+    .replace(/([A-Za-z])[\r\n]+\s*eq\s*0\b/g, '$1\\neq 0')
+    // Some extracted rows preserve a visual line break before a plain function
+    // call as leading "n\" on the continued line. The intended content is the
+    // function call itself: n\f(12) -> f(12).
+    .replace(/(^|[\r\n])\s*n\\(?=\s*[A-Za-z]\s*\()/g, '$1');
+}
+
+// 줄 내에 큰 수식(분수/√/lim/Σ 등)이 나타나면 위·아래에 vskip 을 추가하는 마커
+// `\mtvisuallinetallpad` 를 삽입한다. 과거에는 "수식 앞 텍스트가 34글자 이상" 일
+// 때만 삽입했지만 (페이지 첫 줄에 짧은 수식이 등장할 때 위로 튀는 것을 막기 위해),
+// 이로 인해 Q2 (= 수식이 줄 맨앞에 오는 경우)에서 패딩이 누락되어 [수식제시] 줄과
+// 비교했을 때 비대칭으로 보이는 문제가 발생했다. → 0 으로 낮춰서 줄 위치에
+// 상관없이 같은 규칙이 적용되도록 한다. (한 줄 내 중복 emit 은 아래 padEmitted
+// 플래그로 1회로 제한.)
+const VISUAL_LINE_TALL_MATH_PAD_MIN_PREFIX = 0;
+
+function smartTexLineCore(text, equations, options = {}) {
+  // 외부 경로로 들어온 \(...\)/$...$ 이중 감싸기 방지를 위해 진입 시 한 번 벗긴다.
+  const clean = normalizeBlankBoxNotation(
+    normalizeSoftLineBreakArtifacts(
+      normalizeLiteralEscapedNewlines(stripMathDelimiters(stripMarkers(text))),
+    ).trim(),
+  );
+  if (!clean) return '';
+
+  const lookup = buildEquationLookup(equations);
+
+  const subQMatch = clean.match(/^\((\d+)\)\s+/);
+  let prefix = '';
+  let body = clean;
+  if (subQMatch) {
+    prefix = `\\text{(${subQMatch[1]})}\\;`;
+    body = clean.substring(subQMatch[0].length);
+  }
+  body = wrapKoreanInMathLabelArgs(body);
+  const protectedText = protectLatexTextBlocks(body);
+  body = protectedText.text;
+  const protectedBoxes = protectLatexBoxBlocks(body);
+  body = protectedBoxes.text;
+  const protectedSetBuilders = protectLatexSetBuilderBlocks(body);
+  body = protectedSetBuilders.text;
+
+  const parts = [];
+  let lastEnd = 0;
+
+  for (const m of body.matchAll(KOREAN_SEG_RE)) {
+    if (m.index > lastEnd) {
+      parts.push({ type: 'math', value: body.substring(lastEnd, m.index) });
+    }
+    parts.push({ type: 'text', value: m[0] });
+    lastEnd = m.index + m[0].length;
+  }
+  if (lastEnd < body.length) {
+    parts.push({ type: 'math', value: body.substring(lastEnd) });
+  }
+  if (parts.length === 0) {
+    parts.push({ type: 'math', value: body });
+  }
+  downgradeKoreanSplitLeftRightParens(parts);
+
+  const enableVisualLineTallMathPad = options?.visualLineTallMathPad === true;
+  const visualLineTallMathPadMinPrefix = Number.isFinite(Number(options?.visualLineTallMathPadMinPrefix))
+    ? Math.max(0, Number(options.visualLineTallMathPadMinPrefix))
+    : VISUAL_LINE_TALL_MATH_PAD_MIN_PREFIX;
+  const allowBreakAroundMath = options?.allowBreakAroundMath === true;
+  let accumulatedVisualLength = 0;
+  // 한 줄(=smartTexLineCore 1회 호출) 내에서 \mtvisuallinetallpad 는 단 한 번만
+  // emit. (여러 번 emit 되면 \vadjust pre/post 가 누적되어 패딩이 배가됨.)
+  let padEmittedThisLine = false;
+  const result = parts
+    .map((seg) => {
+      if (seg.type === 'text') {
+        accumulatedVisualLength += visualLength(seg.value);
+        return escapeLatexText(seg.value);
+      }
+
+      const raw = seg.value;
+      const leadSp = /^\s/.test(raw) ? ' ' : '';
+      const trailSp = /\s$/.test(raw) ? ' ' : '';
+      let math = raw.trim();
+      if (!math) return (leadSp || trailSp) ? ' ' : '';
+      math = protectedSetBuilders.restore(math);
+      math = protectedBoxes.restore(math);
+      math = applyEquationLookup(math, lookup);
+      math = normalizeMathSegment(math);
+      const addVisualLinePad = enableVisualLineTallMathPad
+        && !padEmittedThisLine
+        && accumulatedVisualLength >= visualLineTallMathPadMinPrefix
+        && texHasTallInlineMath(math);
+      if (addVisualLinePad) padEmittedThisLine = true;
+      const addBreakAroundMath = allowBreakAroundMath && accumulatedVisualLength > 0;
+      // 최상위 깊이의 ", "는 math mode 안에서 좁게 붙어서, 한글 띄어쓰기 폭과
+      // 맞지 않는다. 괄호/대괄호/중괄호 밖 `, `는 math를 빠져나와 text mode
+      // 콤마+공백으로 렌더한 뒤 다시 math 로 진입한다. (`x, y` → `$x$, $y$`)
+      const mathChunks = splitMathAtTopLevelCommaSpace(math);
+      const rendered = mathChunks
+        .map((chunk) => `$\\displaystyle ${symmetrizeTallMathChunk(chunk)}$`)
+        .join(', ');
+      accumulatedVisualLength += visualLength(math);
+      return `${leadSp}${addBreakAroundMath ? '\\allowbreak{}' : ''}${addVisualLinePad ? '\\mtvisuallinetallpad{}' : ''}${rendered}${trailSp}`;
+    })
+    .join('');
+
+  if (prefix) {
+    return protectedText.restore(protectedBoxes.restore(protectedSetBuilders.restore(`$\\displaystyle ${prefix}$${result}`)));
+  }
+  return protectedText.restore(protectedBoxes.restore(protectedSetBuilders.restore(result)));
+}
+
+/**
+ * 본문에서 세트형 하위문항 마커 "(N) " 가 중간에 오는 경우 (문장 중간에 (1), (2))
+ * 을 별개의 paragraph 로 분리한다. "(N)" 은 반드시 앞뒤가 공백이어야 하며,
+ * "(1)을 이용하여" 처럼 뒤가 한글 조사로 붙는 경우는 분할하지 않는다.
+ */
+function splitAtSubQuestionMarkers(sub) {
+  const re = /(?:^|\s)(\(\d+\))(?=\s)/g;
+  const cuts = [];
+  let m;
+  while ((m = re.exec(sub)) !== null) {
+    // 매치의 시작을 "(" 위치로 맞춤 (앞 공백은 제외).
+    const parenIdx = sub.indexOf('(', m.index);
+    if (parenIdx >= 0) cuts.push(parenIdx);
+  }
+  if (cuts.length === 0) return [sub];
+  if (cuts[0] !== 0) cuts.unshift(0);
+  const pieces = [];
+  for (let i = 0; i < cuts.length; i += 1) {
+    const start = cuts[i];
+    const end = i + 1 < cuts.length ? cuts[i + 1] : sub.length;
+    const piece = sub.substring(start, end).trim();
+    if (piece) pieces.push(piece);
+  }
+  return pieces;
+}
+
+function normalizeMathLineBreakAlign(value) {
+  const raw = String(value || '오른쪽').trim().toLowerCase();
+  if (raw === '가운데' || raw === '중앙' || raw === 'center' || raw === 'middle') return 'center';
+  if (raw === '왼쪽' || raw === '좌측' || raw === 'left') return 'left';
+  return 'right';
+}
+
+function splitByMathLineBreakMarkers(input) {
+  const src = String(input || '');
+  MATH_LINE_BREAK_MARKER_RE.lastIndex = 0;
+  if (!src.match(MATH_LINE_BREAK_MARKER_RE)) return [{ text: src, align: null }];
+  MATH_LINE_BREAK_MARKER_RE.lastIndex = 0;
+  const out = [];
+  let cursor = 0;
+  let pendingAlign = null;
+  let match;
+  while ((match = MATH_LINE_BREAK_MARKER_RE.exec(src)) !== null) {
+    out.push({
+      text: src.slice(cursor, match.index),
+      align: pendingAlign,
+    });
+    pendingAlign = normalizeMathLineBreakAlign(match[1]);
+    cursor = match.index + match[0].length;
+  }
+  out.push({
+    text: src.slice(cursor),
+    align: pendingAlign,
+  });
+  return out.filter((part) => part.text.trim() || part.align !== null);
+}
+
+function renderMathLineBreakContinuation(text, align, equations, texOptions = {}) {
+  const body = smartTexLine(text, equations, texOptions);
+  if (!body.trim()) return '';
+  if (align === 'center') return `\\noindent\\makebox[\\linewidth][c]{${body}}\\par`;
+  if (align === 'left') return `\\noindent ${body}\\par`;
+  return `\\noindent\\hfill ${body}\\par`;
+}
+
+function renderBoxMathLineBreakLine(text, equations, labelTex = '') {
+  const pieces = splitByMathLineBreakMarkers(text);
+  if (pieces.length <= 1) return '';
+  const lines = [];
+  const firstTex = smartTexLine(pieces[0].text, equations, BOX_TEX_OPTIONS);
+  if (firstTex.trim()) {
+    if (labelTex) {
+      lines.push(
+        `{\\setbox0=\\hbox{${labelTex}}\\hangindent=\\wd0\\hangafter=1\\noindent\\makebox[\\wd0][l]{${labelTex}}${firstTex}\\par}`,
+      );
+    } else {
+      lines.push(`\\noindent ${firstTex}\\par`);
+    }
+  }
+  for (let idx = 1; idx < pieces.length; idx += 1) {
+    const rendered = renderMathLineBreakContinuation(
+      pieces[idx].text,
+      pieces[idx].align || 'right',
+      equations,
+      BOX_TEX_OPTIONS,
+    );
+    if (rendered) lines.push(rendered);
+  }
+  return lines.join('\\nobreak\\vspace{0.05em}\n');
+}
+
+function hasMathDisplayLineMarker(text) {
+  MATH_DISPLAY_LINE_MARKER_RE.lastIndex = 0;
+  return MATH_DISPLAY_LINE_MARKER_RE.test(String(text || ''));
+}
+
+function stripMathDisplayLineMarker(text) {
+  MATH_DISPLAY_LINE_MARKER_RE.lastIndex = 0;
+  return String(text || '').replace(MATH_DISPLAY_LINE_MARKER_RE, ' ');
+}
+
+function stripMathDisplayBlockMarkers(text) {
+  return String(text || '')
+    .replace(MATH_DISPLAY_BLOCK_START_RE, ' ')
+    .replace(MATH_DISPLAY_BLOCK_END_RE, ' ');
+}
+
+function renderDisplayMathStemLine(sub, equations, firstPrefix = '') {
+  const source = stripMathDisplayLineMarker(sub).trim();
+  const body = smartTexLine(source, equations);
+  if (!body.trim()) return '';
+  const prefix = firstPrefix ? `${firstPrefix}\\hspace*{0.4em}` : '';
+  // [Step 1+2+3] 시각적 위/아래 대칭 달성을 위한 토큰 구성.
+  //
+  //   Step 1 (\mtlinesymbox 의 phantom 정규화): 출력 hbox 의 ht=dp=M.
+  //   Step 2 (\prevdepth=0pt): \par 직후 prev_dp 를 0 으로 강제하여, 다음 vbox 가
+  //          paragraph 경계에서 받는 자동 baselineskip glue 의 prev_dp 의존성을 제거.
+  //          - 위 \par 뒤: prev=본문 마지막 라인 → math line 의 top auto-glue 가
+  //            본문 라인의 dp(=문자에 g/p/y 가 있냐 없냐) 와 무관해진다.
+  //          - 아래 \par 뒤: prev=math line → 다음 본문 라인의 top auto-glue 가
+  //            math line 의 dp 와 무관해진다.
+  //          ※ \nointerlineskip 과 달리 \prevdepth=0pt 는 명령 직후의 paragraph
+  //            경계에서만 효력이 있고 그 다음 paragraph 경계로 누설되지 않는다.
+  //   Step 3 (\YggDispMathBotPad): \mtlinesymbox 가 측정한 math line 의 정규화 ht=M
+  //          에 기반해 아래쪽 V_bot 을 동적으로 산출. 위쪽 자동 glue
+  //          = max(\baselineskip - M, \lineskip) 와, 아래쪽 자동 glue
+  //          = max(\baselineskip - 9pt[text_ht], \lineskip) 의 차이를 vspace 로
+  //          상쇄하여 시각적 대칭을 만든다.
+  return `\\par\\prevdepth=0pt\\nopagebreak\\vspace*{0.5em}\\noindent\\hspace*{2.55em}\\mtlinesymbox{${prefix}${body}}\\par\\prevdepth=0pt\\nopagebreak\\vspace*{\\YggDispMathBotPad}`;
+}
+
+function renderDisplayMathStemBlock(lines, equations) {
+  const renderedLines = (Array.isArray(lines) ? lines : [])
+    .flatMap((line) => stripMathDisplayBlockMarkers(line).split(/\r?\n/))
+    .map((line) => smartTexLine(line.trim(), equations))
+    .filter((line) => line && line.trim())
+    .map((line) => `\\noindent\\mtlinesymbox{${line}}\\par`);
+  if (renderedLines.length === 0) return '';
+  return [
+    '{\\setstretch{1.53}\\lineskiplimit=0.4em\\lineskip=0.6em\\parskip=0pt',
+    '\\par\\vspace{0.24\\baselineskip}',
+    '\\noindent\\hspace*{2.55em}\\begin{minipage}[t]{\\dimexpr\\linewidth-2.55em\\relax}',
+    renderedLines.join('\n'),
+    '\\end{minipage}\\par\\vspace{0.24\\baselineskip}}',
+  ].join('\n');
+}
+
+function renderStandaloneMathEnvironmentBlock(lines) {
+  const raw = (Array.isArray(lines) ? lines : [])
+    .map((line) => String(line || ''))
+    .join('\n')
+    .trim();
+  const aligned = raw.match(/^\\begin\{aligned\}([\s\S]*?)\\end\{aligned\}$/);
+  if (!aligned) return '';
+
+  let math = raw;
+  const body = String(aligned[1] || '').trim();
+  if (/\\hline/.test(body)) {
+    const rows = body.split(/\\\\/);
+    const maxAmpersands = Math.max(
+      1,
+      ...rows.map((row) => (String(row).match(/(?<!\\)&/g) || []).length),
+    );
+    const colSpec = `r${'l'.repeat(maxAmpersands)}`;
+    math = `\\begin{array}{${colSpec}}\n${body}\n\\end{array}`;
+  }
+
+  const normalized = symmetrizeTallMathChunk(normalizeMathSegment(math));
+  return `\\par\\noindent\\mtlinesymbox{$\\displaystyle ${normalized}$}\\par`;
+}
+
+function texHasTallInlineMath(tex) {
+  const value = String(tex || '');
+  return /\\(?:dfrac|frac|tfrac|over|sqrt|mtsqrtpad|mtsymmathbox|mtlinesymbox|sum|prod|int|iint|iiint)\b/.test(value)
+    || /\\begin\{(?:cases|array|matrix|pmatrix|bmatrix|vmatrix|Vmatrix|smallmatrix|aligned|gathered|split)\}/.test(value);
+}
+
+function boxMathVisualCenterMacroLines() {
+  const boxFrac = (orig) => '\\mathchoice'
+    + `{\\raisebox{-0.07em}[\\dimexpr 0.5\\height+0.5\\depth\\relax][\\dimexpr 0.5\\height+0.5\\depth\\relax]{$\\displaystyle\\${orig}{\\,##1\\,}{\\,##2\\,}$}}`
+    + `{\\raisebox{-0.06em}[\\dimexpr 0.5\\height+0.5\\depth\\relax][\\dimexpr 0.5\\height+0.5\\depth\\relax]{$\\textstyle\\${orig}{\\,##1\\,}{\\,##2\\,}$}}`
+    + `{\\raisebox{-0.04em}[\\dimexpr 0.5\\height+0.5\\depth\\relax][\\dimexpr 0.5\\height+0.5\\depth\\relax]{$\\scriptstyle\\${orig}{\\,##1\\,}{\\,##2\\,}$}}`
+    + `{\\raisebox{-0.03em}[\\dimexpr 0.5\\height+0.5\\depth\\relax][\\dimexpr 0.5\\height+0.5\\depth\\relax]{$\\scriptscriptstyle\\${orig}{\\,##1\\,}{\\,##2\\,}$}}`;
+  return [
+    '\\newcommand{\\YggBoxMathVisualCenter}{%',
+    '  \\ifcsname origdfrac\\endcsname\\let\\YggBoxOrigDfrac\\origdfrac\\else\\let\\YggBoxOrigDfrac\\dfrac\\fi%',
+    '  \\ifcsname origfrac\\endcsname\\let\\YggBoxOrigFrac\\origfrac\\else\\let\\YggBoxOrigFrac\\frac\\fi%',
+    '  \\ifcsname origtfrac\\endcsname\\let\\YggBoxOrigTfrac\\origtfrac\\else\\let\\YggBoxOrigTfrac\\tfrac\\fi%',
+    `  \\renewcommand{\\dfrac}[2]{${boxFrac('YggBoxOrigDfrac')}}%`,
+    `  \\renewcommand{\\frac}[2]{${boxFrac('YggBoxOrigFrac')}}%`,
+    `  \\renewcommand{\\tfrac}[2]{${boxFrac('YggBoxOrigTfrac')}}%`,
+    // 박스 내부에서는 \mtsymmathbox 의 ht/dp override 와 math-axis shift 를 끈다.
+    //   - 박스 안에서는 각 줄이 독립 paragraph 라 줄 높이 안정화가 필요 없고,
+    //     오히려 ht/dp override 가 글리프를 박스 위쪽으로 0.1em 정도 overflow 시켜
+    //     "큰 수식 줄 위쪽 vspace 가 시각적으로 잠식되어 비대칭" 문제가 생긴다.
+    //   - identity 로 두면 줄 높이 = 실제 글리프 ht/dp 가 되어, 위/아래 vspace 가
+    //     글리프 기준으로 동일하게 보인다.
+    '  \\renewcommand{\\mtsymmathbox}[1]{##1}%',
+    '}',
+  ];
+}
+
+function setBuilderMacroLines() {
+  return [
+    '\\newcommand{\\YggSetBuilder}[2]{\\left\\{\\,#1\\;\\middle|\\;#2\\,\\right\\}}',
+  ];
+}
+
+// 큰 수식 줄 위/아래 vskip(`\mtvisuallinetallpad`) 정의.
+//   - 기본 동작: 호출 위치를 둘러싼 줄의 위/아래에 0.5em vskip 을 동등하게 추가
+//                해 큰 수식 줄을 시각적으로 대칭 padding.
+//   - 짝슬롯 보호 예외:
+//       * `\vadjust pre {\vskip}` 가 paragraph 첫 줄에서 호출되면 paragraph
+//         baseline 자체가 vskip 만큼 minipage top 에서 떨어진다. minipage [t]
+//         의 reference baseline 도 같이 밀려서, 짝슬롯 두 쪽이 \hfill 로 묶일
+//         때 한쪽이 통째로 내려간 것처럼 보인다 (라벨/슬롯 시작 위치 어긋남).
+//       * 그래서 paragraph 안 *첫* `\mtvisuallinetallpad` 호출에서는 위/아래
+//         vskip 을 모두 생략한다. 그러면 paragraph baseline 이 안 밀려 짝슬롯
+//         정렬이 깨지지 않고, 동시에 위/아래 비대칭(위 좁고 아래 넓음)도 안
+//         생긴다 — 두 쪽 다 자연 lineskip 만 적용되어 좁지만 대칭이다.
+//       * 같은 paragraph 안의 둘째+ 호출은 paragraph baseline 에 영향을 주지
+//         않으므로 (해당 줄 위쪽 vskip 만 키움) 정상적으로 0.5em vskip 양쪽에
+//         추가한다.
+//   - `\everypar` 에 `\global\YggMtPadPendingtrue` 를 append 해 paragraph 진입
+//     시 flag 를 항상 다시 켠다 (\protected@edef 로 기존 \everypar 토큰을 보존).
+function visualLineTallMathPadMacroLines() {
+  return [
+    '\\newif\\ifYggMtPadPending',
+    '\\YggMtPadPendingtrue',
+    // LaTeX 2020+ 표준 hook API. \everypar 직접 확장은 다른 패키지의 catcode
+    // 약속(특히 listings 등의 \begin{document} hook)과 충돌해 "prefix with @"
+    // 에러를 일으킨다. `para/begin` hook 은 paragraph 시작 시점에 안전하게 발동.
+    '\\AddToHook{para/begin}{\\global\\YggMtPadPendingtrue}',
+    '\\newcommand{\\mtvisuallinetallpad}{%',
+    '  \\leavevmode',
+    '  \\ifYggMtPadPending',
+    '    \\global\\YggMtPadPendingfalse',
+    '  \\else',
+    '    \\vadjust pre{\\vskip0.5em}\\vadjust{\\vskip0.5em}%',
+    '  \\fi',
+    '}',
+  ];
+}
+
+function visualCenterMacroLines() {
+  return [
+    // 디스플레이 수식 줄 측정용 sbox (preamble-only).
+    '\\newsavebox{\\YggDispMathBox}',
+    // V_bot 동적 vspace 값 (Step 3). \mtlinesymbox 가 매번 \xdef 로 갱신.
+    //   - 초기값 0.5em 은 \mtlinesymbox 가 호출되지 않은 경우 대비 default.
+    '\\newcommand{\\YggDispMathBotPad}{0.5em}',
+    // 인라인 수식용: ht/dp 를 (ht+dp)/2 로 override 해 줄 높이를 안정화하고,
+    //   math axis 만큼 위로 보정해 글리프의 시각 중심을 math axis 위치로 맞춘다.
+    //   - \fontdimen22\textfont2 = math axis height (텍스트 모드에서도 접근 가능).
+    '\\newcommand{\\YggInlineMathBox}[1]{\\begingroup\\setbox0=\\hbox{#1}\\dimen0=\\dimexpr 0.5\\ht0+0.5\\dp0\\relax\\dimen2=\\dimexpr 0.5\\dp0-0.5\\ht0+\\fontdimen22\\textfont2\\relax\\raisebox{\\dimen2}[\\dimen0][\\dimen0]{\\box0}\\endgroup}',
+    '\\newcommand{\\mtsymmathbox}[1]{\\mathchoice{\\YggInlineMathBox{$\\displaystyle #1$}}{\\YggInlineMathBox{$\\textstyle #1$}}{\\YggInlineMathBox{$\\scriptstyle #1$}}{\\YggInlineMathBox{$\\scriptscriptstyle #1$}}}',
+    // [Step 1+3] 디스플레이(수식제시) 줄용: vcenter axis 정렬 + ht=dp=M 정규화
+    //   + V_bot 동적 계산.
+    //
+    //   원리:
+    //   - paragraph 경계의 자동 baselineskip glue 는
+    //         max(\baselineskip - prev_dp - cur_ht, \lineskip)
+    //     이고, Step 2 의 \prevdepth=0pt 강제로 prev_dp=0 이 보장된다.
+    //   - 따라서 [수식제시] 줄 *위쪽* auto-glue   = max(\baselineskip - M, \lineskip)
+    //          [수식제시] 줄 *아래쪽* auto-glue = max(\baselineskip - 9pt, \lineskip)
+    //           (※ 9pt 는 일반 본문 한 줄의 ht 근사. CMR/Malgun Gothic 10pt 기준.)
+    //   - V_top = 0.5em 으로 고정하고 V_bot 을 아래와 같이 보정하면
+    //         total_top  = V_top + max(\baselineskip - M, \lineskip)
+    //         total_bot  = V_bot + max(\baselineskip - 9pt, \lineskip)
+    //     가 일치한다. → V_bot = V_top + max(\baselineskip-M, \lineskip) - max(\baselineskip-9pt, \lineskip).
+    //   - 단순 수식(M≈5pt): top auto-glue 크고 bottom 작음 → V_bot > V_top.
+    //     큰 수식(M≥\baselineskip): top auto-glue=lineskip, bottom 가변 → V_bot ≈ V_top - 5pt.
+    '\\newcommand{\\mtlinesymbox}[1]{%',
+    '  \\begingroup',
+    '  \\renewcommand{\\mtsymmathbox}[1]{##1}%',
+    '  \\setbox\\YggDispMathBox=\\hbox{$\\vcenter{\\hbox{#1}}$}%',
+    // \dimen@ 는 main tex 의 preamble 에서 @ 가 letter 가 아니므로(\makeatletter
+    // 미호출) 사용 불가 → "Missing number, treated as zero" 에러. \dimen0,2,4 만 사용.
+    '  \\ifdim\\ht\\YggDispMathBox>\\dp\\YggDispMathBox',
+    '    \\dimen0=\\ht\\YggDispMathBox',
+    '  \\else',
+    '    \\dimen0=\\dp\\YggDispMathBox',
+    '  \\fi',
+    '  \\dimen2=\\dimexpr\\baselineskip-\\dimen0\\relax',
+    '  \\ifdim\\dimen2<\\lineskip \\dimen2=\\lineskip\\fi',
+    '  \\dimen4=\\dimexpr\\baselineskip-9pt\\relax',
+    '  \\ifdim\\dimen4<\\lineskip \\dimen4=\\lineskip\\fi',
+    '  \\xdef\\YggDispMathBotPad{\\the\\dimexpr 0.5em + \\dimen2 - \\dimen4\\relax}%',
+    '  \\leavevmode',
+    '  \\hbox{\\rule[-\\dimen0]{0pt}{2\\dimen0}\\copy\\YggDispMathBox}%',
+    '  \\endgroup',
+    '}',
+    // 호환용: 외부에서 \YggVisualCenterBox 를 참조하는 경우를 대비해 기존 매크로 유지.
+    '\\newcommand{\\YggVisualCenterBox}[1]{\\YggInlineMathBox{#1}}',
+  ];
+}
+
+/**
+ * 본문 텍스트 라인 하나에 대해 대화형/세트형 하위문항 패턴을 감지해
+ * 2번째 줄부터 들여쓰기(hangindent) 되도록 LaTeX 을 생성한다.
+ * hangindent 는 paragraph 단위로만 유효하므로, 결과 말미에 반드시 \par 을 넣어
+ * 그룹/마진이 닫히기 전에 현재 paragraph 의 line-break 가 결정되도록 한다.
+ */
+function renderStemTextLine(sub, equations, firstPrefix = '', options = {}) {
+  // 사용자 요청 23차: 문항 본문(stem text) 줄간격을 본문 기본(\setstretch{1.7}) 대비
+  //   10% 축소하여 `\setstretch{1.53}` (=1.7×0.9) 로 조판한다.
+  //   → 보기박스/조건박스/그림/표/5지선다형 보기는 별도 경로로 조판되므로 영향 없음
+  //     (이들은 renderStemTextLine 을 거치지 않음 — seg.type !== 'text').
+  //   래퍼: `{\setstretch{1.53} <inner> \par}` 로 감싸 해당 paragraph 스코프에만 적용.
+  //   grouping `{}` 로 외부 stretch(1.7) 로 정확히 원복 → 이후 다른 요소에 오염 없음.
+  //
+  // 사용자 요청 24차: stem 줄간격 축소(1.7→1.53) 로 `\baselineskip` 이 10% 줄어들면서
+  //   분수/큰 수식이 포함된 행의 위·아래 여백이 TeX 의 `\lineskip` fallback 값(기본 1pt)
+  //   으로 떨어져 붙어 보이는 부작용이 발생. → 본문 stem 영역에서도 `\lineskip` 과
+  //   `\lineskiplimit` 를 em 기반으로 설정해, baseline 부족 상황에서 최소 간격을 보장한다.
+  //   (choice 영역의 `\lineskip=1.2em` 과 유사한 접근, 값은 보수적으로 0.6em 로 설정해
+  //    일반 본문 행간까지 과도하게 늘어나지 않도록.)
+  const STEM_STRETCH = '1.53';
+  const allowTallMathTopPad = options?.allowTallMathTopPad === true;
+  const enableVisualLineTallMathPad = options?.visualLineTallMathPad !== false;
+  const stemTexOptions = { visualLineTallMathPad: enableVisualLineTallMathPad };
+  // inline-text(글 중간) 그림: 본문 텍스트는 smartTexLine 으로, 그림 sentinel 자리는
+  // resolver 가 돌려준 LaTeX 으로 (텍스트 모드 그대로) 끼워넣어 줄 흐름 안에 둔다.
+  const inlineFigResolver = typeof options?.inlineFigureResolver === 'function'
+    ? options.inlineFigureResolver
+    : null;
+  const renderBodyTex = (text) => {
+    if (!inlineFigResolver || !String(text).includes('\u0000YGGINLFIG')) {
+      return smartTexLine(text, equations, stemTexOptions);
+    }
+    const segs = String(text).split(/\u0000YGGINLFIG(\d+)\u0000/g);
+    let acc = '';
+    for (let s = 0; s < segs.length; s += 1) {
+      if (s % 2 === 1) {
+        // smartTexLineCore 가 세그먼트 leading/trailing 공백을 trim 하므로,
+        // 마커 양옆 원본 띄어쓰기가 사라진다. 원본에 공백이 있었으면 복원한다.
+        const leftSpace = /\s$/.test(segs[s - 1] || '') ? '\\ ' : '';
+        const rightSpace = /^\s/.test(segs[s + 1] || '') ? '\\ ' : '';
+        acc += leftSpace + inlineFigResolver(Number(segs[s])) + rightSpace;
+        continue;
+      }
+      if (segs[s]) acc += smartTexLine(segs[s], equations, stemTexOptions);
+    }
+    return acc;
+  };
+  const wrapStem = (inner, { tallMath = false } = {}) => {
+    const tallMathTopPad = allowTallMathTopPad && tallMath
+      ? '\\par\\vspace{0.10\\baselineskip}'
+      : '';
+    // \parskip=0pt: [문단] 강제 단락은 각 줄이 독립 paragraph 라, 문서 기본 \parskip
+    //   (0.3em) 이 단락마다 추가로 끼어 자동 줄바꿈(한 paragraph 내 줄)보다 간격이
+    //   넓어진다. 여기서 0 으로 눌러 강제 줄바꿈 간격을 자동 줄바꿈과 동일하게 맞춘다.
+    return `{\\setstretch{${STEM_STRETCH}}\\parskip=0pt\\lineskiplimit=0.4em\\lineskip=0.6em${tallMathTopPad}${inner}\\par}`;
+  };
+  const renderManualMathLineBreak = (source, manualFirstPrefix = '') => {
+    const pieces = splitByMathLineBreakMarkers(source);
+    if (pieces.length <= 1) return '';
+    const lines = [];
+    const first = pieces[0];
+    const firstTex = smartTexLine(first.text, equations, stemTexOptions);
+    const firstBody = `${manualFirstPrefix}${firstTex}`;
+    if (manualFirstPrefix || firstTex.trim()) {
+      lines.push(`\\noindent ${firstBody}\\par`);
+    }
+    for (let idx = 1; idx < pieces.length; idx += 1) {
+      const rendered = renderMathLineBreakContinuation(
+        pieces[idx].text,
+        pieces[idx].align || 'right',
+        equations,
+      );
+      if (rendered) lines.push(rendered);
+    }
+    const renderedLines = lines.join('\\nobreak\\vspace{0.05em}\n');
+    return lines.length > 0 ? wrapStem(renderedLines, { tallMath: texHasTallInlineMath(renderedLines) }) : '';
+  };
+  // 세트형 하위문항 (1), (2), ...
+  const subQ = sub.match(/^\((\d+)\)\s+(.*)$/);
+  if (subQ) {
+    const labelTex = `(${subQ[1]})\\ `;
+    if (subQ[2].includes('[수식줄바꿈')) {
+      return renderManualMathLineBreak(subQ[2], labelTex);
+    }
+    if (hasMathDisplayLineMarker(subQ[2])) {
+      return renderDisplayMathStemLine(subQ[2], equations, labelTex);
+    }
+    const restTex = smartTexLine(subQ[2], equations, stemTexOptions);
+    return wrapStem(
+      `{\\setbox0=\\hbox{${labelTex}}\\hangindent=\\wd0\\hangafter=1\\noindent\\makebox[\\wd0][l]{${labelTex}}${restTex}\\par}`,
+      { tallMath: texHasTallInlineMath(restTex) },
+    );
+  }
+  if (sub.includes('[수식줄바꿈')) {
+    return renderManualMathLineBreak(sub, firstPrefix);
+  }
+  if (hasMathDisplayLineMarker(sub)) {
+    return renderDisplayMathStemLine(sub, equations, firstPrefix);
+  }
+  // 대화형 "이름 : 내용" (이름은 12자 이내).
+  const dialogue = sub.match(/^([^:\n]{1,12}?)\s*:\s+(.*)$/);
+  if (dialogue) {
+    const namePart = dialogue[1].trim();
+    const rest = dialogue[2];
+    if (namePart) {
+      const nameTex = smartTexLine(namePart, equations, stemTexOptions);
+      const restTex = smartTexLine(rest, equations, stemTexOptions);
+      const labelTex = `${nameTex}\\ :\\ `;
+      return wrapStem(
+        `{\\setbox0=\\hbox{${labelTex}}\\hangindent=\\wd0\\hangafter=1\\noindent\\makebox[\\wd0][l]{${labelTex}}${restTex}\\par}`,
+        { tallMath: texHasTallInlineMath(restTex) },
+      );
+    }
+  }
+  const bodyTex = renderBodyTex(sub);
+  return wrapStem(`${firstPrefix}${bodyTex}`, {
+    tallMath: texHasTallInlineMath(bodyTex),
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/*  Box parsing: [박스시작]/[박스끝] segment detection                  */
+/* ------------------------------------------------------------------ */
+
+function parseStemSegments(stem, stemLineAligns = [], opts = {}) {
+  const onFigureMarker = typeof opts.onFigureMarker === 'function' ? opts.onFigureMarker : null;
+  // VLM 이 보내는 [보기시작]/[보기끝] 을 기존 [박스시작]+<보기> 표기로 정규화.
+  //   [보기시작]          →  [박스시작]\n<보기>
+  //   [보기끝]            →  [박스끝]
+  // 이렇게 바꾸면 아래 기존 분기(BOGI_RE) 가 자연스럽게 bogi 세그먼트로 분류해 준다.
+  //
+  // stemLineAligns 는 stem 을 "\n 기준" 으로 split 했을 때 각 라인의 문단 정렬값
+  // ('left'|'center'|'right'|'justify') 병렬 배열. 여기서는 BOGI 정규화로 라인 수가
+  // 변할 수 있으므로, 원본 라인 기준으로 정렬값을 한 번 매핑한 뒤 확장 라인에 전파.
+  const rawLines = String(stem).split('\n');
+  const rawAligns = Array.isArray(stemLineAligns) ? stemLineAligns.slice() : [];
+  while (rawAligns.length < rawLines.length) rawAligns.push('left');
+  rawAligns.length = rawLines.length;
+
+  const lines = [];
+  const lineAligns = [];
+  for (let i = 0; i < rawLines.length; i += 1) {
+    const one = rawLines[i];
+    const align = String(rawAligns[i] || 'left').toLowerCase();
+    const expanded = one
+      .replace(BOGI_MARKER_START_RE, '[박스시작]\n<보기>')
+      .replace(BOGI_MARKER_END_RE, '[박스끝]')
+      .split('\n');
+    for (const piece of expanded) {
+      lines.push(piece);
+      lineAligns.push(align);
+    }
+  }
+  const segments = [];
+  let inBox = false;
+  let boxLines = [];
+  let boxLineAligns = [];
+  let inRawTable = false;
+  let rawTableLines = [];
+  let rawTableLineAligns = [];
+  let inDisplayMathBlock = false;
+  let displayMathLines = [];
+  let displayMathLineAligns = [];
+  let textLines = [];
+  let textLineAligns = [];
+
+  function flushText() {
+    if (textLines.length > 0) {
+      segments.push({
+        type: 'text',
+        lines: [...textLines],
+        lineAligns: [...textLineAligns],
+      });
+      textLines = [];
+      textLineAligns = [];
+    }
+  }
+
+  function flushBox() {
+    if (boxLines.length === 0) return;
+    const hasTable = boxLines.some((l) => /^\[표행\]$/.test(l.trim()));
+    if (hasTable) {
+      segments.push({
+        type: 'table',
+        lines: [...boxLines],
+        lineAligns: [...boxLineAligns],
+      });
+    } else {
+      const hasBogi = boxLines.some((l) => BOGI_RE.test(l));
+      segments.push({
+        type: hasBogi ? 'bogi' : 'deco',
+        lines: [...boxLines],
+        lineAligns: [...boxLineAligns],
+      });
+    }
+    boxLines = [];
+    boxLineAligns = [];
+  }
+
+  function flushRawTable() {
+    if (rawTableLines.length === 0) return;
+    segments.push({
+      type: 'raw_tabular',
+      lines: [...rawTableLines],
+      lineAligns: [...rawTableLineAligns],
+    });
+    rawTableLines = [];
+    rawTableLineAligns = [];
+  }
+
+  function flushDisplayMathBlock() {
+    if (displayMathLines.length === 0) return;
+    segments.push({
+      type: 'display_math_block',
+      lines: [...displayMathLines],
+      lineAligns: [...displayMathLineAligns],
+    });
+    displayMathLines = [];
+    displayMathLineAligns = [];
+  }
+
+  for (let lineIdx = 0; lineIdx < lines.length; lineIdx += 1) {
+    const line = lines[lineIdx];
+    const lineAlign = lineAligns[lineIdx] || 'left';
+    const displayBlockStarts = MATH_DISPLAY_BLOCK_START_RE.test(line);
+    const displayBlockEnds = MATH_DISPLAY_BLOCK_END_RE.test(line);
+
+    if (!inDisplayMathBlock && displayBlockStarts) {
+      flushText();
+      if (inBox) {
+        inBox = false;
+        flushBox();
+      }
+      if (inRawTable) {
+        inRawTable = false;
+        flushRawTable();
+      }
+      inDisplayMathBlock = true;
+      const cleaned = stripMathDisplayBlockMarkers(line).trim();
+      if (cleaned) { displayMathLines.push(cleaned); displayMathLineAligns.push(lineAlign); }
+      if (displayBlockEnds) {
+        inDisplayMathBlock = false;
+        flushDisplayMathBlock();
+      }
+      continue;
+    }
+
+    if (inDisplayMathBlock) {
+      const cleaned = stripMathDisplayBlockMarkers(line).trim();
+      if (cleaned) { displayMathLines.push(cleaned); displayMathLineAligns.push(lineAlign); }
+      if (displayBlockEnds) {
+        inDisplayMathBlock = false;
+        flushDisplayMathBlock();
+      }
+      continue;
+    }
+
+    // [표시작]/[표끝] 은 "VLM 이 이미 LaTeX tabular 를 써 둔" 구간. 그대로 통과시킨다.
+    if (!inRawTable && RAW_TABLE_START_RE.test(line)) {
+      flushText();
+      if (inBox) {
+        // 박스 내부에서 표 시작은 정상 경로가 아님 → 박스부터 닫는다.
+        inBox = false;
+        flushBox();
+      }
+      inRawTable = true;
+      const cleaned = line.replace(RAW_TABLE_START_RE, '').trim();
+      if (cleaned) { rawTableLines.push(cleaned); rawTableLineAligns.push(lineAlign); }
+      if (RAW_TABLE_END_RE.test(cleaned)) {
+        const idx = rawTableLines.length - 1;
+        if (idx >= 0) rawTableLines[idx] = rawTableLines[idx].replace(RAW_TABLE_END_RE, '').trim();
+        inRawTable = false;
+        flushRawTable();
+      }
+      continue;
+    }
+    if (inRawTable) {
+      if (RAW_TABLE_END_RE.test(line)) {
+        const cleaned = line.replace(RAW_TABLE_END_RE, '').trim();
+        if (cleaned) { rawTableLines.push(cleaned); rawTableLineAligns.push(lineAlign); }
+        inRawTable = false;
+        flushRawTable();
+      } else {
+        rawTableLines.push(line);
+        rawTableLineAligns.push(lineAlign);
+      }
+      continue;
+    }
+
+    const hasStart = BOX_START_RE.test(line);
+    const hasEnd = BOX_END_RE.test(line);
+
+    if (hasStart && !inBox) {
+      flushText();
+      inBox = true;
+      const cleaned = line.replace(/\[박스시작\]/g, '').trim();
+      if (cleaned) { boxLines.push(cleaned); boxLineAligns.push(lineAlign); }
+
+      if (hasEnd) {
+        const idx = boxLines.length - 1;
+        if (idx >= 0)
+          boxLines[idx] = boxLines[idx].replace(/\[박스끝\]/g, '').trim();
+        inBox = false;
+        flushBox();
+      }
+      continue;
+    }
+
+    if (hasEnd && inBox) {
+      const cleaned = line.replace(/\[박스끝\]/g, '').trim();
+      if (cleaned) { boxLines.push(cleaned); boxLineAligns.push(lineAlign); }
+      inBox = false;
+      flushBox();
+      continue;
+    }
+
+    if (inBox) {
+      boxLines.push(line);
+      boxLineAligns.push(lineAlign);
+    } else {
+      textLines.push(line);
+      textLineAligns.push(lineAlign);
+    }
+  }
+
+  if (inRawTable && rawTableLines.length > 0) {
+    segments.push({
+      type: 'raw_tabular',
+      lines: [...rawTableLines],
+      lineAligns: [...rawTableLineAligns],
+    });
+  }
+  if (inDisplayMathBlock && displayMathLines.length > 0) {
+    flushDisplayMathBlock();
+  }
+  if (inBox && boxLines.length > 0) {
+    const hasTable = boxLines.some((l) => /^\[표행\]$/.test(l.trim()));
+    if (hasTable) {
+      segments.push({
+        type: 'table',
+        lines: [...boxLines],
+        lineAligns: [...boxLineAligns],
+      });
+    } else {
+      const hasBogi = boxLines.some((l) => BOGI_RE.test(l));
+      segments.push({
+        type: hasBogi ? 'bogi' : 'deco',
+        lines: [...boxLines],
+        lineAligns: [...boxLineAligns],
+      });
+    }
+  }
+
+  // 꼬리 정리: text 세그먼트의 마지막 라인이 공백이거나 [문단]만 남아있으면 제거.
+  // 박스/표/그림 뒤에 불필요한 \par 가 붙어 세로 간격이 벌어지는 것을 방지한다.
+  for (const seg of segments) {
+    if (seg.type !== 'text') continue;
+    while (seg.lines.length > 0) {
+      const last = seg.lines[seg.lines.length - 1];
+      const stripped = String(last || '').replace(PARAGRAPH_MARKER_RE, '').trim();
+      if (stripped === '') {
+        seg.lines.pop();
+        if (Array.isArray(seg.lineAligns)) seg.lineAligns.pop();
+      } else {
+        break;
+      }
+    }
+    // 마지막 라인 내부의 꼬리 [문단] 도 제거 (abc[문단][문단][문단] -> abc).
+    if (seg.lines.length > 0) {
+      const idx = seg.lines.length - 1;
+      seg.lines[idx] = String(seg.lines[idx] || '').replace(/(?:\s*\[문단\]\s*)+\s*$/, '');
+    }
+  }
+  // 완전히 빈 text 세그먼트는 제거.
+  for (let i = segments.length - 1; i >= 0; i--) {
+    if (segments[i].type === 'text' && segments[i].lines.length === 0) {
+      segments.splice(i, 1);
+    }
+  }
+  flushText();
+
+  // ─── 후처리: text 세그먼트 안에 섞여 있는 [그림] 마커를 별도 'figure' segment 로 승격 ───
+  //   목적: 표/박스와 동일하게 블록 전환 gap 로직(isBigBlockType / gapBefore·gapAfter)이
+  //         그림에도 그대로 적용되도록 한다. 그림 앞쪽 gap 이 0.40em (outerPendingEmpty)
+  //         로 들어가고 뒤쪽이 6pt (BLOCK_GAP) 로 끝나던 문제 해결.
+  //   규칙:
+  //     - seg.lines 를 순회하며 각 라인을 [그림] 마커 경계로 split.
+  //     - 마커가 있으면 그 앞 텍스트 조각 → text seg flush, 마커 자체 → figure seg,
+  //       마커 뒤 조각 → 다음 text seg 에 이어붙임.
+  //     - 원래 [그림] 마커는 한 개씩 다시 방출(여러 개 그림은 각각 별도 figure seg) →
+  //       replaceFigureMarkers 가 기존대로 figIdx 를 순차 소비.
+  //     - 마커가 없는 라인은 그대로 현재 text seg 에 누적.
+  // split 경계에는 plain [그림]/[도형]/[도표] 와 [[PB_FIG_id]] 두 형태 모두 포함.
+  //   split() 은 capture group 을 결과에 남기므로 단순 (그룹) 하나로 감쌌다.
+  const FIGURE_SPLIT_RE = /(\[\[PB_FIG_[^\]]+\]\]|\[(?:그림|도형|도표)\])/g;
+  const FIGURE_ANY_RE = /\[\[PB_FIG_[^\]]+\]\]|\[(?:그림|도형|도표)\]/;
+  const FIGURE_SINGLE_RE = /^\[\[PB_FIG_[^\]]+\]\]$|^\[(?:그림|도형|도표)\]$/;
+  const out = [];
+  for (const seg of segments) {
+    if (seg.type !== 'text') {
+      // 마커 카운터 정렬을 위해 non-text 세그먼트(박스/보기 등)의 그림 마커도 소비한다.
+      if (onFigureMarker) {
+        for (const l of (seg.lines || [])) {
+          const ms = String(l || '').match(FIGURE_SPLIT_RE);
+          if (ms) for (const tk of ms) { if (FIGURE_SINGLE_RE.test(tk)) onFigureMarker(tk); }
+        }
+      }
+      out.push(seg);
+      continue;
+    }
+    let bufLines = [];
+    let bufAligns = [];
+    const flushTextBuf = () => {
+      const hasContent = bufLines.some((l) => {
+        const s = String(l || '').replace(PARAGRAPH_MARKER_RE, '').trim();
+        return s.length > 0;
+      });
+      if (hasContent) {
+        out.push({
+          type: 'text',
+          lines: bufLines.slice(),
+          lineAligns: bufAligns.slice(),
+        });
+      }
+      bufLines = [];
+      bufAligns = [];
+    };
+    const segAligns = Array.isArray(seg.lineAligns) ? seg.lineAligns : [];
+    for (let rawIdx = 0; rawIdx < seg.lines.length; rawIdx += 1) {
+      const rawLine = seg.lines[rawIdx];
+      const rawAlign = segAligns[rawIdx] || 'left';
+      const line = String(rawLine || '');
+      if (!FIGURE_ANY_RE.test(line)) {
+        bufLines.push(line);
+        bufAligns.push(rawAlign);
+        continue;
+      }
+      const pieces = line.split(FIGURE_SPLIT_RE);
+      // inline-text 마커와 그 주변 텍스트는 같은 라인(lineAcc)으로 유지해야 줄 흐름 안에
+      // 그림이 들어간다. 블록 그림 마커를 만나면 그 전까지의 라인 텍스트를 flush 한 뒤
+      // 별도 figure 세그먼트로 승격한다.
+      let lineAcc = '';
+      const flushLineAcc = () => {
+        if (lineAcc) {
+          bufLines.push(lineAcc);
+          bufAligns.push(rawAlign);
+          lineAcc = '';
+        }
+      };
+      for (let i = 0; i < pieces.length; i += 1) {
+        const piece = pieces[i];
+        if (!piece) continue;
+        if (FIGURE_SINGLE_RE.test(piece)) {
+          const decision = onFigureMarker ? onFigureMarker(piece) : 'block';
+          if (decision === 'inline') {
+            // inline-text(글 중간) 그림: 같은 라인에 그대로 누적.
+            lineAcc += piece;
+          } else {
+            flushLineAcc();
+            flushTextBuf();
+            out.push({ type: 'figure', lines: [piece], lineAligns: [rawAlign] });
+          }
+        } else {
+          lineAcc += piece;
+        }
+      }
+      flushLineAcc();
+    }
+    flushTextBuf();
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Box rendering: tcolorbox environments                              */
+/* ------------------------------------------------------------------ */
+
+const BOX_TEX_OPTIONS = {
+  // 박스 안에서는 인라인 \mtvisuallinetallpad 를 발생시키지 않는다.
+  // 대신 박스 라인 렌더 함수가 explicit \vspace 를 위/아래 동일하게 추가해
+  //   "큰 수식이 들어간 줄"의 시각 공백을 위/아래 대칭으로 만든다.
+  visualLineTallMathPad: false,
+  visualLineTallMathPadMinPrefix: 0,
+  allowBreakAroundMath: true,
+};
+
+// 박스 안에서 "큰 수식"이 들어간 라인 위/아래에 동일한 양의 explicit vspace 를
+// 추가하는 헬퍼. 위/아래 같은 값을 사용해 패딩이 반드시 대칭이 되도록 한다.
+const BOX_TALL_LINE_PAD_TEX = '\\vspace{0.18\\baselineskip}';
+
+function boxTallLinePad(contentTex) {
+  return texHasTallInlineMath(contentTex) ? BOX_TALL_LINE_PAD_TEX : '';
+}
+
+function wrapBoxLineWithTallPad(contentTex, inner) {
+  const pad = boxTallLinePad(contentTex);
+  if (!pad) return inner;
+  return `${pad}\n${inner}\n${pad}`;
+}
+
+// 하위 호환: 이전 호출부가 top-only 패딩을 기대하던 자리를 양쪽 패딩으로 교체했지만,
+// 일부 경로에서 여전히 top 만 호출할 가능성이 있어 보존한다. (현재는 wrap 으로 대체.)
+function boxTallLineTopPad(contentTex) {
+  return boxTallLinePad(contentTex) ? `${BOX_TALL_LINE_PAD_TEX}\n` : '';
+}
+
+function flattenBoxParagraphLines(lines, { stripBogi = false } = {}) {
+  const out = [];
+  for (const l of lines) {
+    let src = String(l || '');
+    if (stripBogi) src = src.replace(BOGI_RE, '');
+    if (!src.trim()) continue;
+    const pieces = src.split(PARAGRAPH_MARKER_RE);
+    const markers = src.match(PARAGRAPH_MARKER_RE) || [];
+    for (let i = 0; i < pieces.length; i += 1) {
+      const text = pieces[i].trim();
+      if (text) out.push(text);
+      if (i < markers.length) out.push(BOX_PARAGRAPH_BREAK);
+    }
+  }
+  return out;
+}
+
+// 박스(조건/보기) 내부 항목들을 2단으로 배치한다. 항목 수가 적으면 1단 유지.
+//   - 좌/우 minipage 폭 0.48\linewidth. minipage 안에서 \linewidth 가 재정의되므로
+//     항목의 hangindent/\makebox[\wd0] 라벨 정렬은 그대로 유지된다.
+//   - 항목 사이 \par\vspace 구분(BOX_PARAGRAPH_BREAK 변환분)은 분할 기준에서 제외하고
+//     같은 칸에 묶이도록 단순히 앞쪽 절반/뒤쪽 절반으로 나눈다.
+function layoutBoxContentColumns(contentParts, columns) {
+  // 행(row) 우선 배치: 항목을 좌→우 순서로 채우고 다음 줄로 내려간다.
+  //   ㉠ ㉡
+  //   ㉢ ㉣
+  //   ...
+  // 각 줄은 좌/우 minipage 한 쌍이며 [t](상단 정렬)로 두 항목의 윗선을 맞춘다.
+  const all = (contentParts || []).filter((p) => p && String(p).trim());
+  // 문단 구분 sentinel(\par\vspace…) 은 2단 페어링 대상에서 제외(플랫 항목만 배치).
+  const items = all.filter((p) => !/^\\par\\vspace/.test(String(p).trim()));
+  if (Number(columns) !== 2 || items.length < 2) return all.join('\n');
+  const rows = [];
+  for (let i = 0; i < items.length; i += 2) {
+    const left = items[i];
+    const right = items[i + 1] || '';
+    rows.push(
+      `\\noindent\\begin{minipage}[t]{0.48\\linewidth}\n${left}\n\\end{minipage}\\hfill\\begin{minipage}[t]{0.48\\linewidth}\n${right}\n\\end{minipage}`,
+    );
+  }
+  return rows.join('\n\\par\n');
+}
+
+function renderBogiItems(lines, equations, replaceFigureMarkers = null) {
+  const cleaned = flattenBoxParagraphLines(lines, { stripBogi: true });
+  const items = [];
+  for (const line of cleaned) {
+    if (line === BOX_PARAGRAPH_BREAK) {
+      items.push(line);
+      continue;
+    }
+    items.push(...line.split(BOGI_ITEM_SPLIT_RE).filter((s) => s.trim()));
+  }
+
+  const rendered = [];
+  for (const item of items) {
+    if (item === BOX_PARAGRAPH_BREAK) {
+      rendered.push('\\par\\vspace{0.45em}');
+      continue;
+    }
+    const withFigs = replaceFigureMarkers ? replaceFigureMarkers(item) : item;
+    // figure 마커만 있었던 항목은 \includegraphics 블록으로 바뀌어 내려온다.
+    // smartTexLine을 거치면 백슬래시가 이스케이프되어 버리므로 그대로 삽입한다.
+    if (/\\includegraphics/.test(withFigs)) {
+      rendered.push(withFigs);
+      continue;
+    }
+    const match = withFigs.match(BOGI_ITEM_RE);
+    if (match) {
+      const text = withFigs.replace(BOGI_ITEM_RE, '').trim();
+      const labelTex = bogiLabelTextFromMatch(match);
+      // 대화형/조건제시박스와 동일한 \wd0 측정 방식으로 통일 → 정확히 "라벨 + 1공백" 폭.
+      const labelFull = bogiLabelFullTex(labelTex);
+      if (text.includes('[수식줄바꿈')) {
+        const manual = renderBoxMathLineBreakLine(text, equations, labelFull);
+        if (manual.trim()) rendered.push(manual);
+        continue;
+      }
+      const contentTex = smartTexLine(text, equations, BOX_TEX_OPTIONS);
+      rendered.push(
+        wrapBoxLineWithTallPad(
+          contentTex,
+          `{\\setbox0=\\hbox{${labelFull}}\\hangindent=\\wd0\\hangafter=1\\noindent\\makebox[\\wd0][l]{${labelFull}}${contentTex}\\par}`,
+        ),
+      );
+    } else {
+      if (withFigs.includes('[수식줄바꿈')) {
+        const manual = renderBoxMathLineBreakLine(withFigs.trim(), equations);
+        if (manual.trim()) rendered.push(manual);
+        continue;
+      }
+      const tex = smartTexLine(withFigs.trim(), equations, BOX_TEX_OPTIONS);
+      if (tex.trim()) rendered.push(wrapBoxLineWithTallPad(tex, `\\noindent ${tex}\\par`));
+    }
+  }
+  return rendered;
+}
+
+function renderBogiBoxLatex(lines, equations, replaceFigureMarkers = null, options = {}) {
+  const columns = Number(options?.columns) === 2 ? 2 : 1;
+  const renderedItems = renderBogiItems(lines, equations, replaceFigureMarkers);
+  let content;
+  // 보기박스 본문에 "정렬 힌트가 될 글자" 가 전혀 없으면 가운데 정렬.
+  // (예: Q5 보기박스의 `-0.7, -\frac{6}{3}, 0, ...` 처럼 숫자/수식만 있는 케이스)
+  if (boxContentIsCenteredOnly(lines)) {
+    const cleaned = renderedItems
+      .join('\n')
+      .replace(/\\noindent\s*/g, '')
+      .replace(/\\par\s*$/g, '');
+    content = `\\begin{center}${cleaned}\\end{center}`;
+  } else {
+    content = layoutBoxContentColumns(renderedItems, columns);
+  }
+  // 사용자 요청 27차: "보 기" 사이 공백을 한 글자 폭(≈1em) 으로 확장.
+  //   `smartTexLine` 은 기본적으로 Hangul 구간 내 공백을 그대로 넘기기 때문에
+  //   xetexko 의 Hangul glue 로 좁게 조판됨. text-mode `\hspace{1em}` 으로 치환해
+  //   시각적 한 글자 만큼 간격을 확보한다.
+  let bogiLabelTex = smartTexLine('<보 기>', []);
+  bogiLabelTex = bogiLabelTex.replace('보 기', '보\\hspace{0.8em}기');
+  // 사용자 요청 29차: 꺽쇠 양쪽 여백이 과하게 보이는 문제 해결.
+  //   원인 (중첩):
+  //     (a) TikZ 노드의 `inner xsep=3pt` 가 fill=white 영역을 bbox 기준 좌·우 3pt 씩 확장
+  //         → 선이 글리프에서 3pt 떨어진 지점에서 끊어진 것처럼 보임 (주범).
+  //     (b) math-mode `<`/`>` 글리프의 자연 side-bearing. math 경계라 `\thickmuskip` 은
+  //         추가되지 않으나, 폰트 고유의 sidebearing 이 약간 남음.
+  //   해결:
+  //     1) 아래 overlay 에서 `inner xsep=0pt` 로 노드 좌우 패딩 제거.
+  //     2) 여기서 label 양 끝에 `\kern-0.5pt` 를 넣어 bbox 를 소폭 당겨, 남아있는 글리프
+  //        side-bearing 까지 상쇄 → 꺽쇠 꼬리가 선 안쪽으로 박히는 느낌을 만든다.
+  //   사용자 요청 30차: "보 기" 문자 간격을 1em → 0.8em 으로 축소 (기존 대비 80%).
+  bogiLabelTex = `\\kern-0.5pt ${bogiLabelTex}\\kern-0.5pt`;
+  return [
+    '\\begin{tcolorbox}[',
+    '  enhanced,',
+    '  width=\\dimexpr\\linewidth-1em\\relax,',
+    '  colback=white, colframe=black, boxrule=0.4pt,',
+    '  arc=0pt, outer arc=0pt,',
+    '  before skip=0pt, after skip=0pt,',
+    // 사용자 요청 25차: `boxed title` / `attach boxed title to top center` 조합은
+    //   내부 padding 과 `\tcboxedtitleheight` 연산식 때문에 상단선과 〈 기호 사이 gap 을
+    //   완벽히 제거하기 어렵고, `fonttitle` 로도 late styling 이 간헐적으로 적용되어
+    //   본문 폰트와 일치시키는 것도 불안정했다. → `overlay` + TikZ node 방식으로 전환.
+    //   - TikZ `\node` 를 frame.north 중앙에 배치하고 `fill=white` 로 선을 덮어 박힌 형태
+    //     재현.
+    //   - `anchor=center` + `inner ysep=1pt` 로 상단선이 타이틀 y-center 를 가로지르게
+    //     → 〈/〉 상·하단이 선과 맞닿아 보이도록.
+    //   - `inner xsep=3pt` 로 좌우 패딩만 미세하게 확보 (상단선 끊어지는 폭).
+    //   - 미세 조정이 필요하면 `at ([yshift=...pt]frame.north)` 의 yshift 값으로 수직 위치
+    //     조절 가능.
+    // 사용자 요청 26차: 꺽쇠 글리프가 본문 stem 과 달라 보이는 문제 해결.
+    //   원인: 본문의 비-한글 문자(꺽쇠 포함)는 `smartTexLine` 에서 math-mode `$\displaystyle …$`
+    //     로 분기되어 "math font 의 < >" 로 조판되는 반면, 라벨은 text-mode `\normalfont`
+    //     경로로 "main hangul font 의 〈 〉" 가 되어 문자 자체와 글리프 디자인 모두 다르다.
+    //   해결: 라벨 원문을 본문에서 실제로 사용되는 ASCII `<` `>` 로 교체하고, 동일한
+    //     `smartTexLine` 경로를 통과시켜 본문과 같은 조판 파이프라인을 그대로 따르게 한다.
+    //     결과 LaTeX = `$\displaystyle <$보 기$\displaystyle >$`
+    //     → 꺽쇠는 본문 math-mode 와 동일 폰트/글리프, "보 기" 는 본문과 동일 hangul font.
+    // 사용자 요청 28차: 라벨이 상단선과 "박혀 있는" 느낌이 되도록 `\raisebox` 트릭으로
+    //   노드 content 의 bbox 크기를 0 으로 선언하고, TikZ anchor 계산을 확정화.
+    //   - `\raisebox{-0.5ex}[0pt][0pt]{...}`:
+    //       실제 글리프는 baseline 기준 -0.5ex 로 내려 배치되지만, 외부가 인식하는 ht/dp 는 0.
+    //       → TikZ 노드 bbox 가 inner ysep 만큼만 확장 → anchor=center 계산이
+    //         "bbox center = baseline" 으로 확정되어 frame.north 에 정확히 정렬.
+    //   - `inner ysep=0.5ex` + `fill=white`:
+    //       bbox 가 상하 0.5ex 씩 확장되고 흰 배경으로 채워져, 글자 영역에서 박스 상단선이
+    //       정확히 가려져 "선에 박힌 느낌" 이 연출된다.
+    //   - 수직 위치 미세 조정: `\raisebox{-0.5ex}` 값 하나만 ±0.1ex 단위로 조절하면 됨.
+    //     (ex 단위라 폰트 크기에 비례해 자동 스케일)
+    //   - 수평 여백 미세 조정: `inner xsep` (노드 패딩) + label 양끝 `\kern` 값으로 제어.
+    //     현재는 `inner xsep=0pt` + 양끝 `\kern-0.5pt` → 꺽쇠가 선에 박힌 느낌.
+    //     더 박히게: kern 을 -1pt 로 / 덜 박히게 (여백 확보): xsep 을 1~2pt 로 상향.
+    //   - 수직 위치 미세 조정: `at ([yshift=-Npt]frame.north)` 의 yshift 값으로 라벨을
+    //     위/아래로 이동 (음수 = 아래). 사용자 요청 30/31/32/33차 누적 조정: -0.5pt.
+    '  overlay={\\node[anchor=center, fill=white, inner xsep=0pt, inner ysep=0.5ex]'
+      + ' at ([yshift=-0.5pt]frame.north)'
+      + ` {\\raisebox{-0.5ex}[0pt][0pt]{\\normalfont\\mdseries\\normalsize ${bogiLabelTex}}};},`,
+    // 내부 위/아래 여백을 12pt 로 확대 → 항목과 박스 선의 숨통 확보.
+    '  left=8pt, right=8pt, top=12pt, bottom=12pt',
+    ']',
+    '\\setlength{\\parskip}{0pt}',
+    '\\setstretch{1.53}',
+    '\\lineskiplimit=0.4em\\lineskip=0.6em',
+    // 〈보 기〉 타이틀이 윗변에 걸쳐 있으므로, 첫 항목과의 수직 간격을 미세하게 더 확보.
+    '\\vspace*{2pt}',
+    '{\\YggBoxMathVisualCenter',
+    content,
+    '}',
+    '\\end{tcolorbox}',
+  ].join('\n');
+}
+
+function renderDecoLine(text, equations, replaceFigureMarkers = null) {
+  const withFigs = replaceFigureMarkers ? replaceFigureMarkers(text) : text;
+  // [그림] 마커가 \includegraphics 로 치환된 경우: smartTexLine 우회 후 그대로 삽입.
+  if (/\\includegraphics/.test(withFigs)) {
+    // figure 앞뒤 텍스트가 섞여 있을 수 있으므로, \begin{center}...\end{center} 블록과
+    // 일반 텍스트를 순서대로 분리해 별도의 \par 로 배치한다.
+    const segments = withFigs.split(/(\n?\\begin\{center\}[\s\S]*?\\end\{center\}\n?)/);
+    const lines = [];
+    for (const seg of segments) {
+      if (!seg) continue;
+      if (/\\includegraphics/.test(seg)) {
+        lines.push(seg.trim());
+      } else {
+        const tex = smartTexLine(seg.trim(), equations, BOX_TEX_OPTIONS);
+        if (tex.trim()) lines.push(`\\noindent ${tex}`);
+      }
+    }
+    return lines.join('\n\\par\n');
+  }
+
+  const labelMatch = withFigs.match(BOGI_ITEM_RE);
+  if (labelMatch) {
+    const rest = withFigs.replace(BOGI_ITEM_RE, '');
+    const labelTex = bogiLabelTextFromMatch(labelMatch);
+    // 레이블 + 1공백 폭(\wd0) 을 측정해 hangindent/첫줄 label 영역에 동일 적용 →
+    // 내용 1행의 좌단과 2행+의 좌단이 정확히 일치.
+    const labelFull = bogiLabelFullTex(labelTex);
+    if (rest.includes('[수식줄바꿈')) {
+      return renderBoxMathLineBreakLine(rest, equations, labelFull);
+    }
+    const content = smartTexLine(rest, equations, BOX_TEX_OPTIONS);
+    return wrapBoxLineWithTallPad(
+      content,
+      `{\\setbox0=\\hbox{${labelFull}}\\hangindent=\\wd0\\hangafter=1\\noindent\\makebox[\\wd0][l]{${labelFull}}${content}\\par}`,
+    );
+  }
+
+  // 대화형(이름 : 내용) 라인 처리.
+  // - "이름:", "이름 :", "이름  :  " 등 공백/콜론 조합을 허용.
+  // - 레이블(이름 + " : ")의 픽셀 폭을 측정해 2행부터 내용 시작 위치에 맞춰 hangindent.
+  // - 콜론 뒤 공백은 \hbox 말미에서 drop 되므로, 마지막 공백을 \ (고정폭 공백)으로 치환한다.
+  const dialogueMatch = withFigs.match(/^([^:\n]{1,12}?)\s*:\s+(.*)$/);
+  if (dialogueMatch) {
+    const namePart = dialogueMatch[1].trim();
+    const restPart = dialogueMatch[2];
+    if (namePart) {
+      const nameTex = smartTexLine(namePart, equations, BOX_TEX_OPTIONS);
+      // "\ :\ " = 고정폭 공백 + 콜론 + 고정폭 공백. \hbox 내에서도 trailing space 손실 없이 폭이 보존됨.
+      const labelTex = `${nameTex}\\ :\\ `;
+      if (restPart.includes('[수식줄바꿈')) {
+        return renderBoxMathLineBreakLine(restPart, equations, labelTex);
+      }
+      const contentTex = smartTexLine(restPart, equations, BOX_TEX_OPTIONS);
+      // \makebox[\wd0][l] 로 레이블 영역의 실제 폭을 고정 → 1행 content 의 좌측선과
+      // hangindent 에 따른 2행+ 좌측선이 정확히 일치하도록 보장한다.
+      return wrapBoxLineWithTallPad(
+        contentTex,
+        `{\\setbox0=\\hbox{${labelTex}}\\hangindent=\\wd0\\hangafter=1\\noindent\\makebox[\\wd0][l]{${labelTex}}${contentTex}\\par}`,
+      );
+    }
+  }
+
+  if (withFigs.includes('[수식줄바꿈')) {
+    return renderBoxMathLineBreakLine(withFigs, equations);
+  }
+
+  return smartTexLine(withFigs, equations, BOX_TEX_OPTIONS);
+}
+
+// 박스(보기/조건) 내용에 "정렬 힌트가 될 만한 글자" — 한글 낱자(문장부호 제외), ㄱㄴㄷ 라벨,
+// \bullet/\circ, (가)/(나) 라벨, ㄱ./ㄴ. 라벨 — 이 하나도 없으면 "가운데 정렬" 모드로 렌더.
+// 입력: 이미 flush 된 텍스트 라인(Array<string>). 마커(\[그림\] 등)는 무시하고 순수 본문만 본다.
+function boxContentIsCenteredOnly(lines) {
+  const joined = lines
+    .map((l) =>
+      String(l || '')
+        .replace(PARAGRAPH_MARKER_RE, ' ')
+        .replace(BOGI_RE, ''),
+    )
+    .join('\n')
+    .trim();
+  if (!joined) return false;
+  if (joined.includes('[수식줄바꿈')) return false;
+  if (/[가-힣ㄱ-ㅎ]/.test(joined)) return false;
+  if (/\\(?:bullet|circ|cdot)\b/.test(joined)) return false;
+  if (/[•●∙◦○]/.test(joined)) return false;
+  if (/[❶❷❸❹❺❻❼❽❾❿]/.test(joined)) return false;
+  if (BOGI_ITEM_RE.test(joined)) return false;
+  return true;
+}
+
+// "\bullet" / "\circ" / 리터럴 글머리표(•●∙◦○) 로 시작하는 라인 여부. 앞쪽에 공백만 허용.
+// HWPX 추출본은 \bullet 명령 대신 리터럴 가운데점 문자(U+2022 등)를 그대로 내려보내므로
+// 이들도 (가)/(나) 라벨과 동일하게 "구역 시작" 신호로 인식해 줄바꿈+들여쓰기를 적용한다.
+const SYMBOL_LABEL_LINE_RE = /^\s*(?:\\(bullet|circ|cdot)\b|([❶❷❸❹❺❻❼❽❾❿])|([•●∙◦○]))\s*/;
+const BULLET_LINE_RE = /^\s*\\(?:bullet|cdot)\b\s*/;
+
+function symbolLabelTex(symbol) {
+  // 빈 동그라미(○/◦) 와 \circ 는 빈 원으로, 채워진 점(•/●/∙) 과 \bullet 은 채워진 점으로.
+  if (symbol === 'circ' || symbol === '○' || symbol === '◦') return `$\\circ$\\ `;
+  if (/^[❶❷❸❹❺❻❼❽❾❿]$/.test(symbol)) return `${escapeLatexText(symbol)}\\hspace{0.45em}`;
+  return `$\\bullet$\\ `;
+}
+
+// 한 줄짜리 \bullet/\circ 항목 → "기호 + 고정폭 공백 + 본문" 형태의 LaTeX 라인으로 렌더.
+//   - \wd0 = "기호\ " 의 폭으로 측정 → hangindent/첫줄 라벨 영역을 동일 폭으로 고정
+//   - 본문은 smartTexLine 을 거쳐 수식/텍스트 자동 처리
+//   - \ (backslash-space) 를 뒤에 붙여 기호 뒤 1공백을 LaTeX 에서 절대 소멸하지 않도록 보장
+function renderSymbolLabelLine(rawLine, equations, replaceFigureMarkers = null) {
+  const match = String(rawLine || '').match(SYMBOL_LABEL_LINE_RE);
+  const symbol = match ? (match[1] || match[2] || match[3]) : 'bullet';
+  const stripped = String(rawLine || '').replace(SYMBOL_LABEL_LINE_RE, '');
+  const withFigs = replaceFigureMarkers
+    ? replaceFigureMarkers(stripped)
+    : stripped;
+  const contentTex = smartTexLine(withFigs, equations, BOX_TEX_OPTIONS);
+  const labelTex = symbolLabelTex(symbol);
+  return wrapBoxLineWithTallPad(
+    contentTex,
+    `{\\setbox0=\\hbox{${labelTex}}\\hangindent=\\wd0\\hangafter=1\\noindent\\makebox[\\wd0][l]{${labelTex}}${contentTex}\\par}`,
+  );
+}
+
+function decoSectionLabelTex(rawLine) {
+  const line = String(rawLine || '').trim();
+  const symbol = line.match(SYMBOL_LABEL_LINE_RE);
+  if (symbol) return symbolLabelTex(symbol[1] || symbol[2] || symbol[3]);
+  const labelMatch = line.match(BOGI_ITEM_RE);
+  if (!labelMatch) return '';
+  const labelText = bogiLabelTextFromMatch(labelMatch);
+  return bogiLabelFullTex(labelText);
+}
+
+function renderDecoContinuationLine(
+  rawLine,
+  labelTex,
+  equations,
+  replaceFigureMarkers = null,
+) {
+  if (!labelTex) return renderDecoLine(rawLine, equations, replaceFigureMarkers);
+  const withFigs = replaceFigureMarkers ? replaceFigureMarkers(rawLine) : rawLine;
+  // 그림 블록은 자체 center 환경을 포함하므로 라벨 폭 들여쓰기와 섞지 않는다.
+  if (/\\includegraphics/.test(withFigs)) {
+    return renderDecoLine(rawLine, equations, replaceFigureMarkers);
+  }
+  if (withFigs.includes('[수식줄바꿈')) {
+    return renderBoxMathLineBreakLine(withFigs, equations, labelTex);
+  }
+  const contentTex = smartTexLine(withFigs, equations, BOX_TEX_OPTIONS);
+  if (!contentTex.trim()) return '';
+  return wrapBoxLineWithTallPad(
+    contentTex,
+    `{\\setbox0=\\hbox{${labelTex}}\\leftskip=\\wd0\\relax\\noindent ${contentTex}\\par}`,
+  );
+}
+
+function renderRawBoxLatexEnvironment(lines) {
+  const raw = normalizeLiteralEscapedNewlines((lines || [])
+    .filter((line) => line !== BOX_PARAGRAPH_BREAK)
+    .map((line) => String(line || '').trim())
+    .filter(Boolean)
+    .join('\n')
+    .trim());
+  if (!raw) return '';
+  const envMatch = raw.match(/^\\begin\{(array|matrix|pmatrix|bmatrix|vmatrix|Vmatrix|smallmatrix|aligned|gathered|split)\}[\s\S]*\\end\{\1\}$/);
+  if (!envMatch) return '';
+  return `\\begin{center}$\\displaystyle ${normalizeMathSegment(raw)}$\\end{center}`;
+}
+
+function renderDecoBoxLatex(lines, equations, replaceFigureMarkers = null, options = {}) {
+  const columns = Number(options?.columns) === 2 ? 2 : 1;
+  // 1) 박스 내부의 "본문 라인" 목록을 평탄화하되, [문단] 마커는 간격 sentinel 로 보존한다.
+  const rawFlatLines = flattenBoxParagraphLines(lines);
+  let forcedAlign = '';
+  const flatLines = rawFlatLines.filter((line) => {
+    const marker = String(line || '').match(BOX_ALIGN_MARKER_RE);
+    if (!marker) return true;
+    forcedAlign = normalizeLineAlignValue(marker[1]);
+    return false;
+  });
+
+  // 2) \bullet / (가) / ㄱ. 라벨은 구역 시작 신호다.
+  //    이후 새 라벨이 나오기 전까지의 라인은 같은 구역의 후속 줄로 보고,
+  //    라벨 폭만큼 들여써서 본문 시작 위치에 맞춘다.
+  const hasSectionLabels = flatLines.some((l) => decoSectionLabelTex(l));
+  // 3) 가운데 정렬 여부: 한글/ㄱㄴㄷ/bullet/라벨 모두 없으면 가운데 정렬.
+  const centerMode = forcedAlign === 'left' ? false : boxContentIsCenteredOnly(flatLines);
+
+  const contentParts = [];
+  const rawLatexEnvironment = hasSectionLabels ? '' : renderRawBoxLatexEnvironment(flatLines);
+  if (rawLatexEnvironment) {
+    contentParts.push(rawLatexEnvironment);
+  } else if (hasSectionLabels) {
+    let activeLabelTex = '';
+    for (const line of flatLines) {
+      if (line === BOX_PARAGRAPH_BREAK) {
+        contentParts.push('\\par\\vspace{0.45em}');
+        activeLabelTex = '';
+      continue;
+    }
+      if (SYMBOL_LABEL_LINE_RE.test(line)) {
+        activeLabelTex = decoSectionLabelTex(line);
+        contentParts.push(
+          renderSymbolLabelLine(line, equations, replaceFigureMarkers),
+        );
+      } else if (BOGI_ITEM_RE.test(line)) {
+        activeLabelTex = decoSectionLabelTex(line);
+        const rendered = renderDecoLine(line, equations, replaceFigureMarkers);
+        if (rendered.trim()) contentParts.push(rendered);
+      } else if (activeLabelTex) {
+        const rendered = renderDecoContinuationLine(
+          line,
+          activeLabelTex,
+          equations,
+          replaceFigureMarkers,
+        );
+        if (rendered.trim()) contentParts.push(rendered);
+      } else {
+        const rendered = renderDecoLine(line, equations, replaceFigureMarkers);
+        if (rendered.trim()) contentParts.push(rendered);
+      }
+    }
+  } else {
+    for (const line of flatLines) {
+      if (line === BOX_PARAGRAPH_BREAK) {
+        contentParts.push('\\par\\vspace{0.45em}');
+        continue;
+      }
+      const rendered = renderDecoLine(line, equations, replaceFigureMarkers);
+      if (rendered.trim()) {
+        if (centerMode) {
+          // \noindent/hangindent 계열 prefix 가 있으면 가운데 정렬이 씹히므로 제거.
+          // 단 renderDecoLine 가 이미 \begin{center}... 를 넣은 경우는 손대지 않는다.
+          if (/\\begin\{center\}/.test(rendered)) {
+            contentParts.push(rendered);
+          } else {
+            const cleaned = rendered
+              .replace(/\\noindent\s*/g, '')
+              .replace(/\\par\s*$/g, '');
+            contentParts.push(`\\begin{center}${cleaned}\\end{center}`);
+          }
+        } else {
+          contentParts.push(rendered);
+        }
+      }
+    }
+  }
+
+  // 2단 배치는 라벨/항목 기반 좌측정렬(가운데 정렬·raw 환경이 아닌 경우)에만 적용.
+  const decoContent = (!centerMode && !rawLatexEnvironment)
+    ? layoutBoxContentColumns(contentParts, columns)
+    : contentParts.join('\n');
+
+  return [
+    '\\begin{tcolorbox}[',
+    '  enhanced,',
+    '  width=\\dimexpr\\linewidth-1em\\relax,',
+    '  colback=white, colframe=black, boxrule=0.4pt,',
+    '  arc=0pt, left=8pt, right=8pt, top=12pt, bottom=12pt,',
+    '  before skip=0pt, after skip=0pt',
+    ']',
+    '\\setlength{\\parskip}{0pt}',
+    '\\setstretch{1.53}',
+    '\\lineskiplimit=0.4em\\lineskip=0.6em',
+    '{\\YggBoxMathVisualCenter',
+    decoContent,
+    '}',
+    '\\end{tcolorbox}',
+  ].join('\n');
+}
+
+/* ------------------------------------------------------------------ */
+/*  Table rendering: [표행]/[표셀] → LaTeX tabular                     */
+/* ------------------------------------------------------------------ */
+
+function parseTableLines(lines) {
+  const rows = [];
+  let currentRow = null;
+  let currentCell = null;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed === '[표행]') {
+      if (currentRow) rows.push(currentRow);
+      currentRow = [];
+      currentCell = null;
+    } else if (trimmed === '[표셀]') {
+      if (currentRow) {
+        currentCell = [];
+        currentRow.push(currentCell);
+      }
+    } else if (currentCell !== null && trimmed) {
+      currentCell.push(trimmed);
+    }
+  }
+  if (currentRow) rows.push(currentRow);
+  return rows;
+}
+
+// raw tabular block (\begin{tabular}{...} ... \end{tabular}) 을
+// struct 와 같은 rows 구조(List<List<string[]>>) 로 해체한다.
+// - 셀 자동 감싸기(autoWrapTabularCells) 는 호출 전에 이미 수행됐다고 가정.
+// - `\\\\` 로 행 구분, `&` 로 셀 구분(중괄호 깊이 추적), 행 규칙은 무시.
+// - 반환: rows[][cells][lines] 형태로 parseTableLines 결과와 호환.
+function parseRawTabularToRows(rawTexBlock) {
+  const match = String(rawTexBlock).match(/\\begin\{tabular\}\{[^}]*\}([\s\S]*?)\\end\{tabular\}/);
+  if (!match) return [];
+  const body = match[1];
+  // 행 구분. \\ 두 개가 연속일 때 행 경계. 정규식은 \\\\\\\\ (JS 문자열) = \\\\ (실제 문자열).
+  const rawRows = body.split(/\\\\/);
+  const rows = [];
+  for (const rowSrc of rawRows) {
+    // 라인 끝에 공백/개행만 있는 빈 row 는 스킵.
+    const trimmed = rowSrc.trim();
+    if (!trimmed) continue;
+    // \hline / \cline 만 있는 row 도 스킵 (구분자만을 가진 행).
+    if (/^\s*(?:(?:\\hline|\\cline\s*\{\s*\d+\s*-\s*\d+\s*\})\s*)+$/.test(trimmed)) continue;
+    // 셀 분리.
+    const cells = splitTabularRowCells(rowSrc);
+    // 각 셀 앞의 행 규칙 제거(뒤따르는 실제 내용만 취함).
+    // renderTableLatex가 모든 행 경계를 자체 \hline으로 다시 구성한다.
+    const cleanedCells = cells.map((raw) => {
+      let s = raw;
+      s = s.replace(
+        /^\s*(?:(?:\\hline|\\cline\s*\{\s*\d+\s*-\s*\d+\s*\})\s*)+/,
+        '',
+      );
+      return [s.trim()];
+    });
+    rows.push(cleanedCells);
+  }
+  return rows;
+}
+
+// tableScale: { widthScale, heightScale, fontSizeDeltaPt?, fontSizePt?, tabColSepPt?, columnScales? } — 사용자 지정 크기 배율.
+//   widthScale      : 표 전체 폭 (× \linewidth).
+//   heightScale     : 셀 고정 높이 (2.2em × 배수).
+//   fontSizeDeltaPt : 본문 폰트 크기 대비 표 내부 폰트 보정값(pt). 예: -1 = 1pt 축소.
+//   fontSizePt      : 표 내부 폰트 절대값(pt). 있으면 fontSizeDeltaPt 보다 우선.
+//   tabColSepPt     : 셀 좌우 내부 여백(pt). LaTeX 기본은 6pt.
+//   columnScales[i] : 컬럼별 상대 가중치. 합으로 정규화되어 각 컬럼 폭 비율을 정한다.
+//
+// rows 는 parseTableLines 결과 또는 parseRawTabularToRows 결과. 둘 다 동일한
+// `rows[][cells][lines]` 구조이므로 이 함수 내부에서는 구분 없이 처리.
+function tableWidthFraction(rows, tableScale = null, { forceWidthFrac = null } = {}) {
+  if (!Array.isArray(rows) || rows.length === 0) return '';
+  const maxCols = Math.max(...rows.map((r) => r.length));
+  if (maxCols === 0) return '';
+  const widthScale = clampTableScale(tableScale?.widthScale);
+  const forced = Number(forceWidthFrac);
+  if (Number.isFinite(forced) && forced > 0) {
+    return Math.max(0.05, Math.min(1.0, forced));
+  }
+  const baseWidthFrac = maxCols <= 3 ? 0.5 : maxCols <= 5 ? 0.7 : 0.9;
+  return Math.max(0.05, Math.min(1.0, baseWidthFrac * widthScale));
+}
+
+function parseMulticolumnCell(cellLines) {
+  if (!Array.isArray(cellLines) || cellLines.length !== 1) return null;
+  const raw = String(cellLines[0] || '').trim();
+  const match = raw.match(
+    /^\\multicolumn\s*\{\s*(\d+)\s*\}\s*\{([^{}]*)\}\s*\{([\s\S]*)\}$/,
+  );
+  if (!match) return null;
+  const span = Number.parseInt(match[1], 10);
+  if (!Number.isFinite(span) || span <= 0) return null;
+  return {
+    span,
+    spec: match[2],
+    body: match[3],
+  };
+}
+
+function renderTableLatex(
+  rows,
+  equations,
+  tableScale = null,
+  stemSizePt = 11,
+  tableLayout = null,
+  renderOptions = {},
+) {
+  if (!Array.isArray(rows) || rows.length === 0) return '';
+  const maxCols = Math.max(...rows.map((r) => r.length));
+  if (maxCols === 0) return '';
+
+  const heightScale = clampTableScale(tableScale?.heightScale);
+  const tableFontSizePt = resolveTableFontSizePt(tableScale, stemSizePt);
+  const tableFontLeadPt = Math.max(tableFontSizePt * 1.15, tableFontSizePt + 1).toFixed(2);
+  const tabColSepPt = resolveTableTabColSepPt(tableScale);
+  // 표 전체 폭 분수. 1.0(=\linewidth) 이 상한.
+  const effWidthFrac = tableWidthFraction(rows, tableScale, renderOptions);
+  const baseCellHeightEm = 2.2 * heightScale;
+  const rowScales = Array.isArray(tableScale?.rowScales)
+    ? tableScale.rowScales
+    : Array.isArray(tableScale?.rows)
+      ? tableScale.rows
+      : [];
+  const rowHeightEm = (rowIndex) => {
+    const raw = Number(rowScales[rowIndex]);
+    const rowScale = Number.isFinite(raw) && raw > 0 ? clampTableScale(raw) : 1.0;
+    return (baseCellHeightEm * rowScale).toFixed(2);
+  };
+
+  // 컬럼별 상대 가중치. meta.table_scales[...].columnScales 가 있으면 그것을,
+  // 없거나 길이가 다르면 전부 1.0 (균등) 으로.
+  const rawColScales = Array.isArray(tableScale?.columnScales)
+    ? tableScale.columnScales
+    : null;
+  const colWeights = [];
+  for (let i = 0; i < maxCols; i += 1) {
+    // columnScales 길이가 실제 열 수와 정확히 같지 않아도 인덱스별로 최대한 반영하고,
+    // 값이 없는 컬럼만 1.0(균등)으로 둔다. (예전엔 길이 불일치 시 전부 무시했음)
+    const w = rawColScales && rawColScales.length > 0 && rawColScales[i] != null
+      ? clampTableScale(rawColScales[i])
+      : 1.0;
+    colWeights.push(w);
+  }
+  const weightSum = colWeights.reduce((a, b) => a + b, 0) || maxCols;
+  // 각 컬럼 폭 분수 (0~1). 모두 합하면 effWidthFrac.
+  const colFracs = colWeights.map((w) => (w / weightSum) * effWidthFrac);
+
+  // 컬럼 스펙은 `c` 유지 — 각 셀을 \parbox 로 고정 폭 감싸므로 실제 컬럼 폭은 \parbox 폭.
+  const colSpec = '|' + Array(maxCols).fill('c|').join('');
+
+  // 컬럼별 개별 폭 레지스터 이름 \tblcelwdA..\tblcelwdZ.
+  const colWidthVar = (i) => `\\tblcelwd${String.fromCharCode(0x41 + i)}`;
+
+  // 각 셀 내용을 "한 줄로 폈을 때"의 자연 폭을 측정하기 위한 수집 버킷.
+  // 매니저앱에서 한 줄로 맞춰둔 표가 과제형의 좁은 폭에서 줄바꿈되며 깨지는 것을
+  // 막기 위함: 컬럼을 자연 폭까지 넓힌 뒤(아래 measureLines) 표 전체를 \linewidth 로
+  // 균일 축소(adjustbox)한다. → 줄바꿈 없이, 모든 셀 폰트 크기는 동일하게 유지된다.
+  const cellMeasureByCol = Array.from({ length: maxCols }, () => []);
+
+  const latexRows = rows.map((row, rowIndex) => {
+    const cellHeightEm = rowHeightEm(rowIndex);
+    const singleRawCell = row.length === 1 && Array.isArray(row[0]) && row[0].length === 1
+      ? String(row[0][0] || '').trim()
+      : '';
+    // Raw tabular headers such as \multicolumn{5}{|c|}{...} must be emitted
+    // directly as alignment cells. Measuring or wrapping them in \parbox would
+    // place \omit outside tabular alignment and fail with "Misplaced \omit".
+    if (/^\\multicolumn\s*\{/.test(singleRawCell)) {
+      return `${singleRawCell} \\\\`;
+    }
+    const cells = [];
+    let sourceCellIndex = 0;
+    let columnIndex = 0;
+    while (columnIndex < maxCols) {
+      const hasSourceCell = sourceCellIndex < row.length;
+      const cellLines = hasSourceCell ? (row[sourceCellIndex] || ['']) : [''];
+      const multicolumn = parseMulticolumnCell(cellLines);
+      if (multicolumn) {
+        // \multicolumn expands to \omit and therefore must remain directly
+        // inside tabular. Measuring or wrapping it causes "Misplaced \omit".
+        const span = Math.min(multicolumn.span, maxCols - columnIndex);
+        cells.push(
+          `\\multicolumn{${span}}{${multicolumn.spec}}{${multicolumn.body}}`,
+        );
+        sourceCellIndex += 1;
+        columnIndex += span;
+        continue;
+      }
+      // raw tabular 해체 경로에서는 셀이 이미 $...$ / \text{...} 로 감싸져 있을 수 있다.
+      // struct 경로에서는 평문 셀이므로 smartTexLine 을 적용. 두 경로 모두 안전하도록
+      // "이미 수식 구분자로 감싸진 셀은 smartTexLine 을 건너뛴다" 로직이 필요하지만
+      // smartTexLine 은 이중 감싸기를 방어하므로 그대로 통과시켜도 동작함.
+      const renderedCellLines = cellLines.length > 0
+        ? cellLines
+          // 표 셀 내부 강제 줄바꿈: raw tabular 의 \text{...} 안에 [문단] 을 넣는
+          // 경우가 많으므로 먼저 text wrapper 를 벗긴 뒤 마커 기준으로 나눈다.
+          // 출력은 \par 로 이어 셀 안 줄바꿈을 만들고, 폭 측정은 아래에서 줄별로 한다.
+          .flatMap((l) => unwrapLatexTextCommandsForTextMode(l).split(PARAGRAPH_MARKER_RE))
+          .map((l) => renderCellContent(l, equations))
+          .filter((s) => s && s.trim())
+        : [];
+      const content = renderedCellLines.join('\\par ');
+      // 세로·가로 정가운데 배치 (LaTeX 관용구):
+      //   - \parbox[c][h][c]{w} : 외부 baseline c, 고정 높이 h, 내부 수직 정렬 c
+      //   - \vspace*{\fill} 위아래 : 남는 세로 공간을 균등 분배 → 한 줄/여러 줄 모두 정확히 중앙
+      //       (* 는 페이지 끝에서도 공간 흡수되지 않게 강제)
+      //   - \centering : paragraph-level 가로 중앙 (content 가 길어 줄바꿈 돼도 중앙)
+      //   - vphantom 사용 X : baseline 에 붙은 phantom 이 시각적 하향 쏠림 유발.
+      if (renderedCellLines.length > 0) {
+        cellMeasureByCol[columnIndex].push(...renderedCellLines);
+      }
+      cells.push(
+        `\\parbox[c][${cellHeightEm}em][c]{${colWidthVar(columnIndex)}}{\\vspace*{\\fill}\\centering ${content}\\par\\vspace*{\\fill}}`,
+      );
+      if (hasSourceCell) sourceCellIndex += 1;
+      columnIndex += 1;
+    }
+    return cells.join(' & ') + ' \\\\';
+  });
+
+  // 컬럼 폭 레지스터 선언 + 할당.
+  // 각 컬럼 폭 = (colFrac_i × \linewidth) - 좌우 tabcolsep - 1.2pt (보더/여백 보정).
+  const lengthDefs = [];
+  for (let i = 0; i < maxCols; i += 1) {
+    const name = colWidthVar(i);
+    lengthDefs.push(
+      `\\setlength{${name}}{\\dimexpr ${colFracs[i].toFixed(6)}\\linewidth - ${(2 * tabColSepPt).toFixed(2)}pt - 1.2pt\\relax}`,
+    );
+  }
+
+  // 셀 자연 폭 측정 → 컬럼이 내용보다 좁으면(=한 줄로 안 들어가 줄바꿈이 생길 폭이면)
+  // 컬럼을 자연 폭까지 넓힌다. 측정은 표 폰트 크기에서 수행하고 \global 로 그룹 밖
+  // 폭 레지스터에 반영한다. (폰트 크기는 건드리지 않으므로 모든 셀 글자 크기가 동일)
+  // 넓힌 결과 표 전체가 \linewidth 를 넘으면 아래 adjustbox 가 균일 축소한다.
+  const measureLines = [];
+  if (cellMeasureByCol.some((arr) => arr.length > 0)) {
+    measureLines.push(
+      `{\\fontsize{${tableFontSizePt.toFixed(2)}pt}{${tableFontLeadPt}pt}\\selectfont%`,
+    );
+    for (let i = 0; i < maxCols; i += 1) {
+      for (const cellTex of cellMeasureByCol[i]) {
+        measureLines.push(
+          `\\global\\settowidth{\\YggCellNat}{${cellTex}}\\ifdim\\YggCellNat>${colWidthVar(i)}\\relax\\global\\setlength{${colWidthVar(i)}}{\\dimexpr\\YggCellNat+0.5em\\relax}\\fi%`,
+        );
+      }
+    }
+    measureLines.push('}');
+  }
+
+  // 표 전체를 \linewidth 안으로 균일 비율 축소(폭 초과 시에만)하는 안전망.
+  // adjustbox 의 max width 는 자연폭이 \linewidth 보다 클 때만 비례 축소하므로
+  // 폭이 충분하면 그대로, 넘칠 때만 표 전체가 같은 비율로 작아진다.
+  // → 어떤 경우에도 모든 셀의 글자 크기는 서로 동일하게 유지되고 오버플로우는 사라진다.
+  // 표 셀 안에서는 전역 \dfrac/\frac/\tfrac 의 "베이스라인 대칭 박스" 재정의를 끄고
+  // 자연 수직 메트릭(분수 막대=math axis 기준 대칭) 으로 되돌린다.
+  //   - 전역 재정의는 ht/dp 를 0.5(h+d) 로 균등화해 baseline 기준 대칭 박스를 만든다
+  //     (본문 줄간격 균형용). 그러나 표 셀은 \parbox[c]+\vspace*{\fill} 로 "바운딩박스"
+  //     기준 수직 중앙정렬하므로, baseline 대칭 박스를 중앙정렬하면 분수 막대가
+  //     math axis 높이(~0.25em) 만큼 셀 중앙보다 위로 들린다 → 자연수 셀 글리프
+  //     중앙(=박스 중앙)보다 분수 막대가 위로 떠 보인다.
+  //   - 자연 분수는 분자/분모 높이가 같을 때 막대가 박스의 시각적 중앙(≈math axis)
+  //     이므로, 바운딩박스 중앙정렬 시 막대가 셀 중앙에 와서 자연수 중앙과 수평이 맞는다.
+  //   - `\,` 패딩(막대 길이 보정) 은 유지해 외형/폭 측정 일관성을 보존한다.
+  const tableFracReset = '\\ifcsname origdfrac\\endcsname'
+    + '\\renewcommand{\\dfrac}[2]{\\origdfrac{\\,#1\\,}{\\,#2\\,}}'
+    + '\\renewcommand{\\frac}[2]{\\origfrac{\\,#1\\,}{\\,#2\\,}}'
+    + '\\renewcommand{\\tfrac}[2]{\\origtfrac{\\,#1\\,}{\\,#2\\,}}'
+    + '\\fi%';
+  const tableInner = [
+    '\\adjustbox{max width=\\linewidth}{%',
+    `{\\fontsize{${tableFontSizePt.toFixed(2)}pt}{${tableFontLeadPt}pt}\\selectfont\\setlength{\\tabcolsep}{${tabColSepPt.toFixed(2)}pt}\\renewcommand{\\arraystretch}{1}%`,
+    tableFracReset,
+    '\\begin{tabular}{' + colSpec + '}',
+    '\\hline',
+    latexRows.join('\n\\hline\n'),
+    '\\hline',
+    '\\end{tabular}}%',
+    '}',
+  ].join('\n');
+  const position = normalizeTableLayoutPosition(tableLayout?.position);
+  const anchor = normalizeTableLayoutAnchor(tableLayout?.anchor);
+  const offsetXEm = clampTableOffsetEm(tableLayout?.offsetXEm);
+  const align = position === 'inline-right' || anchor === 'right'
+    ? 'right'
+    : position === 'inline-left' || anchor === 'left'
+      ? 'left'
+      : 'center';
+  const shiftedTable = offsetXEm === 0
+    ? tableInner
+    : `\\hspace*{${offsetXEm.toFixed(2)}em}${tableInner}`;
+  const alignedTable = align === 'right'
+    ? `\\hfill ${shiftedTable}`
+    : align === 'left'
+      ? `${shiftedTable}\\hfill\\null`
+      : `\\hfill ${shiftedTable}\\hfill\\null`;
+  return [
+    ...lengthDefs,
+    ...measureLines,
+    renderOptions.omitOuterPar
+      ? `\\noindent ${alignedTable}`
+      : `\\par\\noindent ${alignedTable}\\par`,
+  ].join('\n');
+}
+
+function unwrapLatexTextCommandsForTextMode(input) {
+  const source = String(input || '');
+  if (!source.includes('\\text{')) return source;
+  let out = '';
+  let cursor = 0;
+  while (cursor < source.length) {
+    const start = source.indexOf('\\text{', cursor);
+    if (start < 0) {
+      out += source.slice(cursor);
+      break;
+    }
+    out += source.slice(cursor, start);
+    let i = start + '\\text{'.length;
+    let depth = 1;
+    let content = '';
+    while (i < source.length && depth > 0) {
+      const ch = source[i];
+      if (ch === '\\') {
+        content += source.slice(i, Math.min(i + 2, source.length));
+        i += 2;
+        continue;
+      }
+      if (ch === '{') {
+        depth += 1;
+        content += ch;
+        i += 1;
+        continue;
+      }
+      if (ch === '}') {
+        depth -= 1;
+        if (depth > 0) content += ch;
+        i += 1;
+        continue;
+      }
+      content += ch;
+      i += 1;
+    }
+    // Preserve a command boundary when math commands are followed by \text{...}.
+    // Example: \text{A 지점}\sim\text{B 지점} -> A 지점\sim B 지점.
+    // Without the inserted space, smartTexLine sees "\simB" as one undefined
+    // control sequence during raw tabular rendering.
+    if (/\\[A-Za-z]+$/.test(out) && content) out += ' ';
+    out += content;
+    cursor = i;
+  }
+  return out;
+}
+
+// 셀 내용 1 줄을 렌더 가능한 LaTeX 텍스트로 변환.
+// - 이미 $...$ 로 감싸진 경우: 그대로 둔다 (raw tabular 해체 경로).
+// - \text{...} 는 math mode 전용 명령이므로 표 셀(text mode)에서는 풀어서 smartTexLine 에 맡긴다.
+// - 그 외: smartTexLine 으로 한국어/수식 분리 처리.
+function renderCellContent(line, equations) {
+  const s = String(line || '').trim();
+  if (!s) return '';
+  // $...$ 로 시작해서 $...$ 로 끝나면서 내부에 $가 한 쌍만 있는 단순 수식 셀.
+  if (/^\$[\s\S]*\$$/.test(s)) {
+    // 안쪽에 중첩된 $가 있으면 이상한 셀 → 그대로 smartTexLine 에 맡긴다.
+    const inner = s.slice(1, -1);
+    if (!/\$/.test(inner)) {
+      const math = inner.trim();
+      return /^\\displaystyle(?![A-Za-z])/.test(math)
+        ? `$${math}$`
+        : `$\\displaystyle ${math}$`;
+    }
+  }
+  // 그 외는 struct 경로처럼 smartTexLine.
+  return smartTexLine(unwrapLatexTextCommandsForTextMode(s), equations);
+}
+
+// 표 스케일 값 정규화. 0.3 ~ 2.5 사이로 clamp. 비정상 값은 1.0.
+// struct 표는 cellwd/cellht 에, raw 표는 \tabcolsep/\arraystretch 에 반영된다.
+function clampTableScale(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return 1.0;
+  return Math.max(0.3, Math.min(2.5, n));
+}
+
+function clampTableFontDeltaPt(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(-4, Math.min(4, n));
+}
+
+function resolveTableFontSizePt(tableScale, stemSizePt = 11) {
+  const base = Math.max(7, Math.min(36, Number(stemSizePt) || 11));
+  const absolute = Number(tableScale?.fontSizePt ?? tableScale?.fontPt);
+  if (Number.isFinite(absolute) && absolute > 0) {
+    return Math.max(6, Math.min(36, absolute));
+  }
+  const delta = clampTableFontDeltaPt(
+    tableScale?.fontSizeDeltaPt
+      ?? tableScale?.fontDeltaPt
+      ?? tableScale?.fontSizeOffsetPt
+      ?? 0,
+  );
+  return Math.max(6, Math.min(36, base + delta));
+}
+
+function resolveTableTabColSepPt(tableScale) {
+  const n = Number(
+    tableScale?.tabColSepPt
+      ?? tableScale?.tabcolsep
+      ?? tableScale?.cellPaddingPt
+      ?? 6,
+  );
+  if (!Number.isFinite(n) || n <= 0) return 6;
+  return Math.max(0.5, Math.min(12, n));
+}
+
+// meta.table_scales 에서 특정 표(type: 'struct' | 'raw', index: 1-based)의
+// 스케일 { widthScale, heightScale, fontSizeDeltaPt?, fontSizePt?, tabColSepPt?, columnScales? } 을 찾아 반환.
+// 없으면 table_scale_default, 그것도 없으면 { widthScale: 1, heightScale: 1 }.
+// columnScales 는 struct 표에서만 의미가 있고, 길이는 renderTableLatex 에서 maxCols 와 비교해 검증.
+function resolveTableScale(question, type, index) {
+  const meta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+  const scales = meta.table_scales && typeof meta.table_scales === 'object'
+    ? meta.table_scales
+    : {};
+  const def = meta.table_scale_default && typeof meta.table_scale_default === 'object'
+    ? meta.table_scale_default
+    : null;
+  // 탐색 우선순위:
+  //   1) 타입별 키: struct:1 / raw:1
+  //   2) 통합 키   : table:1 (struct+raw 를 하나로 세는 외부 네임스페이스 사용 케이스)
+  const keys = [`${type}:${index}`];
+  const lookup = (k) => (scales[k] && typeof scales[k] === 'object' ? scales[k] : null);
+
+  const toColumnScales = (raw) => {
+    if (!Array.isArray(raw)) return null;
+    const out = [];
+    for (const v of raw) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n > 0) {
+        out.push(clampTableScale(n));
+      } else {
+        out.push(1.0);
+      }
+    }
+    return out.length ? out : null;
+  };
+  const toRowScales = (raw) => {
+    if (!Array.isArray(raw)) return null;
+    const out = [];
+    for (const v of raw) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n > 0) {
+        out.push(clampTableScale(n));
+      } else {
+        out.push(1.0);
+      }
+    }
+    return out.length ? out : null;
+  };
+
+  for (const k of keys) {
+    const hit = lookup(k);
+    if (hit) return {
+      widthScale: clampTableScale(hit.widthScale ?? hit.w ?? 1),
+      heightScale: clampTableScale(hit.heightScale ?? hit.h ?? 1),
+      fontSizeDeltaPt: clampTableFontDeltaPt(
+        hit.fontSizeDeltaPt ?? hit.fontDeltaPt ?? hit.fontSizeOffsetPt ?? 0,
+      ),
+      fontSizePt: Number.isFinite(Number(hit.fontSizePt ?? hit.fontPt))
+        ? Number(hit.fontSizePt ?? hit.fontPt)
+        : null,
+      tabColSepPt: resolveTableTabColSepPt(hit),
+      columnScales: toColumnScales(hit.columnScales ?? hit.cols ?? null),
+      rowScales: toRowScales(hit.rowScales ?? hit.rows ?? null),
+    };
+  }
+  if (def) return {
+    widthScale: clampTableScale(def.widthScale ?? def.w ?? 1),
+    heightScale: clampTableScale(def.heightScale ?? def.h ?? 1),
+    fontSizeDeltaPt: clampTableFontDeltaPt(
+      def.fontSizeDeltaPt ?? def.fontDeltaPt ?? def.fontSizeOffsetPt ?? 0,
+    ),
+    fontSizePt: Number.isFinite(Number(def.fontSizePt ?? def.fontPt))
+      ? Number(def.fontSizePt ?? def.fontPt)
+      : null,
+    tabColSepPt: resolveTableTabColSepPt(def),
+    columnScales: toColumnScales(def.columnScales ?? def.cols ?? null),
+    rowScales: toRowScales(def.rowScales ?? def.rows ?? null),
+  };
+  return {
+    widthScale: 1.0,
+    heightScale: 1.0,
+    fontSizeDeltaPt: 0,
+    fontSizePt: null,
+    tabColSepPt: 6,
+    columnScales: null,
+    rowScales: null,
+  };
+}
+
+function resolveTableLayout(question, type, index) {
+  const meta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+  const raw = meta.table_layout && typeof meta.table_layout === 'object'
+    ? meta.table_layout
+    : null;
+  const items = Array.isArray(raw?.items) ? raw.items : [];
+  const key = `${type}:${index}`;
+  const match = items.find((item) => {
+    if (!item || typeof item !== 'object') return false;
+    const itemKey = String(item.tableKey ?? item.key ?? item.assetKey ?? '').trim();
+    return itemKey === key;
+  });
+  if (!match) {
+    return {
+      position: 'below-stem',
+      anchor: 'center',
+      offsetXEm: 0,
+    };
+  }
+  return {
+    position: normalizeTableLayoutPosition(match.position),
+    anchor: normalizeTableLayoutAnchor(match.anchor),
+    offsetXEm: clampTableOffsetEm(match.offsetXEm ?? match.offsetX ?? 0),
+  };
+}
+
+function normalizeTableLayoutPosition(value) {
+  const s = String(value || '').trim().toLowerCase();
+  return ['below-stem', 'inline-right', 'inline-left', 'between-stem-choices', 'above-choices'].includes(s)
+    ? s
+    : 'below-stem';
+}
+
+function normalizeTableLayoutAnchor(value) {
+  const s = String(value || '').trim().toLowerCase();
+  return ['center', 'left', 'right', 'top'].includes(s) ? s : 'center';
+}
+
+function clampTableOffsetEm(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(-8, Math.min(8, n));
+}
+
+/* ------------------------------------------------------------------ */
+/*  Choices                                                            */
+/* ------------------------------------------------------------------ */
+
+const CIRCLED_DIGITS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩'];
+
+// 선택지 시각폭 측정 — HTML 엔진 `choice_block.js` 의 visualLength 와 동일한
+//   전처리(LaTeX 토큰 스트리핑) 를 적용해 두 엔진의 레이아웃 결정 기준을 통일한다.
+//
+// 전처리 후 남은 "가시 글리프 근사 문자열" 에 대해 XeLaTeX 본 렌더 스케일에
+//   맞춘 가중치(Hangul=2, Non-ASCII=1.5, ASCII=0.6) 로 합산한다.
+//
+//   - `\frac`/`\dfrac`/`\tfrac`/`\over` : 가로로 넓고 세로가 큰 분수 → "FRAC"
+//   - `\sqrt` : 제곱근 기호 → "SQRT"
+//   - `\times`/`\div`/`\le`/`\ge`/…     : 단일 연산자 기호 → "X"
+//   - `\left`/`\right`/`\mathrm`/`\text{}` 류: 폭 기여 거의 없음 → 제거
+//   - 기타 `\[a-zA-Z]+` 매크로         : 일반 기호 1개 → "S"
+function visualLength(text) {
+  const stripped = stripMarkers(text)
+    .replace(/\\(?:times|div|cdot|pm|mp|le|ge|leq|geq|neq|approx|equiv|sim|lt|gt)\b/g, ' X ')
+    .replace(/\\(?:frac|dfrac|tfrac|over)\b/g, ' FRAC ')
+    .replace(/\\sqrt\b/g, ' SQRT ')
+    .replace(/\\(?:left|right|mathrm|mathbf|mathit|text|operatorname|displaystyle|textstyle)\b/g, '')
+    .replace(/\\[a-zA-Z]+/g, ' S ')
+    .replace(/[{}$\\^_]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  let len = 0;
+  for (const ch of stripped) {
+    const code = ch.codePointAt(0);
+    if (code >= 0xAC00 && code <= 0xD7AF) len += 2;
+    else if (code >= 0x3130 && code <= 0x318F) len += 2;
+    else if (code > 0x7F) len += 1.5;
+    else len += 0.6;
+  }
+  return Math.round(len);
+}
+
+// 레이아웃 결정 전에 equation placeholder 를 실제 LaTeX 로 펼친 뒤 측정한다.
+//   choice.text 에는 DB 규약상 짧은 raw 토큰(예: "R1") 이 들어있을 수 있고,
+//   실제 렌더는 smartTexLine → applyEquationLookup 으로 긴 수식으로 확장된다.
+//   측정이 그 확장을 무시하면 row1 로 잘못 내려가 \makebox 에서 오버플로우가 발생한다.
+//
+// Tier 2 — 칼럼 폭 인지:
+//   row1 cell = 0.2 × \linewidth. 1단에서는 \linewidth ≈ textwidth, 2단에서는 그 절반.
+//   즉 2단 페이지에서는 같은 선택지라도 "보기 셀 대비 차지하는 비율" 이 2배.
+//   임계값을 고정한 채 **측정 길이에 widthFactor(=layoutColumns) 를 곱해** 동일 폭 기준으로
+//   정규화한다. 결과: 2단에서는 더 쉽게 row2/stack 으로 내려간다.
+function chooseChoiceLayout(choices, equations, layoutColumns = 1) {
+  if (choices.length !== 5) return 'stack';
+  const lookup = buildEquationLookup(equations);
+  const widthFactor = Math.max(1, Number(layoutColumns) || 1);
+  const lengths = choices.map((c) => {
+    const raw = typeof c === 'string' ? c : c?.text || c?.label || '';
+    const expanded = applyEquationLookup(raw, lookup);
+    return visualLength(expanded) * widthFactor;
+  });
+  const maxLen = Math.max(...lengths);
+  if (maxLen > 18) return 'stack';
+  if (maxLen > 8) return 'row2';
+  return 'row1';
+}
+
+function isBlankChoiceQuestion(question) {
+  const meta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+  return meta.is_blank_choice_question === true || meta.choice_layout === 'blank_table';
+}
+
+function isImageChoiceQuestion(question) {
+  const meta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+  const choices = Array.isArray(question?.choices) ? question.choices : [];
+  return meta.is_image_choice_question === true
+    || meta.choice_layout === 'image_table'
+    || (
+      choices.length === 5
+      && choices.every((choice) => /^\s*\[(?:그림|도형|도표)\]\s*$/.test(String(choice?.text || '')))
+    );
+}
+
+function stripImageChoiceFigureMarkers(stem) {
+  return String(stem || '')
+    .replace(FIGURE_MARKER_RE, '')
+    .replace(/^\s*\[문단(?::[^\]]*)?\]\s*$/gm, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{2,}/g, '\n')
+    .trim();
+}
+
+function blankChoiceLabels(question) {
+  const meta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+  const raw = Array.isArray(meta.blank_choice_labels) ? meta.blank_choice_labels : [];
+  const configured = raw
+    .map((label) => String(label || '').trim())
+    .filter(Boolean);
+  if (configured.length >= 2 && configured.length <= 4) return configured;
+  const fallback = ['(가)', '(나)', '(다)'];
+  return fallback.map((label, idx) => {
+    const value = String(raw[idx] || '').trim();
+    return value || label;
+  });
+}
+
+function blankChoiceCells(text, columnCount) {
+  const raw = String(text || '').trim();
+  let parts = raw.split(/\s*,\s*/).map((v) => v.trim());
+  if (parts.length > columnCount && columnCount > 1) {
+    const trailing = parts.slice(-(columnCount - 1));
+    const leading = parts.slice(0, parts.length - trailing.length).join(', ').trim();
+    parts = [leading].concat(trailing);
+  }
+  // 추출 시 쉼표 구분자가 누락된 표형 보기 처리:
+  //   "(ㄴ)(ㄱ)(ㄷ)" 또는 "(ㄴ) (ㄱ) (ㄷ)" 처럼 괄호 그룹이 열 개수만큼 연속하면
+  //   쉼표 대신 괄호 그룹 단위로 분리한다. (쉼표가 정상이면 폴백을 타지 않음)
+  if (parts.filter(Boolean).length < columnCount) {
+    const groups = raw.match(/[(（][^()（）]*[)）]/g);
+    if (groups && groups.length >= columnCount) {
+      parts = groups.map((g) => g.trim());
+    }
+  }
+  while (parts.length < columnCount) parts.push('');
+  return parts.slice(0, columnCount);
+}
+
+function blankChoiceWidthScale(question) {
+  const meta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+  const scales = meta.table_scales && typeof meta.table_scales === 'object'
+    ? meta.table_scales
+    : {};
+  const raw = scales['blank_choice:1'] || meta.blank_choice_scale || null;
+  const parsed = Number(raw?.widthScale ?? raw?.w ?? raw);
+  return clampTableScale(Number.isFinite(parsed) ? parsed : 1.0);
+}
+
+function blankChoiceHeightScale(question) {
+  const meta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+  const scales = meta.table_scales && typeof meta.table_scales === 'object'
+    ? meta.table_scales
+    : {};
+  const raw = scales['blank_choice:1'] || null;
+  const parsed = Number(raw?.heightScale ?? raw?.h ?? 1.0);
+  return clampTableScale(Number.isFinite(parsed) ? parsed : 1.0);
+}
+
+function blankChoiceColumnScales(question, columnCount) {
+  const meta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+  const scales = meta.table_scales && typeof meta.table_scales === 'object'
+    ? meta.table_scales
+    : {};
+  const raw = scales['blank_choice:1'] || null;
+  const values = Array.isArray(raw?.columnScales) ? raw.columnScales : [];
+  return Array.from({ length: columnCount }, (_, idx) => {
+    const parsed = Number(values[idx]);
+    return clampTableScale(Number.isFinite(parsed) ? parsed : 1.0);
+  });
+}
+
+function blankChoiceRowScales(question, rowCount) {
+  const meta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+  const scales = meta.table_scales && typeof meta.table_scales === 'object'
+    ? meta.table_scales
+    : {};
+  const raw = scales['blank_choice:1'] || null;
+  const values = Array.isArray(raw?.rowScales) ? raw.rowScales : [];
+  return Array.from({ length: rowCount }, (_, idx) => {
+    const parsed = Number(values[idx]);
+    return clampTableScale(Number.isFinite(parsed) ? parsed : 1.0);
+  });
+}
+
+function renderBlankChoicesLatex(question, choices, equations, options = {}) {
+  if (!Array.isArray(choices) || choices.length !== 5) return renderChoicesLatex(choices, equations);
+  const labels = blankChoiceLabels(question);
+  const widthScale = blankChoiceWidthScale(question);
+  const heightScale = blankChoiceHeightScale(question);
+  const columnScales = blankChoiceColumnScales(question, labels.length);
+  const rowScales = blankChoiceRowScales(question, choices.length);
+  const meta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+  const blankChoiceFigurePaths = Array.isArray(options.figurePaths) ? options.figurePaths : [];
+  let blankChoiceFigureIdx = Number.isInteger(options.figureOffset) && options.figureOffset > 0
+    ? options.figureOffset
+    : 0;
+  const renderBlankChoiceCell = (cell, rowVisualScale = 1.0) => {
+    const raw = String(cell || '').trim();
+    if (/^\[(?:그림|도형|도표)\]$/.test(raw)) {
+      const p = blankChoiceFigurePaths[blankChoiceFigureIdx];
+      blankChoiceFigureIdx += 1;
+      if (p) {
+        const normalized = String(p).replace(/\\/g, '/');
+        const rawHeight = Number(meta.blank_choice_image_height_em ?? meta.blank_choice_image_heightEm);
+        const baseHeightEm = Number.isFinite(rawHeight) ? Math.max(2.0, Math.min(7.0, rawHeight)) : 4.2;
+        const heightEm = Math.max(2.0, Math.min(9.0, baseHeightEm * Math.max(0.5, Math.min(2.0, rowVisualScale))));
+        return `\\includegraphics[height=${heightEm.toFixed(2)}em,keepaspectratio]{${normalized}}`;
+      }
+    }
+    return smartTexLine(cell, equations);
+  };
+  const hasCustomColumns = columnScales.some((v) => Math.abs(v - 1.0) > 0.001);
+  const hasWidthScale = Math.abs(widthScale - 1.0) > 0.001;
+  const shouldBoxCells = hasWidthScale || hasCustomColumns;
+  // makebox 가 열 "너비" 를 책임지더라도, 열 사이 간격(tabcolsep)이 2pt 로 붙으면
+  //   넓은 열들이 서로 달라붙어 "왼쪽으로 몰린" 것처럼 보인다. 너비 배율에 비례해
+  //   간격도 함께 키워 열이 시각적으로 분리되도록 한다.
+  const tabColSepPt = shouldBoxCells
+    ? Math.max(6, 6 * widthScale).toFixed(2)
+    : '6.00';
+  // 표형 보기의 "가로"는 번호열을 제외한 데이터 열 전체에 균등하게 적용한다.
+  // 개별 열 차이는 columnScales 로만 조절한다.
+  const baseDataColumnEm = 5.8;
+  // 데이터 열은 고정폭 + 가운데 정렬 컬럼(`>{\centering\arraybackslash}m{W}`)으로 그린다.
+  //   과거 `c` + \makebox[W][c] 방식은 셀 내부에서 내용이 좌측으로 치우쳐 보이는 문제가
+  //   있었으므로, 열 타입 자체가 가로/세로 중앙정렬을 보장하도록 바꾼다.
+  const dataColSpec = labels
+    .map((_, idx) => {
+      const w = (baseDataColumnEm * widthScale * columnScales[idx]).toFixed(2);
+      return `>{\\centering\\arraybackslash}m{${w}em}`;
+    })
+    .join('');
+  const header = [''].concat(labels.map((label) => escapeLatexText(label))).join(' & ');
+  const rows = choices.map((choice, idx) => {
+    const label = typeof choice === 'string'
+      ? (CIRCLED_DIGITS[idx] || String(idx + 1))
+      : (String(choice?.label || '').trim() || CIRCLED_DIGITS[idx] || String(idx + 1));
+    const rawText = typeof choice === 'string' ? choice : choice?.text || '';
+    const effectiveHeight = heightScale * rowScales[idx];
+    const cells = blankChoiceCells(rawText, labels.length)
+      .map((cell) => renderBlankChoiceCell(cell, effectiveHeight));
+    const rowTex = [label].concat(cells).join(' & ');
+    const extraEm = Math.max(0, (effectiveHeight - 1.0) * 1.8);
+    return {
+      tex: rowTex,
+      gap: extraEm > 0.01 ? `[${extraEm.toFixed(2)}em]` : '',
+    };
+  });
+  return [
+    '{\\setstretch{1.7}\\parskip=0pt\\lineskiplimit=0.4em\\lineskip=1.2em',
+    `\\setlength{\\tabcolsep}{${tabColSepPt}pt}`,
+    `\\noindent\\begin{tabular}{@{}l${dataColSpec}@{}}`,
+    header + ' \\\\',
+    rows.map((row) => `${row.tex} \\\\${row.gap}`).join('\n'),
+    '\\end{tabular}\\par}',
+  ].join('\n');
+}
+
+function renderChoicesLatex(choices, equations, layoutColumns = 1) {
+  if (!Array.isArray(choices) || choices.length === 0) return '';
+
+  const renderItem = (c, idx) => {
+    const text = typeof c === 'string' ? c : c?.text || c?.label || '';
+    const label = CIRCLED_DIGITS[idx] || String(idx + 1);
+    const content = smartTexLine(text, equations);
+    return `${label}\\enspace ${content}`;
+  };
+
+  // 본문(setstretch 1.7) 과 동일 줄 간격을 사용해 분수/위첨자 포함 줄의
+  // 베이스라인 간격이 두 영역에서 동일하게 맞추도록 한다.
+  // lineskip / lineskiplimit 을 em 기반으로 → 폰트 크기에 비례해 분수 포함 줄의 여유 간격도 스케일.
+  const CHOICE_STRETCH = '\\setstretch{1.7}\\parskip=0pt\\lineskiplimit=0.4em\\lineskip=1.2em';
+
+  if (choices.length === 5) {
+    const cells = choices.map((c, i) => renderItem(c, i));
+    const row1W = '\\dimexpr0.2\\linewidth-0.2em\\relax';
+    const row2W = '\\dimexpr0.3333\\linewidth-0.3333em\\relax';
+    const row3W = '\\dimexpr0.5\\linewidth-0.5em\\relax';
+    const measureCells = cells.flatMap((cell) => [
+      `\\sbox{\\YggChoiceMeasureBox}{${cell}}%`,
+      `\\ifdim\\wd\\YggChoiceMeasureBox>${row1W} \\ifnum\\YggChoiceLayout<2 \\YggChoiceLayout=2 \\fi\\fi%`,
+      `\\ifdim\\wd\\YggChoiceMeasureBox>${row2W} \\ifnum\\YggChoiceLayout<3 \\YggChoiceLayout=3 \\fi\\fi%`,
+      `\\ifdim\\wd\\YggChoiceMeasureBox>${row3W} \\YggChoiceLayout=4 \\fi%`,
+    ]);
+    const row1 = cells.map((cell) => `\\makebox[${row1W}][l]{${cell}}`).join('%\n');
+    const row2Top = cells.slice(0, 3).map((cell) => `\\makebox[${row2W}][l]{${cell}}`).join('%\n');
+    const row2Bot = cells.slice(3, 5).map((cell) => `\\makebox[${row2W}][l]{${cell}}`).join('%\n');
+    // 3줄 레이아웃: 2 + 2 + 1 배치 (각 칸 0.5\linewidth).
+    const row3a = cells.slice(0, 2).map((cell) => `\\makebox[${row3W}][l]{${cell}}`).join('%\n');
+    const row3b = cells.slice(2, 4).map((cell) => `\\makebox[${row3W}][l]{${cell}}`).join('%\n');
+    const row3c = `\\makebox[${row3W}][l]{${cells[4]}}`;
+    const stack = choices.map((c, i) => {
+      const text = typeof c === 'string' ? c : c?.text || c?.label || '';
+      const label = CIRCLED_DIGITS[i] || String(i + 1);
+      const content = smartTexLine(text, equations);
+      return `\\hangindent=1.5em\\hangafter=1\\noindent\\makebox[1.5em][l]{${label}}${content}`;
+    }).join('\\par\n');
+
+    return [
+      '{' + CHOICE_STRETCH,
+      '\\YggChoiceLayout=1',
+      ...measureCells,
+      '\\ifnum\\YggChoiceLayout=1',
+      '  \\noindent%',
+      `  ${row1}%`,
+      '  \\par',
+      '\\else\\ifnum\\YggChoiceLayout=2',
+      '  \\noindent%',
+      `  ${row2Top}%`,
+      '  \\par\\noindent%',
+      `  ${row2Bot}%`,
+      '  \\par',
+      '\\else\\ifnum\\YggChoiceLayout=3',
+      '  \\noindent%',
+      `  ${row3a}%`,
+      '  \\par\\noindent%',
+      `  ${row3b}%`,
+      '  \\par\\noindent%',
+      `  ${row3c}%`,
+      '  \\par',
+      '\\else',
+      stack,
+      '  \\par',
+      '\\fi\\fi\\fi',
+      '}',
+    ].join('\n');
+  }
+
+  const items = choices.map((c, i) => {
+    const text = typeof c === 'string' ? c : c?.text || c?.label || '';
+    const label = CIRCLED_DIGITS[i] || String(i + 1);
+    const content = smartTexLine(text, equations);
+    return `\\hangindent=1.5em\\hangafter=1\\noindent\\makebox[1.5em][l]{${label}}${content}`;
+  });
+  return [
+    '{' + CHOICE_STRETCH,
+    items.join('\\par\n'),
+    '\\par}',
+  ].join('\n');
+}
+
+function choiceTextHasUnderline(choice) {
+  const text = typeof choice === 'string' ? choice : choice?.text || '';
+  return String(text || '').includes('[밑줄]');
+}
+
+function resolveRenderableChoices(question) {
+  const choices = Array.isArray(question?.choices) ? question.choices : [];
+  const objectiveChoices = Array.isArray(question?.objective_choices) ? question.objective_choices : [];
+  if (
+    objectiveChoices.length === choices.length
+    && objectiveChoices.some(choiceTextHasUnderline)
+    && !choices.some(choiceTextHasUnderline)
+  ) {
+    return objectiveChoices;
+  }
+  return choices;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Page geometry & fonts                                              */
+/* ------------------------------------------------------------------ */
+
+function paperGeometry(paper) {
+  const p = String(paper || 'B4').toUpperCase();
+  // 좌/우 여백은 사용자 요청으로 30% 축소 (20mm * 0.7 = 14mm).
+  // 상단 여백(top) :
+  //   - 기본 20mm → 초기 28mm 확장(가로선 위 영역 ~50% 증가) → 추가 +5pt 조정(사용자 요청 2차).
+  //   - 최종 84.4pt ≈ 29.76mm. 일반 페이지 body top 과 가로선(=body top - 14pt) 이 함께 +5pt 하향.
+  //   - 제목 페이지는 overlay 의 VRuleStartY offset(28pt → 13pt) + 콘텐츠 앞 `\vspace*{-15pt}` 삽입으로
+  //     **-10pt** 순 이동(본 geometry 증가분 +5pt 를 상쇄하고도 -10pt 추가로 올라감).
+  //   - 하단 여백(bottom)은 20mm 유지 → \mockLayBotY / 세로선 끝 / 페이지박스 위치 **불변**.
+  // 일반페이지 헤더/디바이더 간격 조정:
+  //   - top 을 34mm → 32.06mm 로 줄여 slot 시작점을 위로 이동
+  //   - headsep 을 25pt → 19.5pt 로 줄여 페이지라벨과 가로선 간격을 약 절반 수준으로 축소
+  //   - (사용자 요청 17차) top 을 32.06mm → 29.95mm 로 추가 6pt 축소. 헤더/본문/디바이더가
+  //     통째로 6pt 위로 이동한다. 페이지번호는 뒤쪽에서 `\raisebox` 값을 6pt 줄여(9.37→3.37)
+  //     절대 위치를 고정. 홀수형/수학영역은 보정 없이 6pt 상승.
+  // headheight 54pt : 페이지번호/홀수형 박스를 \raisebox 로 올릴 공간 확보.
+  const vmargins = 'top=29.95mm,bottom=20mm,headheight=54pt,headsep=19.5pt';
+  if (p === 'A4') return `a4paper,hmargin=14mm,${vmargins}`;
+  if (p === 'A3') return `a3paper,hmargin=14mm,${vmargins}`;
+  return `b4paper,hmargin=14mm,${vmargins}`;
+}
+
+function assignmentPaperGeometry(paper) {
+  const p = String(paper || 'B4').toUpperCase();
+  const vmargins = 'top=26.5mm,bottom=20mm,headheight=54pt,headsep=17pt';
+  if (p === 'A4') return `a4paper,hmargin=11.34mm,${vmargins}`;
+  if (p === 'A3') return `a3paper,hmargin=11.34mm,${vmargins}`;
+  return `b4paper,hmargin=11.34mm,${vmargins}`;
+}
+
+function fontSpecDirective(fontPath, fontFamily, fontBold) {
+  if (fontPath) {
+    const escapedPath = fontPath.replace(/\\/g, '/');
+    return `\\setmainfont{${fontFamily}}[
+  Path = ${escapedPath.replace(/[^/]+$/, '')},
+  Extension = .${escapedPath.split('.').pop()},
+  UprightFont = ${escapedPath.split('/').pop()},
+  BoldFont = ${escapedPath.split('/').pop()},
+  BoldFeatures = {FakeBold=1.5},
+]`;
+  }
+  return `\\setmainfont{${fontFamily}}[
+  BoldFont = ${fontBold || fontFamily + ' Bold'},
+]`;
+}
+
+function hangulFontDirective(fontPath, fontFamily, fontBold) {
+  if (fontPath) {
+    const escapedPath = fontPath.replace(/\\/g, '/');
+    return `\\setmainhangulfont{${fontFamily}}[
+  Path = ${escapedPath.replace(/[^/]+$/, '')},
+  Extension = .${escapedPath.split('.').pop()},
+  UprightFont = ${escapedPath.split('/').pop()},
+  BoldFont = ${escapedPath.split('/').pop()},
+  BoldFeatures = {FakeBold=1.5},
+]`;
+  }
+  return `\\setmainhangulfont{${fontFamily}}[
+  BoldFont = ${fontBold || fontFamily + ' Bold'},
+]`;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Preamble (document PDF)                                            */
+/* ------------------------------------------------------------------ */
+
+function buildPreamble({
+  paper, fontFamily, fontBold, fontRegularPath, fontSize,
+  subjectFontPath = '',
+  subjectTitle, profile,
+  hidePreviewHeader = false,
+  geometryOverride = '',
+  includeAcademyLogo = false,
+  academyLogoPath = '',
+  academyName = '',
+  titlePageTopText = '',
+  pairAnchorSupport = false,
+}) {
+  const isAssignmentForGeometry = profile === 'assignment';
+  const geom = geometryOverride || (isAssignmentForGeometry
+    ? assignmentPaperGeometry(paper)
+    : paperGeometry(paper));
+  const mainFont = fontFamily || 'Malgun Gothic';
+  const boldFont = fontBold || `${mainFont} Bold`;
+  const size = fontSize || 11;
+  const mainDirective = fontSpecDirective(fontRegularPath, mainFont, boldFont);
+  const hangulDirective = hangulFontDirective(fontRegularPath, mainFont, boldFont);
+  // 사용자 요청 7차: HTML/MathJax 엔진의 `YggSubject` 폰트(기본 AppleSDGothicNeoB.ttf)
+  //   를 XeLaTeX 에도 `\YggSubject` 로 등록. subjectFontPath 가 빈 값이면
+  //   noop 매크로로 선언 (폴백 = 메인 폰트).
+  const subjectFontDirective = subjectFontPath
+    ? (() => {
+      const normalized = subjectFontPath.replace(/\\/g, '/');
+      const fileName = normalized.split('/').pop();
+      const dir = normalized.replace(/[^/]+$/, '');
+      const ext = fileName.includes('.') ? fileName.split('.').pop() : 'ttf';
+      return `\\newfontfamily\\YggSubject{${fileName}}[\n`
+        + `  Path = ${dir},\n`
+        + `  Extension = .${ext},\n`
+        + `  UprightFont = ${fileName},\n`
+        + `  BoldFont = ${fileName},\n`
+        + `  BoldFeatures = {FakeBold=1.3},\n`
+        + `]`;
+    })()
+    : '\\newcommand{\\YggSubject}{}';
+  // 제목페이지 부제/메인타이틀/큰 홀수형 박스는 HTML `.mock-first-subject`, `.mock-chip-type`
+  // 와 같은 YggSubject 계열을 명시적으로 사용한다.
+  const subjectDisplayFontDirective = subjectFontPath
+    ? (() => {
+      const normalized = subjectFontPath.replace(/\\/g, '/');
+      const fileName = normalized.split('/').pop();
+      const dir = normalized.replace(/[^/]+$/, '');
+      const ext = fileName.includes('.') ? fileName.split('.').pop() : 'ttf';
+      return `\\newfontfamily\\YggSubjectDisplay{${fileName}}[\n`
+        + `  Path = ${dir},\n`
+        + `  Extension = .${ext},\n`
+        + `  UprightFont = ${fileName},\n`
+        + `  BoldFont = ${fileName},\n`
+        + `  BoldFeatures = {FakeBold=1.3},\n`
+        + `]`;
+    })()
+    : '\\newcommand{\\YggSubjectDisplay}{\\YggSubject}';
+  const topLabelFontDirective = '\\newfontfamily\\YggTopLabel{Malgun Gothic}[\n'
+    + '  BoldFont = {Malgun Gothic Bold},\n'
+    + ']';
+  const isMockExamProfile = profile === 'mock' || profile === 'csat';
+  const isAssignmentProfile = profile === 'assignment';
+  const isMock = isMockExamProfile || isAssignmentProfile;
+
+  const lines = [];
+  // 모의고사형은 일반 페이지 헤더가 짝수/홀수 페이지 레이아웃이 달라야 하므로 `twoside` 활성화.
+  //   - 좌/우 여백은 hmargin=14mm 으로 대칭이라 twoside 전환이 시각적 여백에는 영향을 주지 않음.
+  //   - fancyhdr `[LE,LO,RE,RO,CE,CO]` 구분이 활성화된다.
+  const docClassOpts = isMock ? `${size}pt,twoside` : `${size}pt`;
+  lines.push(`\\documentclass[${docClassOpts}]{article}`);
+  lines.push(`\\usepackage[${geom}]{geometry}`);
+  // geometry 의 \newgeometry / \restoregeometry 는 내부에서 \clearpage 를 호출한다.
+  // 문항 페이지 루프가 이미 page break 를 제어하므로, 제목페이지 geometry 전환 시
+  // 내부 \clearpage 만 억제해 빈 페이지가 끼지 않도록 한다.
+  lines.push('\\newcommand{\\YggNewGeometryNoClear}[1]{\\let\\YggSavedClearpage\\clearpage\\let\\clearpage\\relax\\newgeometry{#1}\\let\\clearpage\\YggSavedClearpage}');
+  lines.push('\\newcommand{\\YggRestoreGeometryNoClear}{\\let\\YggSavedClearpage\\clearpage\\let\\clearpage\\relax\\restoregeometry\\let\\clearpage\\YggSavedClearpage}');
+  lines.push('\\usepackage{fontspec}');
+  lines.push('\\usepackage{amsmath,amssymb}');
+  // ─── \dfrac / \frac / \tfrac 재정의: ht/dp 를 대칭화하여 "분수 때문에 늘어난 수직 여유" 를 위·아래 반반씩 분배 ───
+  //   기본 분수 명령은 분자 쪽 ht (≈10pt) 이 분모 쪽 dp (≈5pt) 보다 커서 비대칭.
+  //   → TeX 의 baselineskip 규칙상 위쪽 line 과의 간격이 크게 늘어나고 아래쪽은 덜 늘어남.
+  //   재정의: \raisebox 의 `[height][depth]` 옵션으로 content 는 제자리(raise=0) 에 두고
+  //     box 가 "대외적으로 주장하는" ht/dp 만 (natural_ht + natural_dp)/2 로 균등화.
+  //     → 위·아래 여유가 같은 양씩 확보되어 시각적 수직 대칭이 성립.
+  //     raisebox 안 `\height`, `\depth` 는 content 측정값을 참조하므로 재귀/동적 크기에 안전.
+  //   사용자 요청 23차: 기존엔 `\dfrac` 만 재정의되어 있어 본문 대부분이 쓰는 `\frac` / `\tfrac`
+  //     은 비대칭 상태로 남아 "위쪽만 여백이 크게 늘어나는" 현상이 남아 있었다.
+  //     → `\frac`, `\tfrac` 도 동일 패턴으로 재정의하여 모든 분수가 대칭화되도록 보강한다.
+  // 사용자 요청 24차: 분수 가로선(rule) 을 약간 더 길게 보이도록 분자/분모 양쪽에 `\,` 를
+  //   주입. `\,` 는 3mu ≈ 0.167em 의 얇은 공백으로, 분자·분모 폭을 넓혀 LaTeX 이 rule 길이를
+  //   max(분자, 분모) 기준으로 그릴 때 약 0.33em 만큼 더 길어진다. math-mode 전용 공백이라
+  //   텍스트 조판에는 영향 없음.
+  const symFrac = (orig) => '\\mathchoice'
+    + `{\\raisebox{0pt}[\\dimexpr 0.5\\height+0.5\\depth\\relax][\\dimexpr 0.5\\height+0.5\\depth\\relax]{$\\displaystyle\\${orig}{\\,#1\\,}{\\,#2\\,}$}}`
+    + `{\\raisebox{0pt}[\\dimexpr 0.5\\height+0.5\\depth\\relax][\\dimexpr 0.5\\height+0.5\\depth\\relax]{$\\textstyle\\${orig}{\\,#1\\,}{\\,#2\\,}$}}`
+    + `{\\raisebox{0pt}[\\dimexpr 0.5\\height+0.5\\depth\\relax][\\dimexpr 0.5\\height+0.5\\depth\\relax]{$\\scriptstyle\\${orig}{\\,#1\\,}{\\,#2\\,}$}}`
+    + `{\\raisebox{0pt}[\\dimexpr 0.5\\height+0.5\\depth\\relax][\\dimexpr 0.5\\height+0.5\\depth\\relax]{$\\scriptscriptstyle\\${orig}{\\,#1\\,}{\\,#2\\,}$}}`;
+  lines.push('\\let\\origdfrac\\dfrac');
+  lines.push(`\\renewcommand{\\dfrac}[2]{${symFrac('origdfrac')}}`);
+  lines.push('\\let\\origfrac\\frac');
+  lines.push(`\\renewcommand{\\frac}[2]{${symFrac('origfrac')}}`);
+  lines.push('\\let\\origtfrac\\tfrac');
+  lines.push(`\\renewcommand{\\tfrac}[2]{${symFrac('origtfrac')}}`);
+  lines.push(...boxMathVisualCenterMacroLines());
+  lines.push(...setBuilderMacroLines());
+  lines.push(...visualCenterMacroLines());
+  // 큰 수식이 포함된 인라인 행 위/아래 vskip(`\mtvisuallinetallpad`).
+  //   - 정의 본문은 visualLineTallMathPadMacroLines() 참조.
+  //   - 핵심: paragraph 안 *첫* 호출에서는 vskip 을 양쪽 모두 생략해 짝슬롯
+  //     첫 줄 baseline 이 안 밀리도록 보호한다. 둘째+ 호출은 0.5em 양쪽 vskip.
+  lines.push(...visualLineTallMathPadMacroLines());
+  lines.push('\\usepackage{array}');
+  lines.push('\\usepackage{kotex}');
+  // 어절 중간에서 줄바꿈 금지: kotex 가 기본 설정한 ICU 한국어 줄바꿈 로케일을
+  // 비워 공백(어절 경계)에서만 개행하도록 한다.
+  lines.push('\\XeTeXlinebreaklocale ""');
+  lines.push('\\XeTeXlinebreakskip=0pt plus 0pt minus 0pt');
+  // 자간(띄어쓰기 포함)은 항상 균일. 줄 끝에 공간이 남으면 \raggedright 로
+  // 좌측 정렬한 채 비워둔다 (양쪽 정렬로 인한 공백 스트레칭 방지).
+  // 인라인 수식 내부에서 binary op(+,-,×,÷)/relation(=,<,>,≤,≥) 자리에서의
+  // 자동 줄바꿈을 전면 차단 → \{h(t)-2\}h(t-k) 같은 표현이 - 에서 끊기지 않는다.
+  lines.push('\\binoppenalty=10000');
+  lines.push('\\relpenalty=10000');
+  lines.push('\\tolerance=9999');
+  lines.push('\\emergencystretch=0pt');
+  lines.push('\\usepackage{graphicx}');
+  lines.push('\\usepackage{wrapfig}');
+  // adjustbox: \includegraphics 에 'max width' 같은 확장 키 사용.
+  lines.push('\\usepackage[export]{adjustbox}');
+  lines.push('\\usepackage{xcolor}');
+  lines.push('\\usepackage[normalem]{ulem}');
+  lines.push('\\usepackage{enumitem}');
+  lines.push('\\usepackage{multicol}');
+  lines.push('\\newlength{\\tblcellwd}');
+  lines.push('\\newlength{\\tblcellht}');
+  lines.push(...tableColumnLengthLines());
+  lines.push('\\newsavebox{\\YggChoiceMeasureBox}');
+  lines.push('\\newcount\\YggChoiceLayout');
+  lines.push(...measuredWrapMacroLines());
+  // \mtemptybox : 1:1 정사각형 빈칸 네모 (math/text 모두 안전). 원본의 짧은·넓은 네모를 모두 이 모양으로 통일한다.
+  // 한 변 0.92em 은 렌더된 한글 글자 높이와 같아 보이는 크기다.
+  // \ensuremath + \vcenter 로 수식축(math axis) 에 중앙이 오도록 → 인접 글자와 시각적 정렬.
+  lines.push('\\newcommand{\\mtemptybox}{\\ensuremath{\\mathord{\\mkern2mu\\vcenter{\\hbox{\\setlength{\\fboxsep}{0pt}\\framebox[0.92em][c]{\\rule{0pt}{0.92em}}}}\\mkern2mu}}}');
+  // \mtshapesquare : "사각형 ABCD" 의 도형 기호(□ABCD). 값을 채우는 빈칸(\mtemptybox)
+  // 과 같은 정사각형이지만 대문자 높이에 맞춘 조금 작은 크기다.
+  lines.push('\\newcommand{\\mtshapesquare}{\\ensuremath{\\mathord{\\mkern1mu\\vcenter{\\hbox{\\setlength{\\fboxsep}{0pt}\\framebox[0.88em][c]{\\rule{0pt}{0.88em}}}}\\mkern1mu}}}');
+  // 지수 전용 빈칸: 정사각형이며 일반 빈칸보다 작다.
+  lines.push('\\newcommand{\\mtexponentemptybox}{\\vcenter{\\hbox{\\scriptsize\\setlength{\\fboxsep}{0pt}\\framebox[0.72em][c]{\\rule{0pt}{0.72em}}}}}');
+  lines.push('\\newcommand{\\mtsqrtpad}[1]{\\sqrt{\\vphantom{\\raisebox{0.10em}{$\\displaystyle #1$}}\\smash{\\lower0.16em\\hbox{$\\displaystyle #1$}}}\\mkern2mu}');
+  lines.push('\\newcommand{\\mtparallel}{\\mathbin{\\smash{\\raisebox{0.06em}{$/\\mkern-2mu/$}}}}');
+  // 독립세트 렌더러는 preview/batch 문서에서도 같은 번호 스타일 매크로를 사용한다.
+  lines.push('\\providecommand{\\questionnumber}[1]{\\textbf{#1}}');
+  lines.push('\\usepackage{fancyhdr}');
+  lines.push('\\usepackage{setspace}');
+  lines.push('\\usepackage[most]{tcolorbox}');
+  // 모의고사형 페이지박스의 "/ 전체페이지" 표기에 \pageref{LastPage} 를 쓰기 위함.
+  lines.push('\\usepackage{lastpage}');
+  // 모의고사형 페이지박스(대각선 + 좌상/우하 숫자) 용 tikz.
+  // tcolorbox 가 tikz 를 이미 적재하지만 명시적으로 추가해도 안전.
+  lines.push('\\usepackage{tikz}');
+  // tikz overlay 를 모든 페이지 배경/전경에 자동 삽입하기 위한 훅.
+  //   \AddToShipoutPictureFG : 페이지 본문 위(전경) 에 그림 — overlay 용도로 적합.
+  //   모의고사형 절대좌표 레이아웃(상단 rule + 세로 단구분선 + 페이지박스) 에 사용.
+  lines.push('\\usepackage{eso-pic}');
+  // \AtBeginShipoutNext 훅 (eso-pic 이 이미 requires 로 불러오지만 명시적 로드로
+  //   가용성 보장). 특정 페이지(제목페이지) 의 overlay 분기 플래그를
+  //   shipout 타이밍에 세팅/리셋하는 데 사용.
+  lines.push('\\usepackage{atbegshi}');
+  if (pairAnchorSupport) {
+    lines.push('\\usepackage{zref-savepos}');
+    lines.push('\\newcommand{\\YggPairAnchor}[1]{\\zsavepos{#1}}');
+    lines.push('\\newcommand{\\YggPairAnchorOffset}[1]{\\ifdim#1pt>0pt\\relax\\kern#1pt\\relax\\fi}');
+  } else {
+    lines.push('\\newcommand{\\YggPairAnchor}[1]{}');
+    lines.push('\\newcommand{\\YggPairAnchorOffset}[1]{}');
+  }
+  lines.push('');
+  lines.push(mainDirective);
+  lines.push(hangulDirective);
+  lines.push(subjectFontDirective);
+  lines.push(subjectDisplayFontDirective);
+  lines.push(topLabelFontDirective);
+  // ── 숫자를 한글(HG) charclass 로 국지 편입하는 래퍼 ──────────────────────
+  //   배경: xetexko 는 유니코드 charclass (HG/CJ/Latin 등) 에 따라 font instance 를
+  //     자동 분기한다. `\newfontfamily\YggTopLabel{Malgun Gothic}` 같은 선언이 있어도
+  //     본문에서 ASCII 숫자를 만나면 Latin instance 로, 한글을 만나면 Hangul instance
+  //     로 나눠 렌더되어 "같은 Malgun Gothic 이지만 한글-숫자 글리프 디자인 이질성"
+  //     문제가 드러난다 (probe 로 instance #1 vs #2 직접 확인).
+  //   해결: 숫자 0-9 의 charclass 를 HG 로 임시 편입하면 xetexko 가 숫자도 hangul
+  //     instance 로 routing → 한글과 **동일 instance** 에서 렌더되어 시각 이질성 최소화.
+  //   주의: `\XeTeXcharclass` 는 **글로벌** 할당이라 `\begingroup…\endgroup` 만으로는
+  //     원복되지 않는다. 반드시 `\YggRestoreDigits` 를 명시 호출해 원복해야 본문 숫자가
+  //     본문 Latin instance (KoPubWorldBatangPro 등) 로 돌아가 영향이 없다.
+  //   적용 범위: 제 2 교시 박스 / 제목페이지 부제(2026…) / 라벨박스(5지선다형…) 등
+  //     **헤더·라벨 블록에만** `\YggWithUnifiedDigits{…}` 로 감싸 적용. 본문은 미적용.
+  lines.push('\\newcommand{\\YggUnifyDigits}{%');
+  lines.push('  \\XeTeXcharclass`\\0=\\XeTeXcharclassHG \\XeTeXcharclass`\\1=\\XeTeXcharclassHG');
+  lines.push('  \\XeTeXcharclass`\\2=\\XeTeXcharclassHG \\XeTeXcharclass`\\3=\\XeTeXcharclassHG');
+  lines.push('  \\XeTeXcharclass`\\4=\\XeTeXcharclassHG \\XeTeXcharclass`\\5=\\XeTeXcharclassHG');
+  lines.push('  \\XeTeXcharclass`\\6=\\XeTeXcharclassHG \\XeTeXcharclass`\\7=\\XeTeXcharclassHG');
+  lines.push('  \\XeTeXcharclass`\\8=\\XeTeXcharclassHG \\XeTeXcharclass`\\9=\\XeTeXcharclassHG');
+  lines.push('}');
+  lines.push('\\newcommand{\\YggRestoreDigits}{%');
+  lines.push('  \\XeTeXcharclass`\\0=0 \\XeTeXcharclass`\\1=0 \\XeTeXcharclass`\\2=0 \\XeTeXcharclass`\\3=0');
+  lines.push('  \\XeTeXcharclass`\\4=0 \\XeTeXcharclass`\\5=0 \\XeTeXcharclass`\\6=0 \\XeTeXcharclass`\\7=0');
+  lines.push('  \\XeTeXcharclass`\\8=0 \\XeTeXcharclass`\\9=0');
+  lines.push('}');
+  lines.push('\\newcommand{\\YggWithUnifiedDigits}[1]{%');
+  lines.push('  \\begingroup\\YggUnifyDigits #1\\YggRestoreDigits\\endgroup');
+  lines.push('}');
+  lines.push('');
+
+  // 학원 로고를 사용할 경우 \includegraphics 에 넘길 정규화된 경로.
+  const logoEnabled = includeAcademyLogo && academyLogoPath;
+  const logoPathTex = logoEnabled ? String(academyLogoPath).replace(/\\/g, '/') : '';
+  // 오른쪽 헤더에 삽입할 로고 이미지 — height=1.4em 로 본문 줄 높이보다 살짝 큼.
+  const logoHeadGraphic = logoEnabled
+    ? `\\raisebox{-0.2em}{\\includegraphics[height=1.4em,keepaspectratio]{${logoPathTex}}}`
+    : '';
+  const assignmentHeaderLogoGraphic = '';
+  const assignmentTitleLogoGraphic = logoEnabled
+    ? `\\raisebox{\\dimexpr 1.29375\\mockTitleLead/2-\\height/2\\relax}[0pt][0pt]{\\includegraphics[height=4.332em,keepaspectratio]{${logoPathTex}}}`
+    : '';
+  const safeAcademyName = escapeLatexText(String(academyName || '').trim());
+  const safeAssignmentFooterTitle = escapeLatexText(String(titlePageTopText || '').trim());
+
+  // 일반/제목 페이지 공통으로 사용하는 헤더 스펙 (모의고사형에서만 의미 있음).
+  //   - pageNumSpec : **28.6pt** bold 페이지번호.
+  //     사용자 요청 10차: HTML/MathJax 렌더엔진의 `.mock-page-no` 는 body 의
+  //     `YggMain` (KoPubWorldBatangPro Light = 본문 명조) 을 상속한다. → XeLaTeX 에서도
+  //     `\YggSubject` (고딕) 이 아닌 기본 메인 폰트(동일 = KoPubWorld) 를 쓰도록 제거.
+  //     크기도 22pt → **28.6pt (+30%)** 로 증가.
+  //   - formBoxSpec : 일반 페이지용 12pt bold "홀수형" + fbox.
+  //     (HTML `.mock-chip-type` 이 YggSubject 를 명시 지정하고 있음).
+  //   이 두 값은 일반 페이지 `\pagestyle{fancy}` 와 제목 페이지 `mocktitle` 양쪽에서 동일 재사용.
+  const pageNumSpec = '{\\fontsize{28.6pt}{34pt}\\selectfont\\bfseries\\thepage}';
+  const assignmentPageNumSpec = '{\\fontsize{22.88pt}{27.5pt}\\selectfont\\bfseries\\thepage}';
+  // 사용자 요청 20차: 비제목 페이지 홀수형 박스를 제목 페이지 스타일(titleFormBoxSpec)
+  //   참조 tikz 스타일로 교체. 크기는 70% 로 축소.
+  //     titleFormBoxSpec : line width=0.8pt, rounded corners=3.0pt, minimum height=35.2pt,
+  //                       inner xsep=8.6pt, font=20.7pt, scalebox=0.95
+  // 사용자 요청 21차: 높이만 추가 5% 증가 (min-height 24.6 → 25.83pt, rounded corners 2.1 → 2.205pt).
+  //     폭/폰트/장평은 그대로 유지.
+  const formBoxSpec = '{\\tikz[baseline=(box.center)]'
+    + '\\node[draw=black,line width=0.56pt,line join=round,line cap=round,'
+    + 'rounded corners=2.205pt,minimum height=25.83pt,inner xsep=6pt,inner ysep=0pt,outer sep=0pt] (box) '
+    + '{{\\YggSubjectDisplay\\fontsize{14.5pt}{14.5pt}\\selectfont\\bfseries'
+    + '\\scalebox{0.95}[1]{홀수형}}};}';
+  // 제목페이지 전용 큰 홀수형 박스. 스크린샷 기준으로 오른쪽에 별도로 배치되며,
+  // 텍스트는 장평 95% + 박스 안 수직 중앙 정렬.
+  const titleFormBoxSpec = '{\\tikz[baseline=(box.center)]'
+    + '\\node[draw=black,line width=0.8pt,line join=round,line cap=round,'
+    + 'rounded corners=3.0pt,minimum height=35.2pt,inner xsep=8.6pt,inner ysep=0pt,outer sep=0pt] (box) '
+    + '{{\\YggSubjectDisplay\\fontsize{20.7pt}{20.7pt}\\selectfont\\bfseries'
+    + '\\scalebox{0.95}[1]{홀수형}}};}';
+  // 사용자 요청 20차: 제2교시 박스 높이만 10% 증가 (위치 = box.center baseline 유지).
+  //   minimum height: 26pt → 28.6pt, rounded corners: 13pt → 14.3pt (height/2 유지, pill).
+  //   폰트/장평/raisebox 는 변경 없음 (위치 그대로).
+  // 사용자 요청 22차: '제 2 교시' 의 숫자 '2' 가 한글과 다른 font instance (Malgun Gothic Latin)
+  //   로 렌더되는 이질감을 제거하기 위해 박스 내부 텍스트를 `\YggWithUnifiedDigits` 로 감싼다.
+  //   → 숫자도 한글 instance (MalgunGothic(1)) 에서 렌더. 래퍼는 지역 scope 에서만 charclass 를
+  //     변경 후 즉시 원복하므로 본문 숫자에는 전혀 영향 없음.
+  const titleSessionBoxSpec = '{\\tikz[baseline=(box.center)]'
+    + '\\node[draw=black,line width=0.8pt,line join=round,line cap=round,'
+    + 'rounded corners=14.3pt,minimum height=28.6pt,inner xsep=8pt,inner ysep=0pt,outer sep=0pt] (box) '
+    + '{\\YggWithUnifiedDigits{{\\YggTopLabel\\fontsize{20pt}{20pt}\\selectfont\\scalebox{0.90}[1]{제\\,2\\,교시}}}};}';
+  const titleRightHeaderSpec = '{'
+    + `\\makebox[0pt][r]{\\raisebox{47.53pt}[0pt][0pt]{${pageNumSpec}}}`
+    + `\\makebox[0pt][r]{\\raisebox{1.37pt}[0pt][0pt]{${titleFormBoxSpec}}}`
+    + '}';
+  const assignmentTitleRightHeaderSpec = '{}';
+  const titleTopScale = isAssignmentProfile ? '1.0692' : '1.1';
+  const titleMainScale = isAssignmentProfile ? '1.29375' : '1.452';
+
+  if (hidePreviewHeader) {
+    // 미리보기 헤더를 숨기는 경우에도 로고는 상단에 찍고자 fancy 를 쓰되 테두리 없음.
+    if (logoEnabled) {
+      lines.push('\\pagestyle{fancy}');
+      lines.push('\\fancyhf{}');
+      lines.push(`\\fancyhead[R]{${logoHeadGraphic}}`);
+      lines.push('\\renewcommand{\\headrulewidth}{0pt}');
+      lines.push('\\fancyfoot{}');
+    } else {
+    lines.push('\\pagestyle{empty}');
+    }
+  } else if (isMock && subjectTitle) {
+    // 모의고사형 레이아웃: 상단 rule / 세로 단구분선 / 하단 페이지박스를
+    //   \fancyhead/\fancyfoot 의 '본문 흐름 기반' 위치에 두면 페이지별 콘텐츠 양에
+    //   따라 위치가 미세하게 흔들린다(특히 overfull/underfull \vbox 보정 시).
+    //
+    //   → 이 세 요소를 '절대 좌표' 에 고정한다:
+    //     - header rule / column rule / pagebox : \AddToShipoutPictureFG + tikz overlay.
+    //     - fancyhdr 는 '헤더 텍스트' (좌: 큰 페이지번호, 중앙: 수학 영역, 우: 홀수형 박스) 만 담당.
+    //
+    // 사용자 요청(3차) — 수능 시험지 스타일 헤더:
+    //   - 짝수 페이지 : [L] 페이지번호(큰 글자), [C] "수학 영역", [R] [홀수형] 박스.
+    //   - 홀수 페이지 : [L] [홀수형] 박스, [C] "수학 영역",     [R] 페이지번호(큰 글자).
+    //   - documentclass 의 `twoside` 옵션과 함께 [LE,LO,CE,CO,RE,RO] 지시자 사용.
+    // 사용자 요청 19차: 비제목 페이지 "수학 영역" 폰트를 페이지라벨(28.6pt) 의 80% 로 맞춤.
+    //   28.6 × 0.8 = 22.88pt. lead 는 동일한 비율(1.2×) 유지 → 27.5pt.
+    // 사용자 요청 23차: subjectTitle 에 숫자가 포함될 경우(예: "수학 1", "물리 2") 한글/숫자
+    //   instance 분기가 일어나지 않도록 `\YggWithUnifiedDigits` 로 감싼다. 래퍼는 scope
+    //   종료 시 charclass 를 원복하므로 본문에 영향 없음.
+    const centerTitleSpec = `\\YggWithUnifiedDigits{{\\YggSubject\\fontsize{22.88pt}{27.5pt}\\selectfont\\bfseries ${escapeLatexText(subjectTitle)}}}`;
+    lines.push('\\pagestyle{fancy}');
+    lines.push('\\fancyhf{}');
+    // 사용자 요청 12차: 상단 페이지 라벨 전체를 추가로 5pt 더 아래로 이동.
+    //   일반 페이지 기준 raisebox = 14.37pt → 9.37pt.
+    //   [totalheight][depth] = 0pt 로 layout 에는 영향 없음.
+    // 사용자 요청 17차:
+    //   - `top=29.95mm` 으로 geometry 를 6pt 위로 이동. 헤더 영역 전체가 6pt 상승.
+    //   - 페이지번호는 "절대 위치 고정" 이 필요하므로 raisebox 를 9.37pt → 3.37pt 로 6pt 감소
+    //     → geometry 상승분(-6pt) + raisebox 감소분(+6pt) 상쇄 → 페이지번호 y = 불변.
+    //   - 홀수형박스는 raisebox 를 9.37pt 유지 → 헤더 상승분(-6pt) 만 반영되어 6pt 위로 이동.
+    //   - 가운데 "수학 영역" (centerTitleSpec) 은 raisebox 없음 → 자연히 6pt 위로 이동.
+    // 사용자 요청 19차:
+    //   - 비제목 페이지 디바이더를 3pt 위로 올림 (아래 mockLayRuleY 11pt→14pt 변경)
+    //   - 수학영역/홀수형박스도 3pt 위로 이동해 디바이더와 같이 상승
+    //   - 페이지라벨은 "절대 위치 고정" 이므로 raisebox 3.37pt 유지
+    //   - 수학영역: fancyhead[C] 전체를 \raisebox{3pt} 로 감싸 3pt 상승
+    //   - 홀수형박스: raisebox 9.37pt → 12.37pt (3pt 추가 상승)
+    // 사용자 요청 20차:
+    //   - 홀수형박스 스펙을 fbox → tikz(box.center) 로 교체 (제목페이지 스타일 참조, 70%).
+    //     tikz 박스는 baseline=(box.center) 이므로 raisebox 값은 "박스 중심의 상승량" 이 된다.
+    //     기존 fbox 시각 top 위치(≈baseline+28pt) 를 유지하도록 raisebox 12.37 → 15.7pt 로 조정.
+    //     (box 높이 24.6pt / 2 = 12.3pt + 15.7pt = 28.0pt, 기존 top 대비 거의 동일)
+    // 사용자 요청 21차: 홀수형박스 중심을 "수학 영역" 텍스트 vertical center 와 수평 정렬.
+    //   centerTitleSpec : font 22.88pt, 한글 글자 top ≈ baseline + 16pt, descender 없음 →
+    //                     visual center ≈ baseline + 8pt.  여기에 \raisebox{3pt} 적용 →
+    //                     수학영역 visual center ≈ hbox_baseline + 11pt.
+    //   홀수형박스      : tikz baseline=(box.center) 이므로 raisebox 값 = "박스 중심의 상승량".
+    //                     수학영역 center(11pt) 와 일치시키기 위해 raisebox 15.7pt → 11pt.
+    lines.push(isAssignmentProfile
+      ? `\\fancyhead[LE,RO]{\\raisebox{10.5pt}[0pt][0pt]{${assignmentPageNumSpec}}}`
+      : `\\fancyhead[LE,RO]{\\raisebox{3.37pt}[0pt][0pt]{${pageNumSpec}}}`);
+    lines.push(isAssignmentProfile
+      ? `\\fancyhead[C]{\\raisebox{10.5pt}[0pt][0pt]{${centerTitleSpec}}}`
+      : `\\fancyhead[C]{\\raisebox{3pt}[0pt][0pt]{${centerTitleSpec}}}`);
+    lines.push(isAssignmentProfile
+      ? `\\fancyhead[LO,RE]{${assignmentHeaderLogoGraphic}}`
+      : `\\fancyhead[LO,RE]{\\raisebox{11pt}[0pt][0pt]{${formBoxSpec}}}`);
+    // header rule / footer pagebox 는 절대 좌표로 그리므로 fancyhdr 의 기본 rule 은 끈다.
+    lines.push('\\renewcommand{\\headrulewidth}{0pt}');
+    lines.push('\\renewcommand{\\footrulewidth}{0pt}');
+    // \fancyfoot 는 비워둠 (페이지박스는 \AddToShipoutPictureFG 에서 그림).
+  } else {
+    lines.push('\\pagestyle{fancy}');
+    lines.push('\\fancyhf{}');
+    if (logoEnabled) {
+      lines.push(`\\fancyhead[R]{${logoHeadGraphic}}`);
+    }
+    lines.push('\\renewcommand{\\headrulewidth}{0pt}');
+    lines.push('\\fancyfoot[C]{\\thepage}');
+  }
+
+  // 모의고사 첫 페이지에 로고를 크게 띄우는 mockfirst 스타일 — titlepage 옆에 함께 배치되는
+  // 경우를 대비해 별도 pagestyle 로 정의만 해둔다. 사용 여부는 본문에서 결정.
+  if (logoEnabled) {
+    lines.push('\\fancypagestyle{mockfirst}{%');
+    lines.push('  \\fancyhf{}%');
+    lines.push(`  \\fancyhead[R]{\\raisebox{-0.3em}{\\includegraphics[height=2.2em,keepaspectratio]{${logoPathTex}}}}%`);
+    lines.push('  \\renewcommand{\\headrulewidth}{0pt}%');
+    lines.push('  \\renewcommand{\\footrulewidth}{0pt}%');
+    lines.push('  \\fancyfoot{}%');
+    lines.push('}');
+  }
+
+  // 모의고사 '제목 페이지' 전용 스타일 (사용자 요청 7차):
+  //   - 일반 페이지와 **동일한 좌우 헤더 요소** (페이지번호 / 홀수형박스) 를 상속.
+  //   - 가운데 `[C]` 에 **부제(titleTop) + 큰 타이틀(title)** 을 parbox[b] 로 담는다.
+  //     ┌ 부제 "2025 경신중 1학년 내신 기출"       (titleTop × 1.1)
+  //     │ \\[11.7pt]                              (= X, 부제 ↔ 제목페이지타이틀 여백)
+  //     └ 제목페이지타이틀 "수학 영역"             (title × 1.1, 큰 글씨)
+  //     → parbox[b] 로 정렬 → 마지막 줄(수학영역) baseline 이 head box 바닥과 맞춰져
+  //       fancyhdr [LE,RO] 페이지번호 baseline 과 일치.
+  //   - headsep = 24pt 로 설정 (본문 쪽 newgeometry 에서) → head bottom 이 일반 페이지와
+  //     같은 y(72.4pt) 에 오도록 함 → 페이지번호도 일반 페이지와 같은 위치.
+  //   - overlay 가로선은 "수학영역 baseline + 여백(= X × 1.2)" 위치에 그려진다.
+  //     (타이틀↔부제 여백) : (수학영역↔가로선 여백) = 1.0 : 1.2.
+  //   - 사용자 요청 7차 : 수학영역 폰트 크기를 \mockTitleFontSize × 1.1 로 10% 증가.
+  //   - 부제/타이틀 텍스트는 각 페이지 진입 시 `\gdef\mockTitlePageSubtitle{…}` /
+  //     `\gdef\mockTitlePageMain{…}` 로 글로벌 매크로에 세팅해두므로 여기서 참조.
+  //   - headheight 은 `\newgeometry` 로 제목페이지에서만 확장 (본문 쪽에서).
+  if (isMock) {
+    // 기본 매크로를 빈 값으로 선언해두기(제목페이지 아닌 경우 참조 오류 방지).
+    lines.push('\\providecommand{\\mockTitlePageSubtitle}{}');
+    lines.push('\\providecommand{\\mockTitlePageMain}{}');
+    lines.push('\\fancypagestyle{mocktitle}{%');
+    lines.push('  \\fancyhf{}%');
+    // 사용자 요청 16차:
+    //   - 제목페이지의 부제/페이지라벨 정렬은 유지
+    //   - 가로 디바이더와 슬롯 시작점만 더 아래로
+    //   - 오른쪽은 페이지번호 + 홀수형 박스 세로 스택
+    //   - 왼쪽은 기본 "제 2교시" pill 박스. 과제형은 로고만 두고 pill 은 제거.
+    lines.push(`  \\fancyhead[LE]{\\raisebox{47.53pt}[0pt][0pt]{${pageNumSpec}}}%`);
+    lines.push(isAssignmentProfile
+      ? '  \\fancyhead[LO]{}%'
+      : `  \\fancyhead[LO]{\\raisebox{13.1pt}[0pt][0pt]{${titleSessionBoxSpec}}}%`);
+    lines.push(`  \\fancyhead[RO]{${isAssignmentProfile ? assignmentTitleRightHeaderSpec : titleRightHeaderSpec}}%`);
+    // 부제(위) → \\[11.7pt] → 수학영역(아래, 큰글씨) 순서.
+    //   parbox[b] 로 마지막 줄 baseline 이 head box 바닥에 align.
+    lines.push('  \\fancyhead[C]{%');
+    if (isAssignmentProfile) {
+      lines.push('    \\makebox[\\textwidth][l]{%');
+      lines.push('      \\parbox[b]{\\dimexpr 0.64\\textwidth\\relax}{%');
+      lines.push('        \\raggedright%');
+    } else {
+      lines.push('    \\parbox[b]{\\dimexpr 0.6\\textwidth\\relax}{%');
+      lines.push('      \\centering%');
+    }
+    // 사용자 요청 14차:
+    //   - 부제/메인타이틀 폰트를 HTML title row 와 같은 YggSubjectDisplay 로 통일
+    //   - 메인타이틀 크기 +10% (기존 1.32 → 1.452)
+    //   - 부제↔메인타이틀 간격 +30% (11.7pt → 15.21pt)
+    // 사용자 요청 22차: 부제("2026학년도 …") 의 숫자 '2026' 이 한글과 다른 instance 로
+    //   분기되는 이질감 제거를 위해 `\YggWithUnifiedDigits` 래퍼로 감싼다. 래퍼는 지역 scope
+    //   에서만 0-9 의 charclass 를 HG 로 바꿨다가 즉시 원복하므로 본문 숫자에는 영향 없음.
+    lines.push('      \\ifx\\mockTitlePageSubtitle\\empty\\else%');
+    lines.push(`      \\YggWithUnifiedDigits{{\\YggTopLabel\\fontsize{\\the\\dimexpr ${titleTopScale}\\mockTitleTopFontSize\\relax}{\\the\\dimexpr ${titleTopScale}\\mockTitleTopLead\\relax}`
+      + '\\selectfont\\mockTitlePageSubtitle}}\\\\[15.21pt]%');
+    lines.push('      \\fi%');
+    // 사용자 요청 23차: 제목페이지 메인 타이틀(기본 "수학 영역") 에 숫자가 올 수 있으므로
+    //   `\YggWithUnifiedDigits` 로 감싸 한글-숫자 instance 통일. 래퍼 범위는 이 한 줄.
+    // 사용자 요청 24차: `\bfseries` + 22pt ↑ 환경에서 한글 어간격이 시각적으로 좁아 보이는
+    //   문제("띄어쓰기가 반영이 안된 것처럼 보임") 를 `\spaceskip` 으로 보강. `\spaceskip`
+    //   은 0pt 가 아닐 때 interword-glue 를 덮어쓰므로 그룹 내에서만 적용되도록 스코프 유지.
+    // 사용자 요청 25차: 0.5em 은 과도 → 80% 수준인 0.4em 로 축소. 한글 사이 공간이
+    //   시각적으로 "1글자" 정도로 자연스러워지도록.
+    lines.push(`      \\YggWithUnifiedDigits{{\\YggSubjectDisplay\\fontsize{\\the\\dimexpr ${titleMainScale}\\mockTitleFontSize\\relax}{\\the\\dimexpr ${titleMainScale}\\mockTitleLead\\relax}`
+      + '\\selectfont\\bfseries\\spaceskip=0.4em\\xspaceskip=0.4em\\mockTitlePageMain}}%');
+    lines.push(isAssignmentProfile ? '      }%' : '    }%');
+    if (isAssignmentProfile) {
+      if (logoEnabled) {
+        lines.push(`      \\hfill ${assignmentTitleLogoGraphic}%`);
+      }
+      lines.push('    }%');
+    }
+    lines.push('  }%');
+    lines.push('  \\renewcommand{\\headrulewidth}{0pt}%');
+    lines.push('  \\renewcommand{\\footrulewidth}{0pt}%');
+    lines.push('  \\fancyfoot{}%');
+    lines.push('}');
+  }
+
+  lines.push('');
+  lines.push('\\setstretch{1.7}');
+  // 폰트 크기에 비례해 스케일되도록 em 기반으로 지정 (분수 등 큰 수식 포함 줄의 간격도 폰트 크기에 비례).
+  lines.push('\\lineskiplimit=0.4em');
+  lines.push('\\lineskip=1.2em');
+  lines.push('\\spaceskip=1.2\\fontdimen2\\font plus 1.2\\fontdimen3\\font minus 1.2\\fontdimen4\\font');
+  lines.push('\\setlength{\\parindent}{0pt}');
+  lines.push('\\setlength{\\parskip}{0.3em}');
+  lines.push('\\setlength{\\columnsep}{1.5em}');
+  // \columnseprule 는 multicol 용. 본 템플릿의 모의고사 2단은 좌/우 minipage 를
+  // 나란히 배치하는 방식이며, 단구분선은 shipout overlay 에서 절대좌표로 그린다.
+
+  if (isMock) {
+    // 모의고사형 페이지박스: footer 중앙(=단구분선 바로 아래 세로축) 에 "현재 / 총" 페이지 표시.
+    //
+    // 크기: 폭 = \paperwidth * 4%  (B4 기본 시 약 10.3mm 세로, 지면 크기에 자동 적응).
+    //       높이 = 폭 / 2  (가로:세로 = 2:1 유지).
+    //       line width = 0.4pt (단구분선/박스 두께 통일).
+    //
+    // 레이아웃 (2번 스크린샷 "13 / 20" 형태):
+    //   ┌──────────┐
+    //   │ 13 ╱ 20 │   대각선(좌하→우상)이 숫자들의 가운데 영역을 가로지른다.
+    //   └──────────┘  현재 페이지 숫자의 하단과 총 페이지 숫자의 상단이 대각선에
+    //                살짝 걸치도록 좌표/크기를 잡음.
+    //
+    // 구현 메모:
+    //   - \mockPageBoxW / \mockPageBoxH 는 아래 전역 \newlength 로 선언.
+    //   - 텍스트 크기는 박스 높이에 비례(0.58×H)해서, 용지 크기가 달라도 자연스럽게 스케일링.
+    //   - 기준선(baseline) 0 은 박스 하단 과 맞추어 footer 에 자연스럽게 얹힘.
+    lines.push('\\newlength{\\mockPageBoxW}');
+    lines.push('\\newlength{\\mockPageBoxH}');
+    // 폭 = 용지 "긴 변" 의 4%  ( B4(257x364mm) 세로배치 기준 14.56mm ≈ 41pt ).
+    //   - \paperwidth < \paperheight  → portrait: 긴 변은 \paperheight.
+    //   - 그 외 (landscape 또는 정사각형)  → 긴 변은 \paperwidth.
+    // 사용자 요청 21차 (재수정): 너비 10% 증가 + 높이 5% 감소.
+    //   W = 0.04×긴변 × 1.10 = 0.044×긴변.
+    //   H = 0.5×W × 0.95 / 1.10 × W (원본 대비) → new H/new W = 0.5 × 0.95 / 1.10 = 0.4318.
+    //   즉 new H = 0.4318 × new W (= old H × 0.95 = 원본 대비 5% 감소).
+    lines.push('\\AtBeginDocument{%');
+    lines.push('  \\ifdim\\paperheight>\\paperwidth%');
+    lines.push('    \\setlength{\\mockPageBoxW}{\\dimexpr0.044\\paperheight\\relax}%');
+    lines.push('  \\else%');
+    lines.push('    \\setlength{\\mockPageBoxW}{\\dimexpr0.044\\paperwidth\\relax}%');
+    lines.push('  \\fi%');
+    lines.push('  \\setlength{\\mockPageBoxH}{\\dimexpr0.4318\\mockPageBoxW\\relax}%');
+    // 제목페이지 타이틀 폰트 크기: title = \paperwidth * 4%, titleTop = title * 55%.
+    //   B4 가로 257mm 기준 ⇒ title ≈ 10.28mm ≈ 29.2pt, titleTop ≈ 16.1pt.
+    //   행간(lead) 은 각각 글자 크기의 1.15배로 설정.
+    lines.push('  \\setlength{\\mockTitleFontSize}{\\dimexpr0.04\\paperwidth\\relax}%');
+    lines.push('  \\setlength{\\mockTitleLead}{\\dimexpr1.15\\mockTitleFontSize\\relax}%');
+    lines.push('  \\setlength{\\mockTitleTopFontSize}{\\dimexpr0.55\\mockTitleFontSize\\relax}%');
+    lines.push('  \\setlength{\\mockTitleTopLead}{\\dimexpr1.15\\mockTitleTopFontSize\\relax}%');
+    // 페이지박스는 shipout overlay 에서 절대좌표로 그리므로 \footskip 은 기본값 유지.
+    lines.push('}');
+    lines.push('\\newcommand{\\mockPageBoxDraw}{%');
+    lines.push('  \\begin{tikzpicture}[baseline=0pt]%');
+    lines.push('    \\draw[line width=0.4pt] (0,0) rectangle (\\mockPageBoxW,\\mockPageBoxH);%');
+    // 대각선: 좌하 → 우상 (= '/' 방향).
+    lines.push('    \\draw[line width=0.4pt] (0,0) -- (\\mockPageBoxW,\\mockPageBoxH);%');
+    // 글자 크기 / 행간: 박스 높이 기준 비율.
+    lines.push('    \\pgfmathsetlengthmacro{\\mockPageBoxFont}{0.46*\\mockPageBoxH}%');
+    lines.push('    \\pgfmathsetlengthmacro{\\mockPageBoxLead}{0.55*\\mockPageBoxH}%');
+    lines.push('    \\node[anchor=center, inner sep=0pt] at (0.18\\mockPageBoxW,0.65\\mockPageBoxH)%');
+    lines.push('      {\\fontsize{\\mockPageBoxFont}{\\mockPageBoxLead}\\selectfont\\thepage};%');
+    lines.push('    \\node[anchor=center, inner sep=0pt] at (0.82\\mockPageBoxW,0.35\\mockPageBoxH)%');
+    lines.push('      {\\fontsize{\\mockPageBoxFont}{\\mockPageBoxLead}\\selectfont\\pageref{LastPage}};%');
+    lines.push('  \\end{tikzpicture}%');
+    lines.push('}');
+
+    // ── 절대좌표 레이아웃 오버레이 ────────────────────────────────────────
+    //
+    // 모든 페이지에 동일 좌표로 다음 세 요소를 그린다.
+    //   1) 상단 header rule  : 본문 윗 경계 선 (가로선)
+    //   2) 세로 단구분선     : 페이지 중앙, 본문 영역 전체 높이
+    //   3) 페이지박스        : 세로 단구분선 바로 아래 중앙 (현재/총 페이지)
+    //
+    // 좌표계: TikZ `remember picture, overlay` + 기준점 `current page.north west`
+    //   (페이지 왼쪽 위 모서리, x → 오른쪽, y → 아래로 음수).
+    //
+    // geometry 변수:
+    //   본문 영역 상단 y  = -(1in + \voffset + \topmargin + \headheight + \headsep)
+    //                     = - (상단 여백 + header)
+    //   본문 영역 하단 y  = 상단 y - \textheight
+    //   좌우 본문 x 시작 = 1in + \oddsidemargin (odd page 기준, even 도 대칭이면 동일)
+    //   페이지 중앙 x    = 0.5\paperwidth (실제 시각적 중앙)
+    // 절대좌표 레이아웃용 dimen 들 (계산은 \AtBeginDocument 하단에서 수행).
+    lines.push('\\newlength{\\mockLayTopY}');
+    lines.push('\\newlength{\\mockLayBotY}');
+    lines.push('\\newlength{\\mockLayLeftX}');
+    lines.push('\\newlength{\\mockLayRightX}');
+    lines.push('\\newlength{\\mockLayCenterX}');
+    lines.push('\\newlength{\\mockLayBoxX}');
+    lines.push('\\newlength{\\mockLayBoxY}');
+
+    lines.push('\\AddToShipoutPictureFG{%');
+    // 빠른정답(또는 기타 overlay 비활성) 페이지는 overlay 초입에서 바로 탈출.
+    //   → 상단 가로선, 세로 단구분선, 페이지박스가 모두 그려지지 않는다.
+    //   \quickanswerpage 플래그는 기본 false, 빠른정답 페이지 콘텐츠에서 true 로 세팅.
+    lines.push('  \\ifquickanswerpage\\else');
+    lines.push('  % 페이지마다 다시 계산: \\textheight, \\topmargin 등은 geometry 로 고정이지만');
+    lines.push('  % \\AtBeginDocument 시점엔 일부 값이 확정 안 될 수 있어 매 페이지 갱신.');
+    // 본문 영역 상단 y (north-west 기준 음수). geometry 에서 "top margin from paper edge" =
+    //   1in + \voffset + \topmargin + \headheight + \headsep.
+    lines.push('  \\setlength{\\mockLayTopY}{-1in}%');
+    lines.push('  \\addtolength{\\mockLayTopY}{-\\voffset}%');
+    lines.push('  \\addtolength{\\mockLayTopY}{-\\topmargin}%');
+    lines.push('  \\addtolength{\\mockLayTopY}{-\\headheight}%');
+    lines.push('  \\addtolength{\\mockLayTopY}{-\\headsep}%');
+    // 본문 영역 하단 y = 상단 y - \textheight.
+    lines.push('  \\setlength{\\mockLayBotY}{\\mockLayTopY}%');
+    lines.push('  \\addtolength{\\mockLayBotY}{-\\textheight}%');
+    // 좌우 본문 가로 경계 x.
+    lines.push('  \\setlength{\\mockLayLeftX}{1in}%');
+    lines.push('  \\addtolength{\\mockLayLeftX}{\\oddsidemargin}%');
+    lines.push('  \\setlength{\\mockLayRightX}{\\mockLayLeftX}%');
+    lines.push('  \\addtolength{\\mockLayRightX}{\\textwidth}%');
+    // 페이지 중앙 x.
+    lines.push('  \\setlength{\\mockLayCenterX}{0.5\\paperwidth}%');
+    // 페이지박스 좌하단.
+    lines.push('  \\setlength{\\mockLayBoxX}{\\mockLayCenterX}%');
+    lines.push('  \\addtolength{\\mockLayBoxX}{-0.5\\mockPageBoxW}%');
+    lines.push('  \\setlength{\\mockLayBoxY}{\\mockLayBotY}%');
+    lines.push('  \\addtolength{\\mockLayBoxY}{-4pt}%');
+    lines.push('  \\addtolength{\\mockLayBoxY}{-\\mockPageBoxH}%');
+    // 세로선 시작 y (제목페이지용). \mockLayTopY 는 위에서 이 overlay 안에 세팅됐고,
+    //   \mockHeaderBoxHeight 는 제목페이지 콘텐츠가 shipout 에 포함될 때 이미 글로벌로 세팅됨.
+    //   일반 페이지에서는 이 값이 사용되지 않으므로 값이 부정확해도 무방.
+    // offset (사용자 요청 6차) :
+    //   - 제목페이지의 타이틀/부제 블록이 fancyhdr `[C]` parbox[t] 에 담기며,
+    //     구조는 [타이틀 "수학 영역"] → vskip 11.7pt (X) → [부제 "2025 …"] 순.
+    //   - `headsep=14pt` 로 설정 → parbox top 이 head 영역 top 에 align.
+    //     head 영역 top = body_top - headsep - headheight = body_top - 86pt.
+    //     parbox[t]: 타이틀 baseline ≈ head 영역 top + ascent ≈ body_top - 86 + 22 = body_top - 64pt.
+    //     부제 baseline = 타이틀 baseline + 11.7pt + (lead 차이 보정 ≈ 20pt)
+    //                   ≈ body_top - 64 + 31.7 ≈ body_top - 32pt.
+    //   - 사용자 요청 7차 :
+    //       parbox[b] + `\\[11.7pt]` 로 head bottom (= 72.4pt, 일반 페이지와 동일) 에
+    //       수학영역 baseline 이 align. 수학영역 폰트 = mockTitleFontSize × 1.1 ≈ 32pt,
+    //       descender ≈ 3.5pt → 수학영역 bottom ≈ head bottom = 72.4pt.
+    //       사용자 요구 (수학영역↔가로선 여백) = X × 1.2 ≈ 14pt
+    //         → 가로선 y = 72.4 + 14 ≈ 86.4pt = body_top - 10pt.
+    //     ⇒ `\mockLayVRuleStartY = \mockLayTopY + 10pt`.
+    //   - 슬롯 첫 줄 ≈ body_top + \topskip (≈ body_top + 11pt) → 가로선 아래 ≈ 21pt 간격.
+    //   - `\mockHeaderBoxHeight` = 0pt 유지 (본문에 headerBlock 을 찍지 않음).
+    //   - 일반 페이지는 \mockLayRuleY 를 사용하므로 이 값은 무관.
+    lines.push('  \\setlength{\\mockLayVRuleStartY}{\\mockLayTopY}%');
+    lines.push('  \\addtolength{\\mockLayVRuleStartY}{-\\mockHeaderBoxHeight}%');
+    // 제목페이지 디바이더 offset.
+    //   과제형은 슬롯 자체를 위로 당기면 첫 페이지 본문이 다음 페이지로 밀릴 수 있어,
+    //   슬롯 시작점 대신 디바이더 위치만 조정한다. TikZ north-west shift 좌표계 기준
+    //   offset 을 낮추면 실제 디바이더가 아래로 내려가므로, 일반 페이지 gap 에 맞춘다.
+    lines.push(isAssignmentProfile
+      ? '  \\addtolength{\\mockLayVRuleStartY}{10.7pt}%'
+      : '  \\addtolength{\\mockLayVRuleStartY}{14pt}%');
+
+    lines.push('  \\begin{tikzpicture}[remember picture,overlay]%');
+    // 상단 header rule 과 세로 단구분선이 '한 점' 에서 만나도록 공유 y 좌표 사용.
+    //   \mockLayRuleY = \mockLayTopY + 11pt (본문 상단선보다 11pt 위, 일반 페이지용).
+    //   → 가로선과 슬롯 첫 줄(= \mockLayTopY) 사이 간격 = 11pt.
+    // 사용자 요청 17차: +14pt → +11pt 로 3pt 축소 (디바이더가 본문에 더 가까워짐).
+    //   효과: 디바이더-라벨박스 top 사이 간격이 10pt → 7pt 로 ~30% 감소.
+    //   단, 이 변경만으로는 페이지라벨-디바이더 간격이 3pt 증가하므로
+    //   위의 `top=29.95mm` 6pt 축소와 결합해 전체적으로 페이지라벨-디바이더 간격은
+    //   14.87pt → 11.87pt (20% 감소) 로 맞춘다.
+    // 사용자 요청 19차: +11pt → +14pt 로 3pt 확대. 두 가지 목적 동시 달성:
+    //   1) 제목페이지 디바이더-슬롯 간격(14pt)과 일치 → 페이지 간 일관성.
+    //   2) 비제목 페이지 디바이더가 3pt 위로 이동 → 페이지라벨과의 간격 ~20% 축소.
+    //      (디바이더↔페이지라벨 하단 간격 ≈ 11.85pt → 8.85pt, 약 25% 감소.)
+    //   수학영역/홀수형 박스는 위 raisebox 보정으로 3pt 함께 상승.
+    lines.push(isAssignmentProfile
+      ? '    \\pgfmathsetlengthmacro{\\mockLayRuleY}{\\mockLayTopY+20pt}%'
+      : '    \\pgfmathsetlengthmacro{\\mockLayRuleY}{\\mockLayTopY+14pt}%');
+    // 상단 header rule + 세로 단구분선.
+    //   - 일반 페이지  : 가로선 y = \mockLayRuleY        / 세로선 시작 y = \mockLayRuleY.
+    //   - 제목페이지   : 가로선 y = \mockLayVRuleStartY  / 세로선 시작 y = \mockLayVRuleStartY.
+    //                   → 제목페이지에선 가로선도 헤더 아래로 내려 세로선 상단과 정확히 교차.
+    // 세로선이 페이지박스 위에서 끝나는 y 좌표 (본문 하단 + 5pt). 기존엔 본문 하단(\mockLayBotY)까지
+    //   그렸으나 사용자 요청으로 세로선 종료 지점을 5pt 위로 올린다.
+    lines.push(isAssignmentProfile
+      ? '    \\pgfmathsetlengthmacro{\\mockLayVRuleEndY}{\\mockLayBotY-12pt}%'
+      : '    \\pgfmathsetlengthmacro{\\mockLayVRuleEndY}{\\mockLayBotY+5pt}%');
+    // 굵기 정책(사용자 요청):
+    //   - 가로선 / 페이지박스 : 0.6pt (기존과 동일).
+    //   - 세로 단구분선       : 0.8pt (가로선보다 약간 더 두껍게 — "단 구분선만 조금 더 두껍게").
+    lines.push('    \\ifmocktitlepage%');
+    // 제목페이지: 가로선 (수학영역 아래).
+    lines.push('      \\draw[line width=0.6pt]%');
+    lines.push('        ([shift={(\\mockLayLeftX,\\mockLayVRuleStartY)}]current page.north west) --%');
+    lines.push('        ([shift={(\\mockLayRightX,\\mockLayVRuleStartY)}]current page.north west);%');
+    // 사용자 요청 10차: 세로선 시작 y 를 **가로선과 동일**한 \mockLayVRuleStartY 로 맞춤
+    //   → 가로선과 세로선이 붙어있음. (메인 타이틀 폰트가 +20% 커졌지만 가로선 offset 을
+    //   14pt 로 낮췄기 때문에 여전히 수학영역 아래에 위치 → 관통 없음.)
+    lines.push('      \\draw[line width=0.8pt]%');
+    lines.push('        ([shift={(\\mockLayCenterX,\\mockLayVRuleStartY)}]current page.north west) --%');
+    lines.push('        ([shift={(\\mockLayCenterX,\\mockLayVRuleEndY)}]current page.north west);%');
+    lines.push('    \\else%');
+    // 일반 페이지: 가로선 (본문 상단보다 14pt 위 = 슬롯 첫 줄과 14pt 간격).
+    lines.push('      \\draw[line width=0.6pt]%');
+    lines.push('        ([shift={(\\mockLayLeftX,\\mockLayRuleY)}]current page.north west) --%');
+    lines.push('        ([shift={(\\mockLayRightX,\\mockLayRuleY)}]current page.north west);%');
+    // 일반 페이지: 세로선 (가로선 y ~ 본문 하단 + 5pt).
+    lines.push('      \\draw[line width=0.8pt]%');
+    lines.push('        ([shift={(\\mockLayCenterX,\\mockLayRuleY)}]current page.north west) --%');
+    lines.push('        ([shift={(\\mockLayCenterX,\\mockLayVRuleEndY)}]current page.north west);%');
+    lines.push('    \\fi%');
+    if (isAssignmentProfile) {
+      lines.push('    \\pgfmathsetlengthmacro{\\mockLayAssignmentFooterY}{\\mockLayVRuleEndY-22pt}%');
+      lines.push('    \\node[anchor=base,inner sep=0pt,font=\\fontsize{12.96pt}{14.5pt}\\selectfont\\bfseries] at ([shift={(\\mockLayCenterX,\\mockLayAssignmentFooterY)}]current page.north west) {\\thepage};%');
+      if (logoEnabled) {
+        lines.push('    \\ifodd\\value{page}%');
+        lines.push(`      \\node[anchor=base west,inner sep=0pt,font=\\fontsize{9.8pt}{11pt}\\selectfont] at ([shift={(\\mockLayLeftX,\\mockLayAssignmentFooterY)}]current page.north west) {${safeAcademyName}};%`);
+        lines.push('    \\else%');
+        lines.push(`      \\node[anchor=base east,inner sep=0pt,font=\\fontsize{9.8pt}{11pt}\\selectfont] at ([shift={(\\mockLayRightX,\\mockLayAssignmentFooterY)}]current page.north west) {${safeAssignmentFooterTitle}};%`);
+        lines.push('    \\fi%');
+      }
+    } else {
+      // 페이지박스 (scope 원점 = 박스 좌하단).
+      lines.push('    \\begin{scope}[shift={([shift={(\\mockLayBoxX,\\mockLayBoxY)}]current page.north west)}]%');
+      lines.push('      \\draw[line width=0.6pt] (0,0) rectangle (\\mockPageBoxW,\\mockPageBoxH);%');
+      lines.push('      \\draw[line width=0.6pt] (0,0) -- (\\mockPageBoxW,\\mockPageBoxH);%');
+      lines.push('      \\pgfmathsetlengthmacro{\\mockPageBoxFont}{0.46*\\mockPageBoxH}%');
+      lines.push('      \\pgfmathsetlengthmacro{\\mockPageBoxLead}{0.55*\\mockPageBoxH}%');
+      lines.push('      \\node[anchor=center, inner sep=0pt] at (0.18\\mockPageBoxW,0.65\\mockPageBoxH)%');
+      lines.push('        {\\fontsize{\\mockPageBoxFont}{\\mockPageBoxLead}\\selectfont\\thepage};%');
+      lines.push('      \\node[anchor=center, inner sep=0pt] at (0.82\\mockPageBoxW,0.35\\mockPageBoxH)%');
+      lines.push('        {\\fontsize{\\mockPageBoxFont}{\\mockPageBoxLead}\\selectfont\\pageref{LastPage}};%');
+      lines.push('    \\end{scope}%');
+    }
+    lines.push('  \\end{tikzpicture}%');
+    lines.push('  \\fi'); // \ifquickanswerpage 닫기
+    lines.push('}');
+    // 빠른정답 페이지 식별 플래그. 기본 false. 빠른정답 블록 진입 시 \global\quickanswerpagetrue.
+    lines.push('\\newif\\ifquickanswerpage');
+    lines.push('\\quickanswerpagefalse');
+  }
+  if (!isMock) {
+    lines.push('\\newif\\ifquickanswerpage');
+    lines.push('\\quickanswerpagefalse');
+    lines.push('\\newif\\ifmocktitlepage');
+    lines.push('\\mocktitlepagefalse');
+  }
+  lines.push('\\newlength{\\mockColumnHeight}');
+  lines.push('\\newlength{\\mockSlotGap}');
+  lines.push('\\newlength{\\mockLeftSlotHeight}');
+  lines.push('\\newlength{\\mockRightSlotHeight}');
+  // 제목 페이지 상단 헤더(타이틀/부제/hrule) 를 담는 box. 헤더 높이를 측정해
+  // 본문 가용 높이(\mockColumnHeight) 계산 시 차감하는 용도.
+  lines.push('\\newsavebox{\\mockHeaderBox}');
+  // ─── 짝슬롯(row-pair) 문항번호 첫 줄 / 라벨 라인 높이 동기화 ───
+  // 방식: 각 slot 첫줄 앞에 \vphantom{<좌 content><우 content>} 를 삽입.
+  //       \vphantom 은 인자를 invisible 로 typeset 해 ht/dp 만큼의 strut 을 만들어 주므로,
+  //       좌/우 slot 에 같은 argument 를 주면 두 slot 의 첫줄 top/bottom 이 정확히 일치.
+  // content 는 페이지별 prelude 에서 \gdef\pair@content@<prefix>@<row>@<L|R> 로 미리 저장.
+  // (직전의 \xdef + \rule 방식은 XeLaTeX 환경에서 skip/dimen 토큰 유출로 허상 문자열을
+  //  페이지에 찍는 문제가 있어 폐기.)
+  // 제목페이지 타이틀/서브타이틀 폰트 크기. \AtBeginDocument 에서 \paperwidth 에 비례해 설정.
+  if (isMock) {
+    lines.push('\\newlength{\\mockTitleFontSize}');
+    lines.push('\\newlength{\\mockTitleLead}');
+    lines.push('\\newlength{\\mockTitleTopFontSize}');
+    lines.push('\\newlength{\\mockTitleTopLead}');
+    // 제목페이지 여부 플래그. shipout overlay 의 세로 단구분선을 제목페이지에서만
+    //   '헤더 박스 아래' 부터 그리도록 분기 처리.
+    lines.push('\\newif\\ifmocktitlepage');
+    lines.push('\\mocktitlepagefalse');
+    // 제목페이지의 세로선 시작 y 좌표(= 헤더 박스 하단). \mockHeaderBox 높이를 측정해
+    //   \ht + \dp + 여유를 \mockLayTopY 에 더해 내린 값.
+    lines.push('\\newlength{\\mockLayVRuleStartY}');
+    // 헤더 박스 \ht+\dp 의 전역 스냅샷. \setbox 는 기본적으로 로컬이라 scope 종료 후
+    //   값이 롤백될 수 있으므로, 헤더 출력 직후 이 dimen 에 한 번 복사해 ship out
+    //   시점 overlay 가 안전하게 참조하도록 한다.
+    lines.push('\\newlength{\\mockHeaderBoxHeight}');
+  }
+  lines.push('');
+
+  return lines.join('\n');
+}
+
+/* ------------------------------------------------------------------ */
+/*  Render one question                                                */
+/* ------------------------------------------------------------------ */
+
+function resolveQuestionScore(question, scoreMapByQuestionId) {
+  const questionUid = String(question?.question_uid || '').trim();
+  const mapScoreByUid = Number.parseFloat(
+    String(scoreMapByQuestionId?.[questionUid] ?? ''),
+  );
+  if (Number.isFinite(mapScoreByUid) && mapScoreByUid >= 0) {
+    return Math.min(999, mapScoreByUid);
+  }
+  const questionId = String(question?.id || '').trim();
+  const mapScore = Number.parseFloat(
+    String(scoreMapByQuestionId?.[questionId] ?? ''),
+  );
+  if (Number.isFinite(mapScore) && mapScore >= 0) {
+    return Math.min(999, mapScore);
+  }
+  const meta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+  const metaScore = Number.parseFloat(
+    String(meta.score_point ?? meta.scorePoint ?? ''),
+  );
+  if (Number.isFinite(metaScore) && metaScore >= 0) {
+    return Math.min(999, metaScore);
+  }
+  return 3;
+}
+
+function formatQuestionScore(scoreValue) {
+  if (!Number.isFinite(scoreValue)) return '3';
+  if (Math.abs(scoreValue - Math.round(scoreValue)) < 0.0001) {
+    return String(Math.round(scoreValue));
+  }
+  return scoreValue.toFixed(1).replace(/\.0$/, '');
+}
+
+// meta.score_parts (세트형 하위문항별 배점) 을 "sub(숫자문자열) → 점수" 맵으로 정규화한다.
+// score_parts 원본: [{ sub: "1", value: 4 }, ...]
+// 숫자 문자열로 매핑 (① → "1", (2) → "2" 등은 extractor 가 이미 정규화).
+function resolveSetSubScores(question) {
+  const meta = question?.meta && typeof question.meta === 'object' ? question.meta : null;
+  if (!meta) return null;
+  const raw = meta.score_parts;
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const out = new Map();
+  for (const part of raw) {
+    if (!part || typeof part !== 'object') continue;
+    const sub = String(part.sub ?? '').trim();
+    if (!sub) continue;
+    const v = Number.parseFloat(String(part.value ?? ''));
+    if (!Number.isFinite(v) || v <= 0) continue;
+    out.set(sub, Math.min(999, v));
+  }
+  return out.size > 0 ? out : null;
+}
+
+// ─── 짝슬롯 동기화용 "첫 줄 probe" LaTeX 생성 ───
+// 슬롯 첫 줄(= 문항번호 라인) 의 최대 height/depth 를 좌/우 slot 사이에 동기화하기 위해,
+// 해당 줄 content 를 \sbox 로 측정할 수 있도록 LaTeX 조각을 만들어준다.
+//
+// 반환 문자열은 한 \hbox 안에 넣을 수 있는 inline content 이며, 줄바꿈·단락 제어문을
+// 포함하지 않는다. (호출부가 \sbox 로 감싸 측정한다.)
+//
+// "stem 의 첫 줄" 을 엄밀히 추출하는 것은 불가능하지만(실제 wrap 위치는 \linewidth 에 의존),
+// 분수 등 라인 높이를 키우는 요소는 stem 전체에 퍼져있지 않고 "첫 paragraph 의 앞부분" 에
+// 집중되는 경향이 있으므로, "문항번호 + stem 첫 text paragraph 전체" 를 한 \hbox 에 담는
+// 것으로 충분한 근사가 된다. \hbox 는 overflow 해도 ht/dp 는 content 의 max 로 계산된다.
+function getFirstLineProbeLatex(question, {
+  showQuestionNumber = true,
+  questionNumberPlacement = 'inline',
+  questionNumberFormat = 'source',
+  stemSizePt = 11,
+  inlineNumberFontPtOverride = null,
+} = {}) {
+  const qNum = question?.question_number || question?.questionNumber || '';
+  const qNumDisplay = formatQuestionNumberForDisplay(qNum, questionNumberFormat);
+  const numberAbove = showQuestionNumber && questionNumberPlacement === 'above';
+  const stem = question?.stem || '';
+  const equations = question?.equations || [];
+  // stem 첫 text paragraph 의 첫 source line 만 추출.
+  //   - `[문단]` 같은 마커 줄은 skip.
+  //   - `[보기]`, `[표...]`, `[그림]` 마커는 첫 줄에 오지 않도록 skip (probe 측정에 부적합).
+  //   - 첫 text line 이 없으면 빈 문자열.
+  let firstText = '';
+  const lines = String(stem).split(/\n/);
+  for (const raw of lines) {
+    const s = raw.trim();
+    if (!s) continue;
+    if (/^\[(문단|소문항\d+|보기|조건|표|표행|표셀|그림|도형|도표)/.test(s)) continue;
+    if (/^\[표\]/.test(s)) continue;
+    firstText = s;
+    break;
+  }
+  const parts = [];
+  if (showQuestionNumber && qNumDisplay) {
+    if (numberAbove) {
+      parts.push(`\\textbf{${escapeLatexText(String(qNumDisplay))}}`);
+      return `\\hbox{${parts.join('')}}`;
+    }
+    parts.push(`${inlineQuestionNumberLatex(qNumDisplay, {
+      stemSizePt,
+      inlineNumberFontPtOverride,
+    })}\\enspace`);
+  }
+  if (firstText) {
+    parts.push(smartTexLine(firstText, equations));
+  }
+  // 최소한 strut 역할을 할 수 있도록 "가" (한글) 한 글자라도 보장.
+  if (parts.length === 0) parts.push('\\strut');
+  return parts.join('');
+}
+
+function formatQuestionNumberForDisplay(raw, format = 'source') {
+  const value = String(raw || '').trim();
+  if (!value) return '';
+  if (String(format || '').trim().toLowerCase() !== 'two_digit') return value;
+  const m = value.match(/\d+/);
+  if (!m) return value;
+  const padded = String(Number.parseInt(m[0], 10)).padStart(2, '0');
+  return `${value.slice(0, m.index)}${padded}${value.slice((m.index || 0) + m[0].length)}`;
+}
+
+function inlineQuestionNumberFontPt(stemSizePt = 11, inlineNumberFontPtOverride = null) {
+  const override = Number(inlineNumberFontPtOverride);
+  const base = Number.isFinite(override) && override > 0
+    ? override
+    : Math.max(7, Number(stemSizePt) || 11);
+  return base + 1.0;
+}
+
+function inlineQuestionNumberLatex(qNumDisplay, {
+  stemSizePt = 11,
+  inlineNumberFontPtOverride = null,
+} = {}) {
+  const fontPt = inlineQuestionNumberFontPt(stemSizePt, inlineNumberFontPtOverride);
+  const leadPt = (fontPt * 1.08).toFixed(2);
+  return `{\\fontsize{${fontPt.toFixed(2)}pt}{${leadPt}pt}\\selectfont\\bfseries ${escapeLatexText(String(qNumDisplay))}.}`;
+}
+
+function formatIndependentSetHeaderLabelLatex(group) {
+  const explicit = String(group?.header_label || group?.headerLabel || '').trim();
+  if (explicit) return explicit;
+  const items = Array.isArray(group?.items) ? group.items : [];
+  const labels = items
+    .map((item) => formatQuestionNumberForDisplay(item?.question_number || '', 'source'))
+    .filter(Boolean);
+  if (labels.length === 0) return '';
+  const nums = labels.map((label) => Number.parseInt(String(label).replace(/\D/g, ''), 10));
+  const continuous = nums.length === labels.length
+    && nums.every((n) => Number.isFinite(n))
+    && nums.every((n, idx) => idx === 0 || n === nums[idx - 1] + 1);
+  if (continuous && labels.length > 1) return `[${labels[0]}~${labels[labels.length - 1]}]`;
+  return `[${labels.join(', ')}]`;
+}
+
+function commonStemRenderMetaFromItem(item) {
+  const meta = item?.meta && typeof item.meta === 'object' ? item.meta : {};
+  const model = meta.set_model && typeof meta.set_model === 'object'
+    ? meta.set_model
+    : {};
+  const delivery = meta.delivery_unit && typeof meta.delivery_unit === 'object'
+    ? meta.delivery_unit
+    : {};
+  const deliverySource = delivery.source_meta && typeof delivery.source_meta === 'object'
+    ? delivery.source_meta
+    : {};
+  const commonFigureAssets = Array.isArray(model.common_figure_assets)
+    ? model.common_figure_assets
+    : (Array.isArray(deliverySource.common_figure_assets)
+        ? deliverySource.common_figure_assets
+        : []);
+  const commonFigureLayout =
+    model.common_figure_layout && typeof model.common_figure_layout === 'object'
+      ? model.common_figure_layout
+      : (deliverySource.common_figure_layout && typeof deliverySource.common_figure_layout === 'object'
+          ? deliverySource.common_figure_layout
+          : null);
+  const commonTableScales =
+    model.common_table_scales && typeof model.common_table_scales === 'object'
+      ? model.common_table_scales
+      : (deliverySource.common_table_scales && typeof deliverySource.common_table_scales === 'object'
+          ? deliverySource.common_table_scales
+          : null);
+  const commonTableLayout =
+    model.common_table_layout && typeof model.common_table_layout === 'object'
+      ? model.common_table_layout
+      : (deliverySource.common_table_layout && typeof deliverySource.common_table_layout === 'object'
+          ? deliverySource.common_table_layout
+          : null);
+  const out = { ...meta };
+  if (commonFigureAssets.length > 0) out.figure_assets = commonFigureAssets;
+  else delete out.figure_assets;
+  if (commonFigureLayout) out.figure_layout = commonFigureLayout;
+  else delete out.figure_layout;
+  if (commonTableScales) out.table_scales = commonTableScales;
+  if (commonTableLayout) out.table_layout = commonTableLayout;
+  return out;
+}
+
+function renderIndependentSetGroupLatex(group, {
+  showQuestionNumber = true,
+  questionNumberPlacement = 'inline',
+  questionNumberFormat = 'source',
+  stemSizePt = 11,
+  aboveNumberFontPtOverride = null,
+} = {}) {
+  const items = Array.isArray(group?.items) ? group.items : [];
+  const commonStem = String(group?.common_stem || group?.commonStem || '').trim();
+  if (!commonStem || items.length === 0) {
+    return items.map((item) => renderOneQuestion(item, {
+      showQuestionNumber,
+      questionNumberPlacement,
+      questionNumberFormat,
+      stemSizePt,
+      aboveNumberFontPtOverride,
+    })).join('\n');
+  }
+  const headerLabel = formatIndependentSetHeaderLabelLatex(group);
+  const lines = [];
+  const commonFontSizePt = Math.max(7, Number(stemSizePt) || 11);
+  const commonLeadPt = Math.max(commonFontSizePt * 1.18, commonFontSizePt + 1).toFixed(2);
+  lines.push('\\begingroup');
+  lines.push(`\\fontsize{${commonFontSizePt.toFixed(2)}pt}{${commonLeadPt}pt}\\selectfont`);
+  if (showQuestionNumber && headerLabel) {
+    lines.push(`\\noindent\\questionnumber{${escapeLatexText(headerLabel)}}\\par\\nobreak\\vspace{0.15em}`);
+  }
+  const firstItem = items[0] || {};
+  const figMarkerRe = /\[\s*(?:그림|도형|도표)\s*\]|\[\[PB_FIG_/;
+  const commonHasFigMarker = figMarkerRe.test(commonStem);
+  const explicitCommonPaths = Array.isArray(firstItem?.common_figure_local_paths)
+    ? firstItem.common_figure_local_paths
+    : [];
+  const donorItem = commonHasFigMarker && explicitCommonPaths.length === 0
+    ? items.find(
+        (it) =>
+          Array.isArray(it?.figure_local_paths) &&
+          it.figure_local_paths.length > 0 &&
+          !figMarkerRe.test(String(it?.stem || '')),
+      ) || null
+    : null;
+  const commonQuestion = {
+    ...firstItem,
+    id: `${firstItem?.id || firstItem?.question_uid || 'common'}:common`,
+    question_uid: `${firstItem?.question_uid || firstItem?.id || 'common'}:common`,
+    question_number: '',
+    stem: commonStem,
+    choices: [],
+    objective_choices: [],
+    meta: donorItem
+      ? {
+          ...commonStemRenderMetaFromItem(firstItem),
+          ...(Array.isArray(donorItem?.meta?.figure_assets)
+            ? { figure_assets: donorItem.meta.figure_assets }
+            : {}),
+          ...(donorItem?.meta?.figure_layout
+            ? { figure_layout: donorItem.meta.figure_layout }
+            : {}),
+        }
+      : commonStemRenderMetaFromItem(firstItem),
+    figure_local_paths: donorItem
+      ? donorItem.figure_local_paths
+      : explicitCommonPaths,
+    figure_local_infos: donorItem
+      ? (Array.isArray(donorItem?.figure_local_infos) ? donorItem.figure_local_infos : [])
+      : (Array.isArray(firstItem?.common_figure_local_infos)
+          ? firstItem.common_figure_local_infos
+          : []),
+  };
+  lines.push(renderOneQuestion(commonQuestion, {
+    showQuestionNumber: false,
+    questionNumberPlacement: 'inline',
+    questionNumberFormat,
+    stemSizePt,
+    aboveNumberFontPtOverride,
+    inlineNumberFontPtOverride: stemSizePt,
+  }));
+  lines.push('\\vspace{\\baselineskip}');
+  for (let itemIdx = 0; itemIdx < items.length; itemIdx += 1) {
+    const rawItem = items[itemIdx];
+    const usedCommonPaths = Array.isArray(commonQuestion.figure_local_paths)
+      ? commonQuestion.figure_local_paths
+      : [];
+    const rawPaths = Array.isArray(rawItem?.figure_local_paths)
+      ? rawItem.figure_local_paths
+      : [];
+    const sharesSameFigureAsCommon =
+      commonHasFigMarker &&
+      usedCommonPaths.length > 0 &&
+      !figMarkerRe.test(String(rawItem?.stem || '')) &&
+      (Boolean(donorItem) ||
+        (rawPaths.length === usedCommonPaths.length &&
+          rawPaths.every((p, idx) => p === usedCommonPaths[idx])));
+    const item = sharesSameFigureAsCommon
+      ? { ...rawItem, figure_local_paths: [], figure_local_infos: [] }
+      : rawItem;
+    const hasItemDisplayContent =
+      String(item?.stem || '').trim().length > 0
+      || (Array.isArray(item?.choices) && item.choices.length > 0)
+      || (Array.isArray(item?.objective_choices) && item.objective_choices.length > 0)
+      || (Array.isArray(item?.equations) && item.equations.length > 0)
+      || (Array.isArray(item?.figure_refs) && item.figure_refs.length > 0);
+    if (items.length === 1 && !hasItemDisplayContent) continue;
+    if (itemIdx > 0) lines.push('\\vspace{\\baselineskip}');
+    // 하위 독립 문항도 표/그림/보기 마커를 가질 수 있으므로 일반 문항 렌더 경로를 탄다.
+    // 단순 smartTexLine 으로 처리하면 raw tabular preamble 이 수식 정규화되어 깨진다.
+    lines.push(renderOneQuestion(item, {
+      showQuestionNumber,
+      questionNumberPlacement: 'inline',
+      questionNumberFormat,
+      stemSizePt,
+      aboveNumberFontPtOverride,
+      inlineNumberFontPtOverride: stemSizePt,
+    }));
+  }
+  lines.push('\\endgroup');
+  return lines.join('\n');
+}
+
+function renderOneQuestion(question, {
+  sectionLabel,
+  showQuestionNumber = true,
+  questionNumberPlacement = 'inline',
+  questionNumberFormat = 'source',
+  mode,
+  stemSizePt = 11,
+  includeQuestionScore = false,
+  questionScoreByQuestionId = null,
+  // 짝슬롯(row-pair) 동기화용 \vphantom 스니펫. 라벨이 없는 slot 에서 "첫 hbox" 의 ht/dp 를
+  // 짝 slot 의 첫 hbox 와 동일하게 맞추기 위해 주입된다.
+  //   - 라벨 있는 slot : 라벨박스 자체가 첫 hbox → strut 불필요 (호출부가 빈 문자열 전달).
+  //   - 라벨 없는 slot (짝에 라벨 있음) : \vphantom{<labelbox probe>}
+  //   - 라벨 없는 slot (짝도 라벨 없음 & 분수 등 ht 편차) : \vphantom{<L stem 첫줄><R stem 첫줄>}
+  pairStrutMacro = null,
+  // (deprecated) 과거 라벨 라인 전용 strut. 현재는 사용하지 않음(시그니처 호환).
+  pairLabelStrutMacro = null,
+  // 짝슬롯 공통 상단 vertical padding (pt). row 에 라벨이 하나라도 있으면 양쪽 slot 모두
+  // 같은 값을 받아 "첫 hbox 전 공통 간격" 을 대칭으로 확보 → [t] baseline 정렬 유지.
+  topPadPt = 0,
+  // 문항이 그려지는 페이지의 칼럼 수(1 | 2). 5지선다 레이아웃 선택 시 셀 폭 대비 선택지 길이
+  // 비율을 바르게 평가하기 위해 필요. mock/csat 모드는 항상 2단.
+  layoutColumns = 1,
+  aboveNumberFontPtOverride = null,
+  inlineNumberFontPtOverride = null,
+  pairAnchorId = '',
+  pairAnchorYOffsetPt = 0,
+  pairAnchorMeasure = false,
+} = {}) {
+  if (question?.__render_kind === 'independent_set_group') {
+    return renderIndependentSetGroupLatex(question, {
+      showQuestionNumber,
+      questionNumberPlacement,
+      questionNumberFormat,
+      stemSizePt,
+      aboveNumberFontPtOverride,
+    });
+  }
+  // DB 에 form feed(^^L) 같은 제어문자가 박혀 저장된 경우(과거 VLM 파이프라인 버그)
+  // 렌더 시점에서 한 번 더 복구해서 XeLaTeX 컴파일 실패를 막는다.
+  // 새 추출은 vlm/client.js 에서 이미 정리되므로 이 단계는 no-op 이 된다.
+  // question 객체는 외부 공유 레퍼런스일 수 있으므로 반드시 새 객체로 복사.
+  // eslint-disable-next-line no-param-reassign
+  question = sanitizeLatexControlChars(question) || {};
+  const qNum = question?.question_number || question?.questionNumber || '';
+  const qNumDisplay = formatQuestionNumberForDisplay(qNum, questionNumberFormat);
+  const numberAbove = showQuestionNumber && questionNumberPlacement === 'above';
+  const computedAboveNumberFontPt = (Number(stemSizePt || 11) + 1) * 1.21;
+  const aboveNumberBaseFontPt = (
+    Number.isFinite(Number(aboveNumberFontPtOverride)) && Number(aboveNumberFontPtOverride) > 0
+      ? Number(aboveNumberFontPtOverride)
+      : computedAboveNumberFontPt
+  );
+  const aboveNumberFontPt = (aboveNumberBaseFontPt + 1.0).toFixed(2);
+  const aboveNumberLeadPt = (Number(aboveNumberFontPt) * 1.08).toFixed(2);
+  // stem 과 stemLineAligns 를 함께 정규화: `[문단:가운데]` 같은 인라인 정렬 마커를
+  // plain `[문단]` 으로 바꾸고 속성은 stemLineAligns 에 이식한다. meta 경로(HWPX
+  // 추출기가 원본 HWPX textAlign 을 담아둔 값)도 함께 읽어 최종 정렬값을 결정한다.
+  const isImageChoice = isImageChoiceQuestion(question);
+  // 본문 그림 + 이미지 선지(그림 선지)가 공존하는 경우: stem 의 그림 마커 개수를 세어
+  //   앞쪽 N개 그림은 본문 그림으로 그대로 렌더링하고, 그 이후 5개를 선지 ①~⑤ 로 매핑한다.
+  //   본문 그림이 없는 일반 이미지 선지(N=0)는 기존처럼 마커를 제거하고 figurePaths[0..4] 사용.
+  const imageChoiceStemFigureCount = isImageChoice
+    ? ((String(question?.stem || '').match(FIGURE_MARKER_RE) || []).length)
+    : 0;
+  const rawStemForSet = (() => {
+    const src = (isImageChoice && imageChoiceStemFigureCount === 0)
+      ? stripImageChoiceFigureMarkers(question?.stem || '')
+      : (question?.stem || '');
+    const meta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+    const delivery = meta.delivery_unit && typeof meta.delivery_unit === 'object' ? meta.delivery_unit : {};
+    const model = meta.set_model && typeof meta.set_model === 'object' ? meta.set_model : {};
+    const isIndSet =
+      String(delivery.delivery_type || '').trim() === 'independent_item' ||
+      String(model.set_type || '').trim() === 'independent_set';
+    const commonStem = String(
+      delivery.common_stem || model.common_stem || model.commonStem || '',
+    ).trim();
+    if (!isIndSet || !commonStem) return src;
+    const escaped = commonStem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const stripped = String(src || '')
+      .replace(new RegExp(`^\\s*${escaped}\\s*(?:\\[문단\\]\\s*)*`), '')
+      .trim();
+    return stripped;
+  })();
+  const rawStem = rawStemForSet;
+  const metaAligns = (() => {
+    const meta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+    if (Array.isArray(meta.stem_line_aligns)) return meta.stem_line_aligns;
+    if (Array.isArray(meta.stemLineAligns)) return meta.stemLineAligns;
+    if (Array.isArray(question?.stemLineAligns)) return question.stemLineAligns;
+    return [];
+  })();
+  const normalizedAlign = applyInlineAlignmentMarkers(rawStem, metaAligns);
+  const stem = normalizedAlign.stem;
+  const stemLineAlignsResolved = normalizedAlign.stemLineAligns;
+  const equations = question?.equations || [];
+  const qMode = mode
+    || question?.mode
+    || question?.questionMode
+    || question?.export_mode
+    || question?.exportMode
+    || 'objective';
+  const choices = qMode === 'objective' ? resolveRenderableChoices(question) : [];
+  const figurePaths = question?.figure_local_paths || [];
+  const figureInfos = Array.isArray(question?.figure_local_infos)
+    ? question.figure_local_infos
+    : [];
+  const figureLayout = resolveFigureLayout(question, stemSizePt);
+  const layoutItems = Array.isArray(figureLayout?.items) ? figureLayout.items : [];
+  const figureGroups = Array.isArray(figureLayout?.groups) ? figureLayout.groups : [];
+  // [DEBUG] 렌더 진입 시점의 layout/scale 관찰 로그. 표/그림 설정이 실제 DB → 렌더러로
+  //        전달됐는지를 한눈에 확인하기 위함. 진단 후 필요 시 제거 가능.
+  if (process.env.PB_RENDER_DEBUG === '1'
+      || (question?.meta && (question.meta.figure_layout || question.meta.table_scales || question.meta.table_layout))) {
+    try {
+      const metaSnap = question?.meta && typeof question.meta === 'object'
+        ? question.meta : {};
+      const flSummary = metaSnap.figure_layout && typeof metaSnap.figure_layout === 'object'
+        ? {
+            items: Array.isArray(metaSnap.figure_layout.items)
+              ? metaSnap.figure_layout.items.length : 0,
+            groups: Array.isArray(metaSnap.figure_layout.groups)
+              ? metaSnap.figure_layout.groups.map((g) => ({
+                  type: g?.type,
+                  n: Array.isArray(g?.members) ? g.members.length : 0,
+                  members: Array.isArray(g?.members) ? g.members : [],
+                }))
+              : [],
+          }
+        : null;
+      const resolvedGroupsSummary = figureGroups.map((g) => ({
+        type: g.type,
+        members: g.members,
+      }));
+      console.log(
+        `[xelatex:render] q=${question?.question_number || question?.id || '?'} `
+        + `metaFigLayout=${JSON.stringify(flSummary)} `
+        + `resolvedGroups=${JSON.stringify(resolvedGroupsSummary)} `
+        + `tableScales=${JSON.stringify(metaSnap.table_scales || null)} `
+        + `tableScaleDefault=${JSON.stringify(metaSnap.table_scale_default || null)} `
+        + `tableLayout=${JSON.stringify(metaSnap.table_layout || null)}`,
+      );
+    } catch (e) {
+      console.warn('[xelatex:render] debug log failed:', e?.message || e);
+    }
+  }
+  const layoutByAssetKey = new Map();
+  for (const it of layoutItems) {
+    if (it?.assetKey) layoutByAssetKey.set(String(it.assetKey), it);
+  }
+  // HWPX binaryItemIDRef → 이 문항의 local figure 인덱스(0-based) 룩업.
+  //   figure_worker 가 각 asset 에 item_id 를 박아두었고, hydrateFiguresForXeLatex 가
+  //   figure_local_infos[i].itemId 에 그대로 흘려준다. 본문의 [[PB_FIG_<id>]] 토큰은
+  //   이 맵으로 직접 해결되어 "토큰 → 파일" 이 1:1 로 확정된다.
+  //   - 같은 ID 가 여러 번 등장하면 같은 asset 을 반복 사용 (의도된 중복 참조).
+  //   - 매핑이 없으면 plain 마커처럼 positional fallback.
+  const itemIdToLocalIdx = new Map();
+  for (let i = 0; i < figureInfos.length; i += 1) {
+    const id = String(figureInfos[i]?.itemId || '').trim();
+    if (id && !itemIdToLocalIdx.has(id)) itemIdToLocalIdx.set(id, i);
+  }
+  let figIdx = 0;
+  // 이미 방출한 local figure 인덱스 집합. positional fallback 이 token 경로로 이미 나간
+  //   figure 를 중복 방출하지 않도록 하고, trailing fallback 루프의 "누락된 figure" 재방출도
+  //   이 집합 기준으로 판단한다.
+  const emittedFigIdxs = new Set();
+
+  // figIdx → assetKey 시퀀스를 미리 계산해 두어 그룹 매칭에 사용한다.
+  //  - figure_local_infos 가 있으면 그쪽 assetKey 를 우선 사용
+  //  - 없으면 ord:N (N = 1-based) 로 폴백
+  const figureTotalCount = Math.max(
+    figurePaths.length,
+    figureInfos.length,
+    layoutItems.length,
+  );
+  const seqAssetKeys = [];
+  for (let i = 0; i < figureTotalCount; i += 1) {
+    const info = figureInfos[i];
+    if (info?.assetKey) {
+      seqAssetKeys.push(String(info.assetKey));
+    } else if (info?.figureIndex) {
+      seqAssetKeys.push(`idx:${info.figureIndex}`);
+    } else {
+      seqAssetKeys.push(`ord:${i + 1}`);
+    }
+  }
+
+  // 그룹 시작 figIdx → { members: [figIdx...], gap: em } 맵. "연속된 figIdx 들의 assetKey 집합"
+  // 이 group.members 집합과 정확히 일치하는 경우만 그룹 방출 후보로 등록한다.
+  // (group.members 순서는 UI 저장 시 정렬될 수 있어 순서 비교 대신 집합 비교.)
+  const groupByStartFigIdx = new Map();
+  if (figureGroups.length > 0 && seqAssetKeys.length >= 2) {
+    const keyToSeqIdx = new Map();
+    seqAssetKeys.forEach((k, idx) => {
+      if (!keyToSeqIdx.has(k)) keyToSeqIdx.set(k, idx);
+    });
+    for (const g of figureGroups) {
+      if (!g || g.type !== 'horizontal') continue;
+      const members = Array.isArray(g.members) ? g.members : [];
+      if (members.length < 2) continue;
+      const memberIdxs = members
+        .map((m) => keyToSeqIdx.get(String(m)))
+        .filter((n) => Number.isInteger(n));
+      if (memberIdxs.length !== members.length) continue;
+      const sorted = [...memberIdxs].sort((a, b) => a - b);
+      // 연속성 검사: sorted[k] === sorted[0] + k
+      let contiguous = true;
+      for (let k = 1; k < sorted.length; k += 1) {
+        if (sorted[k] !== sorted[0] + k) { contiguous = false; break; }
+      }
+      if (!contiguous) continue;
+      const start = sorted[0];
+      groupByStartFigIdx.set(start, {
+        members: sorted,
+        gap: Number.isFinite(g.gap) ? g.gap : 0.5,
+      });
+    }
+  }
+  // 이미 그룹으로 방출 "예약" 된 figIdx (그룹 첫 멤버 외의 멤버들). 해당 figIdx 의 마커를
+  // 만나면 빈 문자열로 치환해 중복 출력 방지.
+  const figIdxConsumedByGroup = new Set();
+  for (const g of groupByStartFigIdx.values()) {
+    for (let k = 1; k < g.members.length; k += 1) figIdxConsumedByGroup.add(g.members[k]);
+  }
+
+  function layoutForIndex(i) {
+    const info = figureInfos[i];
+    if (info?.assetKey && layoutByAssetKey.has(info.assetKey)) {
+      return layoutByAssetKey.get(info.assetKey);
+    }
+    const ordKey = `ord:${i + 1}`;
+    if (layoutByAssetKey.has(ordKey)) return layoutByAssetKey.get(ordKey);
+    if (info?.figureIndex) {
+      const idxKey = `idx:${info.figureIndex}`;
+      if (layoutByAssetKey.has(idxKey)) return layoutByAssetKey.get(idxKey);
+    }
+    return null;
+  }
+
+  function figureIncludeExpr(i) {
+    const p = figurePaths[i];
+    if (!p) return null;
+    const normalized = String(p).replace(/\\/g, '/');
+    const layout = layoutForIndex(i) || {};
+    const widthEmRaw = Number.isFinite(layout.widthEm) ? Number(layout.widthEm) : 20;
+    const widthEm = Math.max(2, Math.min(50, widthEmRaw));
+    const widthExpr = `${widthEm.toFixed(2)}em`;
+    return {
+      widthEm,
+      widthExpr,
+      include: `\\includegraphics[width=${widthExpr}]{${normalized}}`,
+    };
+  }
+
+  function safeFigureOffsetX(layout) {
+    const raw = Number.isFinite(layout?.offsetXEm) ? Number(layout.offsetXEm) : 0;
+    const anchor = String(layout?.anchor || 'center').toLowerCase();
+    const position = String(layout?.position || '').toLowerCase();
+    if (anchor === 'left' || position === 'inline-left') {
+      return Math.max(0, raw);
+    }
+    if (anchor === 'right' || position === 'inline-right') {
+      return Math.min(0, raw);
+    }
+    return raw;
+  }
+
+  function inlineFigureOccupiedWidthEm(widthEm, offsetX) {
+    const base = Math.max(2, Math.min(50, Number(widthEm) || 20));
+    const extra = Math.abs(Number(offsetX) || 0);
+    return Math.max(2, Math.min(60, base + extra));
+  }
+
+  function estimateFigureWrapLineCount(i, widthEm) {
+    const info = figureInfos[i] || {};
+    const widthPx = Number(info.widthPx || info.width_px || info.width || 0);
+    const heightPx = Number(info.heightPx || info.height_px || info.height || 0);
+    if (!Number.isFinite(widthPx) || !Number.isFinite(heightPx) || widthPx <= 0 || heightPx <= 0) {
+      return 0;
+    }
+    const heightEm = Math.max(0.1, (Math.max(2, Number(widthEm) || 20) * heightPx) / widthPx);
+    return Math.max(2, Math.min(16, Math.ceil(heightEm / 1.70)));
+  }
+
+  function renderFigureLatex(i) {
+    const expr = figureIncludeExpr(i);
+    if (!expr) return '';
+    const layout = layoutForIndex(i) || {};
+    const anchor = String(layout.anchor || 'center').toLowerCase();
+    const offsetX = safeFigureOffsetX(layout);
+    const offsetY = Number.isFinite(layout.offsetYEm) ? Number(layout.offsetYEm) : 0;
+    const hOffset = Math.abs(offsetX) > 1e-3 ? `\\hspace*{${offsetX.toFixed(2)}em}` : '';
+    const vOffsetPre = offsetY > 1e-3 ? `\\vspace*{${offsetY.toFixed(2)}em}` : '';
+    const vOffsetPost = offsetY < -1e-3 ? `\\vspace*{${offsetY.toFixed(2)}em}` : '';
+    let body;
+    if (anchor === 'left') {
+      body = `\\par\\noindent ${hOffset}${expr.include}\\par`;
+    } else if (anchor === 'right') {
+      body = `\\par\\noindent\\hfill${expr.include}${hOffset}\\par`;
+    } else {
+      body = `\\par\\noindent{\\hfill${hOffset}${expr.include}\\hfill\\null}\\par`;
+    }
+    const pre = vOffsetPre ? `\n${vOffsetPre}` : '';
+    const post = vOffsetPost ? `\n${vOffsetPost}` : '';
+    return `${pre}\n${body}${post}\n`;
+  }
+
+  // ── inline-text(글 중간) 그림: 본문 줄 흐름 안에 그대로 삽입 ──
+  //   텍스트 렌더 경로(replaceFigureMarkersTextPath)에서 sentinel 로 치환해 두었다가,
+  //   piece 를 renderStemTextLine 으로 처리할 때 sentinel 자리에
+  //   \raisebox{}{\includegraphics[height=..]} 를 끼워넣어 한 줄 흐름으로 합친다.
+  const INLINE_FIG_SENTINEL_PREFIX = '\u0000YGGINLFIG';
+  function inlineFigureSentinel(i) {
+    return `${INLINE_FIG_SENTINEL_PREFIX}${i}\u0000`;
+  }
+  function inlineFigureSplitRegex() {
+    return /\u0000YGGINLFIG(\d+)\u0000/g;
+  }
+  function renderInlineTextFigureLatex(i) {
+    const p = figurePaths[i];
+      if (!p) return '';
+    const normalized = String(p).replace(/\\/g, '/');
+    const layout = layoutForIndex(i) || {};
+    const heightRaw = Number.isFinite(layout.heightEm) ? Number(layout.heightEm) : 1.6;
+    const heightEm = Math.max(0.35, Math.min(8, heightRaw));
+    const include = `\\includegraphics[height=${heightEm.toFixed(2)}em]{${normalized}}`;
+    // 본문 글자 중앙(x-height 부근)에 그림 중앙을 맞춰 줄 흐름에 자연스럽게 앉힌다.
+    // 좌우 thin space 로 글자와의 최소 간격을 확보(분할 시 공백이 trim 되는 것 보완).
+    return `\\,\\raisebox{\\dimexpr-0.5\\height+0.5ex\\relax}{${include}}\\,`;
+  }
+  function isInlineTextFigureIndex(i) {
+    const layout = layoutForIndex(i) || {};
+    return String(layout.position || '').toLowerCase() === 'inline-text';
+  }
+
+  // 본문 텍스트 경로 전용 마커 치환기. inline-text 그림은 sentinel 로,
+  // 그 외에는 기존 replaceFigureMarkers 와 동일하게 블록 LaTeX 으로 치환한다.
+  function replaceFigureMarkersTextPath(text) {
+    return text.replace(FIGURE_MARKER_RE, (_match, capturedItemId) => {
+      const trimmedId = capturedItemId ? String(capturedItemId).trim() : '';
+      const resolvedIdx = trimmedId ? itemIdToLocalIdx.get(trimmedId) : undefined;
+      let i;
+      if (Number.isInteger(resolvedIdx)) {
+        i = resolvedIdx;
+        figIdx += 1;
+      } else {
+        while (emittedFigIdxs.has(figIdx)) figIdx += 1;
+        i = figIdx;
+        figIdx += 1;
+      }
+      const alreadyEmitted = emittedFigIdxs.has(i);
+      emittedFigIdxs.add(i);
+      if (figIdxConsumedByGroup.has(i)) return '';
+      if (isInlineTextFigureIndex(i)) return inlineFigureSentinel(i);
+      const group = groupByStartFigIdx.get(i);
+      if (group && !alreadyEmitted) return renderFigureGroupLatex(group);
+      return renderFigureLatex(i);
+    });
+  }
+
+  // parseStemSegments 의 promotion 단계에서 inline-text 그림을 블록으로 승격하지 않도록
+  // 판단하는 probe. replaceFigureMarkersTextPath 와 동일한 순서로 figure index 를 해석한다.
+  let probeInlineFigIdx = 0;
+  const probeInlineEmitted = new Set();
+  function probeFigureMarkerDecision(token) {
+    const m = String(token || '').match(/\[\[PB_FIG_([^\]]+)\]\]/);
+    let i;
+    if (m) {
+      const id = String(m[1]).trim();
+      const resolved = itemIdToLocalIdx.get(id);
+      probeInlineFigIdx += 1;
+      if (!Number.isInteger(resolved)) return 'block';
+      i = resolved;
+    } else {
+      while (probeInlineEmitted.has(probeInlineFigIdx)) probeInlineFigIdx += 1;
+      i = probeInlineFigIdx;
+      probeInlineFigIdx += 1;
+    }
+    probeInlineEmitted.add(i);
+    return isInlineTextFigureIndex(i) ? 'inline' : 'block';
+  }
+
+  function resolveFigureIndexForSegment(sIdx, segText) {
+    const tokenMatch = String(segText || '').match(/\[\[PB_FIG_([^\]]+)\]\]/);
+    if (tokenMatch) {
+      const id = String(tokenMatch[1] || '').trim();
+      const resolved = itemIdToLocalIdx.get(id);
+      figIdx += 1;
+      if (Number.isInteger(resolved)) return resolved;
+    }
+    while (emittedFigIdxs.has(figIdx)) figIdx += 1;
+    const resolved = figIdx;
+    figIdx += 1;
+    return resolved;
+  }
+
+  function renderTextSegmentInlineLatex(seg) {
+    const lines = Array.isArray(seg?.lines) ? seg.lines : [];
+    const out = [];
+    let pendingEmpty = 0;
+    for (const rawLine of lines) {
+      const raw = String(rawLine || '');
+      if (SUBQ_MARKER_LINE_RE.test(raw)) {
+        if (out.length > 0) out.push('\\par');
+        pendingEmpty = 0;
+        continue;
+      }
+      const stripped = raw.replace(PARAGRAPH_MARKER_RE, '').trim();
+      if (!stripped) {
+        const matches = raw.match(PARAGRAPH_MARKER_RE);
+        pendingEmpty += matches ? matches.length : 1;
+        continue;
+      }
+      const subLines = raw.split(PARAGRAPH_MARKER_RE);
+      for (const subRaw of subLines) {
+        const sub = subRaw.trim();
+        if (!sub) {
+          pendingEmpty += 1;
+          continue;
+        }
+        if (out.length > 0 || pendingEmpty > 0) {
+          out.push('\\par');
+          if (pendingEmpty > 0) {
+            out.push(`\\vspace{${(0.4 * pendingEmpty).toFixed(2)}em}`);
+          }
+        }
+        pendingEmpty = 0;
+        // wrap(어울림) 본문 안에도 inline-text(글 중간) 그림이 섞여 있을 수 있다.
+        // 일반 본문 경로와 동일하게 [그림] 마커를 sentinel 로 치환한 뒤 resolver 로
+        // 글자 흐름 안에 끼워넣는다. (마커는 figIdx 를 순서대로 소비한다.)
+        const withFigs = replaceFigureMarkersTextPath(sub);
+        let rendered = renderStemTextLine(withFigs, equations, '', {
+          inlineFigureResolver: (figI) => renderInlineTextFigureLatex(figI),
+        });
+        rendered = rendered.replace(
+          inlineFigureSplitRegex(),
+          (_m, n) => renderInlineTextFigureLatex(Number(n)),
+        );
+        if (rendered.trim()) out.push(rendered);
+      }
+    }
+    return out.join('\n');
+  }
+
+  function estimateTextWrapLines(seg, contentWidthFrac = 0.55) {
+    const lines = Array.isArray(seg?.lines) ? seg.lines : [];
+    const charsPerLine = Math.max(10, Math.round(34 * Math.max(0.25, Math.min(0.85, contentWidthFrac))));
+    let count = 0;
+    for (const rawLine of lines) {
+      const raw = String(rawLine || '');
+      if (SUBQ_MARKER_LINE_RE.test(raw)) continue;
+      const stripped = raw.replace(PARAGRAPH_MARKER_RE, '').trim();
+      if (!stripped) {
+        count += 1;
+        continue;
+      }
+      const parts = raw.split(PARAGRAPH_MARKER_RE).map((v) => v.trim()).filter(Boolean);
+      for (const part of parts) {
+        const plain = part
+          .replace(/\[\[PB_FIG_[^\]]+\]\]/g, '')
+          .replace(/\[(?:그림|도형|도표|표)\]/g, '')
+          .replace(/\\[a-zA-Z]+(?:\{[^}]*\})?/g, 'x')
+          .trim();
+        count += Math.max(1, Math.ceil(Array.from(plain).length / charsPerLine));
+      }
+    }
+    return Math.max(1, count);
+  }
+
+  function renderLegacyInlineFigureWithTextLatex(i, textSeg, position, preRenderedText = null) {
+    const expr = figureIncludeExpr(i);
+    if (!expr) return '';
+    const text = (preRenderedText != null ? preRenderedText : renderTextSegmentInlineLatex(textSeg)).trim();
+    if (!text) return renderFigureLatex(i);
+    const gap = '0.90em';
+    const figWidth = expr.widthExpr;
+    const textWidth = `\\dimexpr\\linewidth-${figWidth}-${gap}\\relax`;
+    const figBox = `\\begin{minipage}[t]{${figWidth}}\\vspace{0pt}\\noindent ${expr.include}\\end{minipage}`;
+    const textBox = `\\begin{minipage}[t]{${textWidth}}\\vspace{0pt}\\noindent ${text}\\end{minipage}`;
+    if (position === 'inline-right') {
+      return `\\par\\noindent${textBox}\\hspace{${gap}}${figBox}\\par\n`;
+    }
+    return `\\par\\noindent${figBox}\\hspace{${gap}}${textBox}\\par\n`;
+  }
+
+  function renderInlineFigureWithTextLatex(i, textSeg, position, preRenderedText = null) {
+    if (useLegacyInlineWrapMode()) {
+      return renderLegacyInlineFigureWithTextLatex(i, textSeg, position, preRenderedText);
+    }
+    const expr = figureIncludeExpr(i);
+    if (!expr) return '';
+    const text = (preRenderedText != null ? preRenderedText : renderTextSegmentInlineLatex(textSeg)).trim();
+    if (!text) return renderFigureLatex(i);
+    const layout = layoutForIndex(i) || {};
+    const offsetX = safeFigureOffsetX(layout);
+    const side = position === 'inline-right' ? 'r' : 'l';
+    const widthEm = Math.max(2, Math.min(50, Number(expr.widthEm) || 20));
+    const occupiedWidthEm = inlineFigureOccupiedWidthEm(widthEm, offsetX);
+    const occupiedWidthExpr = `${occupiedWidthEm.toFixed(2)}em`;
+    const figureWrapGapEm = 0.00;
+    const objectFrac = Math.max(0.2, Math.min(0.70, (occupiedWidthEm + figureWrapGapEm) / 42));
+    const textLines = estimateTextWrapLines(textSeg, 1 - objectFrac);
+    // offsetX moves inline figures toward the text column. Reserve the moved
+    // visual footprint, then place the image against the inner edge.
+    const objectAlign = position === 'inline-right' ? 'l' : 'r';
+    const object = `\\makebox[\\linewidth][${objectAlign}]{${expr.include}}`;
+    const fixedWrapLines = estimateFigureWrapLineCount(i, widthEm);
+    const beginMacro = fixedWrapLines > 0
+      ? `\\YggMeasuredWrapBeginFixed{${side}}{${occupiedWidthExpr}}{${object}}{${figureWrapGapEm.toFixed(2)}em}{${fixedWrapLines}}`
+      : `\\YggMeasuredWrapBegin{${side}}{${occupiedWidthExpr}}{${object}}{${figureWrapGapEm.toFixed(2)}em}`;
+    return [
+      beginMacro,
+      `\\noindent ${text}`,
+      `\\YggMeasuredWrapEnd{${textLines}}`,
+    ].join('\n') + '\n';
+  }
+
+  function renderLegacyInlineTableWithTextLatex(rows, scale, layout, textSeg, position) {
+    if (!Array.isArray(rows) || rows.length === 0) return '';
+    const text = renderTextSegmentInlineLatex(textSeg).trim();
+    if (!text) return renderTableLatex(rows, equations, scale, stemSizePt, layout);
+    const rawTableWidthFrac = tableWidthFraction(rows, scale);
+    const tableWidthFrac = Math.max(0.24, Math.min(0.52, rawTableWidthFrac || 0.42));
+    const tableWidth = `${tableWidthFrac.toFixed(2)}\\linewidth`;
+    const gap = '0.90em';
+    const textWidth = `\\dimexpr\\linewidth-${tableWidth}-${gap}\\relax`;
+    const inlineTableLayout = {
+      ...(layout || {}),
+      position: 'below-stem',
+      anchor: 'center',
+    };
+    const table = renderTableLatex(
+      rows,
+      equations,
+      scale,
+      stemSizePt,
+      inlineTableLayout,
+      { forceWidthFrac: 1.0, omitOuterPar: true },
+    ).trim();
+    if (!table) return '';
+    const tableBox = `\\begin{minipage}[t]{${tableWidth}}\\vspace{0pt}${table}\\end{minipage}`;
+    const textBox = `\\begin{minipage}[t]{${textWidth}}\\vspace{0pt}\\noindent ${text}\\end{minipage}`;
+    if (position === 'inline-right') {
+      return `\\par\\noindent${textBox}\\hspace{${gap}}${tableBox}\\par\n`;
+    }
+    return `\\par\\noindent${tableBox}\\hspace{${gap}}${textBox}\\par\n`;
+  }
+
+  function renderInlineTableWithTextLatex(rows, scale, layout, textSeg, position) {
+    if (useLegacyInlineWrapMode()) {
+      return renderLegacyInlineTableWithTextLatex(rows, scale, layout, textSeg, position);
+    }
+    if (!Array.isArray(rows) || rows.length === 0) return '';
+    const text = renderTextSegmentInlineLatex(textSeg).trim();
+    if (!text) return renderTableLatex(rows, equations, scale, stemSizePt, layout);
+    const rawTableWidthFrac = tableWidthFraction(rows, scale);
+    const tableWidthFrac = Math.max(0.24, Math.min(0.52, rawTableWidthFrac || 0.42));
+    const tableWidth = `${tableWidthFrac.toFixed(2)}\\linewidth`;
+    const inlineTableLayout = {
+      ...(layout || {}),
+      position: 'below-stem',
+      anchor: 'center',
+    };
+    const table = renderTableLatex(
+      rows,
+      equations,
+      scale,
+      stemSizePt,
+      inlineTableLayout,
+      { forceWidthFrac: 1.0, omitOuterPar: true },
+    ).trim();
+    if (!table) return '';
+    const side = position === 'inline-right' ? 'r' : 'l';
+    const textLines = estimateTextWrapLines(textSeg, 1 - tableWidthFrac);
+    return [
+      `\\YggMeasuredWrapBegin{${side}}{${tableWidth}}{${table}}{1.80em}`,
+      `\\noindent ${text}`,
+      `\\YggMeasuredWrapEnd{${textLines}}`,
+    ].join('\n') + '\n';
+  }
+
+  // 그룹(가로 배치) 전체를 한 줄 minipage 묶음으로 방출.
+  // 각 멤버의 widthEm 을 그대로 존중해서 서로 다른 크기도 한 줄에 배치 가능.
+  function renderFigureGroupLatex(group) {
+    const gap = Number.isFinite(group?.gap) ? group.gap : 0.5;
+    const pieces = [];
+    for (let k = 0; k < group.members.length; k += 1) {
+      const i = group.members[k];
+      const expr = figureIncludeExpr(i);
+      if (!expr) continue;
+      if (pieces.length > 0) {
+        pieces.push(`\\hspace{${gap.toFixed(2)}em}`);
+      }
+      pieces.push(
+        `\\begin{minipage}[c]{${expr.widthExpr}}\\centering ${expr.include}\\end{minipage}`,
+      );
+    }
+    if (pieces.length === 0) return '';
+    // 한 줄 \hbox 안에서 hfill 로 수평 중앙 정렬.
+    return `\\par\\noindent\\hbox to \\linewidth{\\hfill${pieces.join('%\n')}\\hfill\\null}\\par\n`;
+  }
+
+  function renderImageChoicesLatex(figureOffset = 0) {
+    const offset = Number.isInteger(figureOffset) && figureOffset > 0 ? figureOffset : 0;
+    if (!Array.isArray(choices) || choices.length !== 5 || figurePaths.length - offset <= 0) return '';
+    const meta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+    const rowsPref = String(meta.image_choice_layout?.rows || '').trim();
+    const rowCount = rowsPref === '3' ? 3 : 2;
+    const columnCount = rowCount === 3 ? 2 : 3;
+    const groups = rowCount === 3
+      ? [[0, 1], [2, 3], [4]]
+      : [[0, 1, 2], [3, 4]];
+    // 선지별 크기: figure_layout 의 widthEm(매니저앱 "선지 크기" 슬라이더)을 읽어
+    //   기본폭(0.84/0.78\linewidth)에 비례 스케일로 반영한다. 기본 widthEm(15.5)을
+    //   scale 1.0 으로 보고, 0.35~1.0 범위로 제한한다.
+    const choiceWidthScale = (choicePos) => {
+      const key = `idx:${choicePos + offset + 1}`;
+      const item = Array.isArray(layoutItems)
+        ? layoutItems.find((it) => it && it.assetKey === key)
+        : null;
+      const w = item && Number.isFinite(Number(item.widthEm)) ? Number(item.widthEm) : null;
+      if (!w) return 1.0;
+      return Math.max(0.35, Math.min(1.0, w / 15.5));
+    };
+    const lines = ['{\\setstretch{1.25}\\parskip=0pt'];
+    for (const row of groups) {
+      const cellWidth = rowCount === 3 ? 0.47 : 0.31;
+      const baseImgFrac = rowCount === 3 ? 0.84 : 0.78;
+      const cells = Array.from({ length: columnCount }, (_, pos) => {
+        const idx = row[pos];
+        if (!Number.isInteger(idx)) {
+          return `\\begin{minipage}[t]{${cellWidth.toFixed(2)}\\linewidth}\\strut\\end{minipage}`;
+        }
+        const p = figurePaths[idx + offset];
+        if (!p) return '';
+        const normalized = String(p).replace(/\\/g, '/');
+        const label = typeof choices[idx] === 'string'
+          ? (CIRCLED_DIGITS[idx] || String(idx + 1))
+          : (String(choices[idx]?.label || '').trim() || CIRCLED_DIGITS[idx] || String(idx + 1));
+        const imgWidth = `${(baseImgFrac * choiceWidthScale(idx)).toFixed(3)}\\linewidth`;
+        const include = `\\includegraphics[width=${imgWidth},keepaspectratio]{${normalized}}`;
+        return [
+          `\\begin{minipage}[t]{${cellWidth.toFixed(2)}\\linewidth}`,
+          `\\noindent ${escapeLatexText(label)}\\enspace`,
+          `\\raisebox{\\dimexpr\\ht\\strutbox-\\height-0.55em\\relax}{${include}}`,
+          '\\end{minipage}',
+        ].join('');
+      }).filter(Boolean);
+      if (cells.length > 0) {
+        lines.push(`\\noindent\\hbox to \\linewidth{${cells.join('\\hfill')}\\hfill\\null}\\par`);
+        lines.push('\\vspace{0.25\\baselineskip}');
+      }
+    }
+    lines.push('}');
+    return lines.join('\n');
+  }
+
+  function replaceFigureMarkers(text) {
+    return text.replace(FIGURE_MARKER_RE, (_match, capturedItemId) => {
+      // capturedItemId 가 값이면 [[PB_FIG_<id>]] 토큰, null 이면 plain [그림] 마커.
+      //   토큰 경로: itemId → local idx 직접 해결. figIdx 는 마커 위치 카운터로만 소비.
+      //   plain 경로: 아직 방출되지 않은 figIdx 를 찾아 1개 소비.
+      const trimmedId = capturedItemId ? String(capturedItemId).trim() : '';
+      const resolvedIdx = trimmedId ? itemIdToLocalIdx.get(trimmedId) : undefined;
+
+      let i;
+      if (Number.isInteger(resolvedIdx)) {
+        i = resolvedIdx;
+        // 마커 위치 카운터(figIdx)는 "stem 상 마커 순서" 를 대변한다.
+        //   그룹/gap 로직이 이 카운터에 의존하므로 매 마커마다 1씩 증가.
+        figIdx += 1;
+      } else {
+        // 이미 token 경로로 먼저 방출된 idx 는 건너뛰어 중복 방지.
+        while (emittedFigIdxs.has(figIdx)) figIdx += 1;
+        i = figIdx;
+        figIdx += 1;
+      }
+
+      // 이미 이 idx 를 한 번 방출한 경우(같은 itemId 를 가진 두 번째 토큰 등) — 그대로 다시 방출.
+      //   단, 그룹 처리는 첫 번째 한 번만.
+      const alreadyEmitted = emittedFigIdxs.has(i);
+      emittedFigIdxs.add(i);
+
+      if (figIdxConsumedByGroup.has(i)) return '';
+      const group = groupByStartFigIdx.get(i);
+      if (group && !alreadyEmitted) return renderFigureGroupLatex(group);
+      return renderFigureLatex(i);
+    });
+  }
+
+  const parts = [];
+
+  parts.push('\\begingroup');
+  const questionFontSizePt = Math.max(7, Number(stemSizePt) || 11);
+  const questionLeadPt = Math.max(questionFontSizePt * 1.18, questionFontSizePt + 1).toFixed(2);
+  parts.push(`\\fontsize{${questionFontSizePt.toFixed(2)}pt}{${questionLeadPt}pt}\\selectfont`);
+  // minipage/multicols 내부에서도 자간이 늘어나지 않도록 raggedright 의 파라미터를 명시.
+  parts.push('\\rightskip=0pt plus 1fil\\relax');
+  parts.push('\\parfillskip=0pt plus 1fil\\relax');
+  parts.push('\\parindent=0pt');
+  parts.push('\\tolerance=9999\\emergencystretch=0pt');
+  parts.push(showQuestionNumber && !numberAbove ? '\\leftskip=1em' : '\\leftskip=0pt');
+
+  // ─── (주의) 라벨 상단 padding 을 `\vspace*{Npt}` 로 구현하는 것은 불가 ───
+  // 실측 결과: minipage[t][h][t] 의 vlist 첫 item 으로 `\vspace*` 를 넣으면
+  //   \vspace* 명령 존재 자체(값이 0pt 이든 5pt 이든 무관)가 vtop baseline 재계산을
+  //   트리거해 약 15pt 의 **상수** 수직 이동을 유발한다.
+  //   - \vspace*{0pt} → labelbox yMin +15.4pt
+  //   - \vspace*{5pt} → labelbox yMin +20.4pt  ( = 상수 15.4pt + 선형 5pt )
+  // 따라서 "정확히 Npt 만 추가" 하는 수단으로 사용할 수 없어 기능을 제거한다.
+  // 상단 여백을 조정하려면 overlay 의 제목페이지 VRuleStartY 오프셋(현재 28pt) 을 조정하거나
+  // `\headheight` / `\headsep` 을 바꾸는 방식(간격 1:1 선형)이 권장된다.
+  if (topPadPt > 0) {
+    // 현재는 noop. 호출부 호환성을 위해 인자는 보존하되 아무 LaTeX 도 내지 않는다.
+  }
+
+  // ─── sectionLabel 라인 & 짝슬롯 첫-표시-라인 동기화 ───
+  //
+  // 목표:
+  //   - 라벨이 있는 slot 의 "라벨 박스" 가 라벨이 없는 짝 slot 의 "문항번호 라인" 과
+  //     수직 좌표상 정확히 같은 줄에 놓이게 한다.
+  //
+  // 구조:
+  //   - 양쪽 slot 모두 minipage [t] 에서 시작. [t] 는 "첫 hbox 의 baseline" 을 외부 baseline
+  //     과 일치시키므로, 첫 hbox 의 ht/dp 가 같으면 top edge 도 같아진다.
+  //   - label 있는 slot : 첫 hbox = 라벨 박스 (fbox + 내부 컨텐츠)
+  //     label 없는 slot : 첫 hbox = \vphantom{<라벨박스>} + \textbf{N.}... 
+  //       → \vphantom 이 라벨 박스의 ht/dp 를 인자로부터 복사해 첫 줄의 ht/dp 를 라벨박스와
+  //         동일하게 만든다.
+  //
+  // 중요(회피한 함정):
+  //   - 과거 `\vspace*{5pt}\par` 를 라벨 앞에 넣으면 [t] minipage 의 "첫 줄 baseline = 외부
+  //     baseline" 규칙이 깨져 좌측 slot 이 통째로 아래로 밀렸다 (측정 ~19pt). 따라서 상단
+  //     vspace 는 제거. 상단 여백은 페이지 헤더 아래 공통 vspace 로 이미 확보됨.
+  //   - \vphantom 인자는 "라벨 박스" 단독으로 둔다. 긴 stem 본문까지 포함시키면 hbox 내
+  //     overfull 경고가 발생하고 일부 xetex 패턴에서 ht 전달이 불안정할 수 있다.
+  //   - 라벨 박스 뒤에는 라벨-번호 시각적 간격을 위해 \vspace{10pt} 유지 (번호 라인만 내려감,
+  //     라벨 자체의 top edge 는 그대로).
+  const firstLineStrut = pairStrutMacro || '';
+  const safePairAnchorId = String(pairAnchorId || '').replace(/[^A-Za-z0-9_-]/g, '');
+  const safePairAnchorOffsetPt = Math.max(
+    0,
+    Math.min(48, Number.isFinite(Number(pairAnchorYOffsetPt)) ? Number(pairAnchorYOffsetPt) : 0),
+  );
+  const pairAnchorOffsetTex = safePairAnchorOffsetPt > 0
+    ? `\\YggPairAnchorOffset{${safePairAnchorOffsetPt.toFixed(3)}}`
+    : '';
+  const pairAnchorTex = pairAnchorMeasure && safePairAnchorId
+    ? `\\YggPairAnchor{${safePairAnchorId}}`
+    : '';
+  const pairAnchorFirstOffsetTex = sectionLabel ? pairAnchorOffsetTex : '';
+  const pairAnchorNumberOffsetTex = sectionLabel ? '' : pairAnchorOffsetTex;
+  const pairAnchorLabelTex = sectionLabel ? pairAnchorTex : '';
+  const pairAnchorNumberTex = sectionLabel ? '' : pairAnchorTex;
+  if (sectionLabel) {
+    const spaced = Array.from(String(sectionLabel)).map((c) => escapeLatexText(c)).join('\\,');
+    // 10% 확대: 폰트 13.2pt(약 \large 의 1.1배), fboxsep 4.4pt, 좌우 \hspace 13.2pt, fboxrule 0.55pt.
+    // \hspace{-1em} 으로 leftskip 바깥으로 빼서 slot minipage 왼쪽 경계에 딱 붙임.
+    // 사용자 요청 22차: 라벨박스 내부 '5지선다형' 같은 텍스트에서 '5' 만 Latin instance
+    //   로 분기되는 이질감을 제거하기 위해 fbox 내부 전체를 `\YggWithUnifiedDigits` 로
+    //   감싼다. 래퍼는 지역 scope 에서만 charclass 를 바꾸고 원복하므로 본문 미영향.
+    //   (아래 buildLabelProbe 도 동일하게 감싸 ht/dp 계산이 실제 렌더와 1:1 일치하도록 함.)
+    const labelBoxInner = '{\\setlength{\\fboxrule}{0.55pt}\\setlength{\\fboxsep}{4.4pt}'
+      + '\\fbox{\\YggWithUnifiedDigits{\\YggTopLabel\\hspace{13.2pt}\\fontsize{13.2pt}{15.84pt}\\selectfont '
+      + spaced
+      + '\\hspace{13.2pt}}}}';
+    // labelBox 를 \raisebox 로 감싸 line ht 를 조절한다.
+    //   - 사용자 요청 20차 (초안): 가로 구분선-라벨박스 상단 간격을 30% 축소.
+    //     기존(raise=0pt, strut +5pt) 기준 gap ≈ 19pt (divider y = body_top-14pt,
+    //     labelBox visible top ≈ body_top+5pt).
+    //   - 사용자 요청 21차 (수정본):
+    //       ① gap 을 기존 13pt → 11.7pt (10% 축소) 만 조정.
+    //       ② 라벨박스 text baseline 과 짝슬롯 qNum baseline 이 수평 유지.
+    //     구현: `\raisebox{0pt}[\dimexpr\height-2.3pt\relax][\depth]` 로 **baseline 은
+    //     그대로 두고 reported ht 만 2.3pt 축소** 한다. (과거 raise=7.3pt 방식은 baseline
+    //     자체가 이동해 qNum 과의 수평이 깨지는 부작용이 있어 철회)
+    //     → 짝 slot strut 에도 동일한 2.3pt 축소 적용 → line ht = a - 2.3pt, 양쪽 공통
+    //       baseline 유지 → labelBox ink top = body_top - 2.3pt → gap = 14 - 2.3 = 11.7pt ✓
+    //   - 라벨박스 ↔ 문항번호 간격 (\vspace) 은 10pt → 7pt (30% 축소) 유지.
+    const labelBox = `\\raisebox{0pt}[\\dimexpr\\height-2.3pt\\relax][\\depth]{${labelBoxInner}}`;
+    parts.push(
+      `${pairAnchorFirstOffsetTex}\\noindent\\hspace{-1em}${pairAnchorLabelTex}${labelBox}\\par`,
+      '\\vspace{7pt}',
+    );
+  }
+
+  if (numberAbove && qNumDisplay) {
+    parts.push(
+      `${pairAnchorNumberOffsetTex}\\noindent${pairAnchorNumberTex}{\\fontsize{${aboveNumberFontPt}pt}{${aboveNumberLeadPt}pt}\\selectfont\\bfseries ${escapeLatexText(String(qNumDisplay))}}\\par\\nobreak\\vspace{0.2pt}`,
+    );
+  } else if (showQuestionNumber && qNum) {
+    // 라벨이 있으면 문항번호는 "두 번째 라인" → 이미 라벨 박스가 라인 ht 결정.
+    // 라벨이 없으면 문항번호 라인이 "첫 표시 라인" → firstLineStrut(짝 slot 라벨박스 \vphantom)
+    // 을 여기서 소비해 라벨박스와 동일 ht 를 가지도록 한다.
+    const strut = sectionLabel ? '' : firstLineStrut;
+    const inlineNumberTex = inlineQuestionNumberLatex(qNumDisplay, {
+      stemSizePt: questionFontSizePt,
+      inlineNumberFontPtOverride,
+    });
+    parts.push(
+      `${pairAnchorNumberOffsetTex}\\noindent\\hspace{-1em}${pairAnchorNumberTex}${strut}${inlineNumberTex}\\enspace`,
+    );
+  } else if (!sectionLabel && firstLineStrut) {
+    parts.push(`${pairAnchorNumberOffsetTex}\\noindent${pairAnchorNumberTex}${firstLineStrut}`);
+  }
+
+  // 점수 표기는 더 이상 문항번호 뒤에 두지 않고 "stem 의 마지막 라인 끝" 에 붙인다.
+  // - 세트형(meta.score_parts 있음) : 각 (N) 소문항의 마지막 텍스트 파트 끝에 해당 하위문항 배점.
+  // - 단문항                          : stem 마지막 텍스트 파트 끝에 총점(=resolveQuestionScore).
+  // 아래에서 텍스트 파트를 push 할 때마다 partsMeta 에 { subQ } 를 함께 기록해
+  // 후처리로 suffix 를 덧붙인다.
+  const setSubScores = includeQuestionScore ? resolveSetSubScores(question) : null;
+  const singleScoreText = includeQuestionScore && !setSubScores
+    ? formatQuestionScore(resolveQuestionScore(question, questionScoreByQuestionId || {}))
+    : '';
+  // parts 인덱스 → { subQ } 메타. subQ: 0 = 본문/비세트, 1..N = 해당 소문항 구간의 텍스트.
+  const partsMeta = new Map();
+  let currentSubQ = 0;
+
+  const segments = parseStemSegments(stem, stemLineAlignsResolved, {
+    onFigureMarker: probeFigureMarkerDecision,
+  });
+
+  // 조건제시박스(deco)/보기박스(bogi) 2단 배치 옵션. 매니저앱 토글이 meta 에 저장.
+  const boxColMeta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+  const decoBoxColumns = Number(boxColMeta.deco_box_columns) === 2 ? 2 : 1;
+  const bogiBoxColumns =
+    Number(boxColMeta.bogi_box_columns) === 2 || Number(boxColMeta.figure_layout?.bogiColumns) === 2 ? 2 : 1;
+
+  // 문항 내 표 등장 순서 카운터 (meta.table_scales 키: struct:N / raw:N 와 대응).
+  let structTableIdx = 0;
+  let rawTableIdx = 0;
+
+  // 콘텐츠 블록 전환 간격.
+  // - BLOCK_GAP (6pt): 표 ↔ text, 그리고 5지선다 앞.
+  // - BOX_GAP (보기/조건/데코 박스 위·아래 공통): 0.75\baselineskip.
+  //     한글 본문은 \setstretch{1.7} 이므로 한 줄 공간 안에서 "실제 여백(leading)"은 약 0.7\baselineskip.
+  //     180% 규칙을 그대로 적용하면 시각적으로 과도 → 0.75\baselineskip 에서 잘라 블록 위아래 여백이
+  //     본문 한 줄 분 정도가 되도록 설정. "박스는 위아래 여백 일치" 원칙 적용.
+  // - TABLE_GAP_TOP / FIG_GAP_TOP : 블록 위쪽 여백. 본문 descender 가 작아 명시적 보강 필요.
+  // - TABLE_GAP_BOTTOM / FIG_GAP_BOTTOM : 0pt. 5지선다 첫 줄 ascender 가 자연 여백 제공.
+  // \par 를 앞에 두어 현재 paragraph 를 강제 종료 → vspace 가 vertical mode 에서 동작.
+  const BLOCK_GAP = '\\par\\vspace{6pt}';
+  const BOX_GAP = '\\par\\vspace{0.75\\baselineskip}';
+  // 그림·표 모두 위/아래 비대칭.
+  // - "위" (본문 → 블록): 본문 descender 가 작아 자연 여백이 거의 없음 → 0.5\baselineskip 보강.
+  // - "아래" (블록 → 5지선다): 5지선다(\setstretch{1.7}) 첫 줄의 자연 ascender 가 이미
+  //   충분한 여백을 제공함 → 0pt.
+  const TABLE_GAP_TOP = '\\par\\vspace{0.78\\baselineskip}';
+  // 표 아래는 \hline 이 paragraph 의 물리적 바닥 → 그림 bitmap 의 여분 공간이 없음.
+  // 시각적으로 그림과 비슷한 여백이 되도록 5pt 보정.
+  const TABLE_GAP_BOTTOM = '\\par\\vspace{10pt}';
+  const FIG_GAP_TOP = '\\par\\vspace{0.5\\baselineskip}';
+  // 그림 아래는 5지선다 ascender 덕분에 자연 여백이 있지만, 시각 보강으로 3pt 추가.
+  const FIG_GAP_BOTTOM = '\\par\\vspace{3pt}';
+  const isBoxType = (t) => t === 'bogi' || t === 'deco';
+  const isFigureType = (t) => t === 'figure';
+  const isTableType = (t) => t === 'table' || t === 'raw_tabular';
+  const isFigOrTableType = (t) => isFigureType(t) || isTableType(t);
+  const isBigBlockType = (t) => isBoxType(t) || isFigOrTableType(t);
+  const isSelfGappedType = (t) => t === 'display_math_block';
+  // 블록의 "앞" (= 해당 블록 앞에 붙이는 여백) 과 "뒤" (= 해당 블록 뒤에 붙이는 여백) 분리.
+  const gapBefore = (t) => {
+    if (isFigureType(t)) return FIG_GAP_TOP;
+    if (isTableType(t)) return TABLE_GAP_TOP;
+    return BOX_GAP;
+  };
+  const gapAfter = (t) => {
+    if (isFigureType(t)) return FIG_GAP_BOTTOM;
+    if (isTableType(t)) return TABLE_GAP_BOTTOM;
+    return BOX_GAP;
+  };
+  const gapRank = (g) => {
+    if (g === TABLE_GAP_TOP) return 5;
+    if (g === BOX_GAP) return 4;
+    if (g === FIG_GAP_TOP) return 3;
+    if (g === TABLE_GAP_BOTTOM) return 2;
+    if (g === FIG_GAP_BOTTOM) return 1;
+    return 0;
+  };
+  const maxGap = (a, b) => (gapRank(a) >= gapRank(b) ? a : b);
+
+  // figure segment 가 실제로 본체를 방출할지 사전 판단.
+  //   - figIdxConsumedByGroup: 그룹의 2번째 이후 멤버는 본체 렌더 생략 → gap 도 생략해야 함.
+  //   - segmentWillEmit: sIdx 기준 해당 seg 가 무언가 push 하게 될지 예측.
+  //   이 시점에서 figIdx 는 "지금까지 소비한 마커 수". figure seg 하나 = 마커 하나 소비.
+  //   앞 segment 들이 지금까지 소비할 마커 수를 누적 카운트해 정확히 어떤 figIdx 에 닿는지 계산.
+  const figMarkerCountUpTo = (upto) => {
+    let n = 0;
+    for (let i = 0; i < upto; i += 1) {
+      const s = segments[i];
+      if (!s) continue;
+      if (s.type === 'figure') {
+        n += 1;
+      } else if (s.type === 'text' || s.type === 'bogi' || s.type === 'deco' || s.type === 'display_math_block') {
+        // 텍스트/박스 내부에도 마커가 남아있을 수 있음 — parseStemSegments 는 text 만
+        // 승격하므로 text 안에는 사실상 더 없지만(분할됐음), bogi/deco 에는 남아있다.
+        // plain [그림]/[도형]/[도표] 와 [[PB_FIG_<id>]] 토큰 모두 동등하게 "마커 1개" 로 카운트.
+        const joined = (s.lines || []).join('\n');
+        const m = joined.match(/\[\[PB_FIG_[^\]]+\]\]|\[(?:그림|도형|도표)\]/g);
+        if (m) n += m.length;
+      }
+    }
+    return n;
+  };
+  // 현재 seg 가 renderFigureLatex/Group 을 실제로 방출할지 판정.
+  //   - consumed by group 의 2번째+ 멤버: 방출 안 함.
+  //   - [[PB_FIG_<id>]] 토큰: itemId 로 asset 해결 가능하면 방출 함.
+  //   - plain [그림] 마커: positional figIdx 가 figurePaths 범위 안이면 방출 함.
+  const figureSegWillEmit = (sIdx) => {
+    const s = segments[sIdx];
+    if (!s || s.type !== 'figure') return false;
+    const segText = (s.lines || []).join('\n');
+    const tokenMatch = segText.match(/\[\[PB_FIG_([^\]]+)\]\]/);
+    if (tokenMatch) {
+      const id = String(tokenMatch[1] || '').trim();
+      const resolved = itemIdToLocalIdx.get(id);
+      if (Number.isInteger(resolved)) {
+        if (figIdxConsumedByGroup.has(resolved)) return false;
+        return resolved < figurePaths.length;
+      }
+      // itemId 해결 실패 → positional 로 폴백. 아래 로직으로 합류.
+    }
+    const thisFigIdx = figMarkerCountUpTo(sIdx);
+    if (figIdxConsumedByGroup.has(thisFigIdx)) return false;
+    if (thisFigIdx >= figurePaths.length) return false;
+    return true;
+  };
+
+  let emittedStemTextLineAny = false;
+  for (let sIdx = 0; sIdx < segments.length; sIdx++) {
+    const seg = segments[sIdx];
+    const prev = segments[sIdx - 1];
+    const needsGap = prev
+      && !isSelfGappedType(prev.type)
+      && !isSelfGappedType(seg.type)
+      && (prev.type !== 'text' || seg.type !== 'text');
+    // figure seg 가 실제 렌더 생략될 예정이면, 앞쪽 gap 도 생략.
+    const segEmits = seg.type === 'figure' ? figureSegWillEmit(sIdx) : true;
+    parts.push(`% DBG seg#${sIdx} type=${seg.type} prev=${prev ? prev.type : 'NONE'} needsGap=${needsGap} segEmits=${segEmits} figIdx=${figIdx}`);
+    if (needsGap && segEmits) {
+      // 블록 전환 gap 선택 규칙:
+      //   - 양쪽 모두 Big block 이면 "prev 의 아래 gap" 과 "seg 의 위 gap" 중 더 큰 쪽.
+      //     예) 표(TABLE_GAP_TOP=0.78) ↔ 보기박스(BOX_GAP=0.75) → 0.78 (표 기준).
+      //   - 한쪽만 Big block 이면 그 쪽의 gap.
+      //   - 양쪽 다 Big block 이 아니면 BLOCK_GAP.
+      const prevIsBig = isBigBlockType(prev.type);
+      const segIsBig = isBigBlockType(seg.type);
+      let chosen;
+      if (prevIsBig && segIsBig) {
+        chosen = maxGap(gapAfter(prev.type), gapBefore(seg.type));
+      } else if (segIsBig) {
+        chosen = gapBefore(seg.type);
+      } else if (prevIsBig) {
+        chosen = gapAfter(prev.type);
+      } else {
+        chosen = BLOCK_GAP;
+      }
+      parts.push(`% DBG  → chosen=${chosen.replace(/\\/g, '\\\\')}`);
+      parts.push(chosen);
+    }
+
+    if (seg.type === 'text') {
+      // 세트형 [소문항N] 마커가 stem 에 이미 경계를 잡아놓은 경우에는
+      // 문장 중간 "(N)" splitAtSubQuestionMarkers 중복 분할을 스킵 → 본문 인용 오분할 방지.
+      const subQMarkerLines = seg.lines.filter((l) => SUBQ_MARKER_LINE_RE.test(String(l)));
+      const hasSubQMarker = subQMarkerLines.length > 0;
+      const nextSeg = segments[sIdx + 1];
+      // inline-left/right 그림 어울림(wrap):
+      //   세트형 [소문항N] 마커가 들어 있어도, 이 세그먼트가 "단일 소문항"이면
+      //   (앞 소문항/표가 별도 세그먼트로 끊겨 있는 경우) 그 소문항 본문과 그림을
+      //   wrap 하도록 허용한다. (예: 마지막 하위문항 + 오른쪽 좌표평면 어울림)
+      const figureWrapAllowed = subQMarkerLines.length <= 1;
+      if (figureWrapAllowed && nextSeg?.type === 'figure') {
+        const nextFigText = nextSeg.lines?.[0] || '[그림]';
+        const nextFigIdx = figMarkerCountUpTo(sIdx + 1);
+        const nextLayout = layoutForIndex(nextFigIdx) || {};
+        const nextPosition = String(nextLayout.position || '').trim();
+        if (
+          (nextPosition === 'inline-left' || nextPosition === 'inline-right')
+          && figureSegWillEmit(sIdx + 1)
+        ) {
+          // 단일 [소문항N] 세그먼트면, 앞 하위문항과의 세로 간격을 확보하고
+          //   소문항 컨텍스트(currentSubQ)를 갱신한 뒤 wrap 한다.
+          if (hasSubQMarker) {
+            if (currentSubQ > 0) parts.push('\\par\\vspace{0.50\\baselineskip}');
+            const subqM = String(subQMarkerLines[0]).match(/\[\s*소문항\s*(\d+)\s*\]/);
+            if (subqM) currentSubQ = Number(subqM[1]);
+          }
+          // 본문(seg)을 먼저 렌더해 그 안의 inline-text 그림 마커가 wrap 그림보다
+          // 먼저 figIdx 슬롯을 소비하도록 한다. (읽는 순서: 본문 마커 → wrap 그림)
+          const wrapText = renderTextSegmentInlineLatex(seg);
+          const i = resolveFigureIndexForSegment(sIdx + 1, nextFigText);
+          if (!figIdxConsumedByGroup.has(i)) {
+            emittedFigIdxs.add(i);
+            const renderedInline = renderInlineFigureWithTextLatex(
+              i,
+              seg,
+              nextPosition,
+              wrapText,
+            );
+            if (renderedInline && renderedInline.trim()) {
+              parts.push(renderedInline);
+              emittedStemTextLineAny = true;
+              sIdx += 1;
+              continue;
+            }
+          }
+        }
+      }
+      if (!hasSubQMarker && (nextSeg?.type === 'table' || nextSeg?.type === 'raw_tabular')) {
+        const tableType = nextSeg.type === 'table' ? 'struct' : 'raw';
+        const nextTableIndex = tableType === 'struct' ? structTableIdx + 1 : rawTableIdx + 1;
+        const layout = resolveTableLayout(question, tableType, nextTableIndex);
+        const position = String(layout.position || '').trim();
+        if (position === 'inline-left' || position === 'inline-right') {
+          let rows = [];
+          let scale = null;
+          if (tableType === 'struct') {
+            rows = parseTableLines(nextSeg.lines);
+            scale = resolveTableScale(question, 'struct', nextTableIndex);
+          } else {
+            const raw = nextSeg.lines.join('\n');
+            rows = parseRawTabularToRows(autoWrapTabularCells(raw));
+            scale = resolveTableScale(question, 'raw', nextTableIndex);
+          }
+          const renderedInline = renderInlineTableWithTextLatex(
+            rows,
+            scale,
+            layout,
+            seg,
+            position,
+          );
+          if (renderedInline && renderedInline.trim()) {
+            if (tableType === 'struct') {
+              structTableIdx += 1;
+            } else {
+              rawTableIdx += 1;
+            }
+            parts.push(renderedInline);
+            emittedStemTextLineAny = true;
+            sIdx += 1;
+            continue;
+          }
+        }
+      }
+      let subQEmittedAny = false;
+      const standaloneMathBlock = renderStandaloneMathEnvironmentBlock(seg.lines);
+      if (standaloneMathBlock) {
+        parts.push(standaloneMathBlock);
+        emittedStemTextLineAny = true;
+        continue;
+      }
+      // rawLine 간 누적된 "빈 줄 + 단독 [문단] 라인" 수. 다음 실제 콘텐츠/마커 앞에 수직 간격으로 반영.
+      let outerPendingEmpty = 0;
+      const segLineAligns = Array.isArray(seg.lineAligns) ? seg.lineAligns : [];
+      for (let rawIdx = 0; rawIdx < seg.lines.length; rawIdx += 1) {
+        const rawLine = seg.lines[rawIdx];
+        const rawLineAlign = normalizeLineAlignValue(segLineAligns[rawIdx]);
+        // [소문항N] 은 독립 라인이므로 여기에서 가로챔. 마커 자체는 출력하지 않고
+        // 마커 직전까지 누적된 [문단]/빈 줄 수를 수직 간격으로 반영한다.
+        //
+        // - 첫 마커(본문 → (1) 사이): outerPendingEmpty 만큼만 반영 → "본문 … 서술하시오."
+        //   뒤에 한 줄 띄우고 (1) 이 시작되도록.
+        // - 두 번째 이후 마커((1) → (2) 사이): outerPendingEmpty 반영 + 기본 0.5줄 추가.
+        if (SUBQ_MARKER_LINE_RE.test(String(rawLine))) {
+          const extra = subQEmittedAny ? 0.5 : 0.0;
+          const factor = extra + 0.4 * outerPendingEmpty;
+          if (factor > 0.0001) {
+            parts.push(`\\par\\vspace{${factor.toFixed(2)}\\baselineskip}`);
+          } else {
+            // 최소한 paragraph 종료만 해 두어 이후 (N) 라인이 별도 문단으로 시작되도록.
+            parts.push('\\par');
+          }
+          outerPendingEmpty = 0;
+          subQEmittedAny = true;
+          // [소문항N] 마커의 N 을 현재 소문항 인덱스로 세팅. 이후 push 되는 텍스트 파트가
+          // 이 소문항 그룹에 속한 것으로 기록되어 맨 뒤 텍스트에 [N점] suffix 가 붙는다.
+          const m = String(rawLine).match(/\[\s*소문항\s*(\d+)\s*\]/);
+          if (m) currentSubQ = Number(m[1]);
+          continue;
+        }
+        // 빈 라인 또는 단독 [문단] (ex. "[문단]", "[문단][문단]") → outerPendingEmpty 증가.
+        const rawStripped = String(rawLine || '').replace(PARAGRAPH_MARKER_RE, '').trim();
+        if (!rawStripped) {
+          // 해당 라인 내 [문단] 출현 횟수를 센다.
+          const paragraphMatches = String(rawLine || '').match(PARAGRAPH_MARKER_RE);
+          outerPendingEmpty += paragraphMatches ? paragraphMatches.length : 1;
+          continue;
+        }
+        const withFigs = replaceFigureMarkersTextPath(rawLine);
+        const trimmed = withFigs.trim();
+        if (!trimmed) {
+          outerPendingEmpty += 1;
+          continue;
+        }
+        const subLines = trimmed.split(PARAGRAPH_MARKER_RE);
+        // 연속된 [문단] 마커는 빈 subLine 들로 나타난다. 이를 누적 세어
+        // content 사이에 \vspace 로 반영한다 (세트형 (1)/(2) 사이 간격 등).
+        // 라인의 첫 콘텐츠 앞에는 outerPendingEmpty 를 선반영한다.
+        let pendingEmpty = outerPendingEmpty;
+        let emittedAny = false;
+        outerPendingEmpty = 0;
+        for (let i = 0; i < subLines.length; i++) {
+          const sub = subLines[i].trim();
+          if (!sub) {
+            pendingEmpty += 1;
+            continue;
+          }
+          // 한 sub 안에 "...(1)..." "...(2)..." 가 공백과 함께 섞여있는 경우(HWPX 추출에서
+          // [문단] 가 누락되는 케이스)에도, " (N) " 마커 위치에서 분할해 별도 paragraph 로 낸다.
+          // 단, 이미 [소문항N] 마커로 경계가 잡혀 있다면 본문 인용 오분할 방지를 위해 스킵.
+          const pieces = hasSubQMarker ? [sub] : splitAtSubQuestionMarkers(sub);
+          for (let p = 0; p < pieces.length; p += 1) {
+            const piece = pieces[p];
+            if (emittedAny) {
+              parts.push('\\par');
+              if (pendingEmpty > 0) {
+                parts.push(`\\vspace{${(0.4 * pendingEmpty).toFixed(2)}em}`);
+              }
+            } else if (pendingEmpty > 0) {
+              // 라인 앞쪽에 누적된 빈줄 → 이 라인의 첫 콘텐츠 앞에 반영.
+              parts.push(`\\par\\vspace{${(0.4 * pendingEmpty).toFixed(2)}em}`);
+            }
+            pendingEmpty = 0;
+            // extractor 가 [소문항N] 마커를 주입하지 않은 레거시 세트형 대응:
+            //   조각이 "(N)" 으로 시작하면 currentSubQ 를 해당 N 으로 갱신.
+            if (!hasSubQMarker) {
+              const leading = piece.match(/^\s*[（(]\s*(\d+)\s*[)）]/);
+              if (leading) currentSubQ = Number(leading[1]);
+            }
+            const explicitSubQLabel = piece.match(/^\s*[（(]\s*(\d+)\s*[)）]/);
+            const isExplicitSubQBodyLine =
+              hasSubQMarker
+              && currentSubQ > 0
+              && explicitSubQLabel
+              && Number(explicitSubQLabel[1]) === currentSubQ;
+            if (piece.includes(INLINE_FIG_SENTINEL_PREFIX)) {
+              // inline-text(글 중간) 그림: 라인 전체를 한 paragraph 로 렌더하되,
+              // 그림 sentinel 은 resolver 가 텍스트 모드 그대로 끼워넣는다.
+              let rendered = renderStemTextLine(piece, equations, '', {
+                allowTallMathTopPad: emittedStemTextLineAny,
+                inlineFigureResolver: (figI) => renderInlineTextFigureLatex(figI),
+              });
+              // 안전망: subQ/대화형 등 다른 경로를 탄 라인에 sentinel 이 남았으면 복원.
+              rendered = rendered.replace(
+                inlineFigureSplitRegex(),
+                (_m, n) => renderInlineTextFigureLatex(Number(n)),
+              );
+              if (rendered.trim()) {
+                const effectiveLineAlign = isExplicitSubQBodyLine ? 'left' : rawLineAlign;
+                if (effectiveLineAlign === 'center') {
+                  rendered = `\\begin{center}\n${rendered}\n\\end{center}`;
+                } else if (effectiveLineAlign === 'right') {
+                  rendered = `\\begin{flushright}\n${rendered}\n\\end{flushright}`;
+                }
+                parts.push(rendered);
+                emittedStemTextLineAny = true;
+                partsMeta.set(parts.length - 1, { subQ: currentSubQ });
+              }
+            } else if (/\\includegraphics/.test(piece)) {
+              parts.push(piece);
+            } else {
+              // JS 의 "첫 텍스트 조각" 은 TeX 조판 후의 시각적 첫 줄이 아니다.
+              // 큰 수식 패딩은 항상 실제 렌더에 남기고, 짝슬롯 정렬은 2-pass anchor
+              // 좌표가 TeX 의 실제 줄 배치를 측정해서 보정하게 둔다.
+              let rendered = renderStemTextLine(piece, equations, '', {
+                allowTallMathTopPad: emittedStemTextLineAny,
+              });
+              if (rendered.trim()) {
+                // 라인별 정렬값에 따라 center/right/justify 환경으로 감싼다.
+                //   - 원본 HWPX 문단 속성으로 center 가 기록되어 있거나,
+                //   - 사용자가 리뷰 UI 에서 `[문단:가운데]` 마커를 넣어 정규화된 경우,
+                //   두 경로 모두 seg.lineAligns 에 반영되어 여기로 흘러온다.
+                //   \begin{center} 환경은 앞뒤로 `\par` 를 추가하지 않아 본문 흐름을
+                //   유지하며, `\vspace`/outerPendingEmpty 기반 간격 계산과 독립적이다.
+                // 세트형 소문항 본문 `(N) ...` 은 HWPX 원본에서 우측 정렬 메타가 섞여
+                // 들어오는 사례가 있다. [소문항N] 마커로 경계가 확정된 경우 이 라인은
+                // 레이아웃용 소문항 텍스트이므로 기존 DB 메타와 무관하게 좌측 정렬한다.
+                const effectiveLineAlign = isExplicitSubQBodyLine ? 'left' : rawLineAlign;
+                if (effectiveLineAlign === 'center') {
+                  rendered = `\\begin{center}\n${rendered}\n\\end{center}`;
+                } else if (effectiveLineAlign === 'right') {
+                  rendered = `\\begin{flushright}\n${rendered}\n\\end{flushright}`;
+                }
+                parts.push(rendered);
+                emittedStemTextLineAny = true;
+                // 현재 파트가 속한 소문항 인덱스를 기록.
+                partsMeta.set(parts.length - 1, { subQ: currentSubQ });
+              }
+            }
+            emittedAny = true;
+          }
+        }
+      }
+    } else if (seg.type === 'display_math_block') {
+      parts.push(renderDisplayMathStemBlock(seg.lines, equations));
+    } else if (seg.type === 'bogi') {
+      parts.push(renderBogiBoxLatex(seg.lines, equations, replaceFigureMarkers, {
+        columns: bogiBoxColumns,
+      }));
+    } else if (seg.type === 'deco') {
+      parts.push(renderDecoBoxLatex(seg.lines, equations, replaceFigureMarkers, {
+        columns: decoBoxColumns,
+      }));
+    } else if (seg.type === 'table') {
+      structTableIdx += 1;
+      const scale = resolveTableScale(question, 'struct', structTableIdx);
+      const layout = resolveTableLayout(question, 'struct', structTableIdx);
+      const rows = parseTableLines(seg.lines);
+      const position = String(layout.position || '').trim();
+      const nextSeg = segments[sIdx + 1];
+      if (
+        (position === 'inline-left' || position === 'inline-right')
+        && nextSeg?.type === 'text'
+      ) {
+        const renderedInline = renderInlineTableWithTextLatex(
+          rows,
+          scale,
+          layout,
+          nextSeg,
+          position,
+        );
+        if (renderedInline && renderedInline.trim()) {
+          parts.push(renderedInline);
+          emittedStemTextLineAny = true;
+          sIdx += 1;
+          continue;
+        }
+      }
+      parts.push(renderTableLatex(rows, equations, scale, stemSizePt, layout));
+    } else if (seg.type === 'raw_tabular') {
+      // VLM 이 작성한 \begin{tabular}{...}...\end{tabular} 블록.
+      // 1) autoWrapTabularCells 로 각 셀을 수식/텍스트 모드로 감싸고
+      // 2) parseRawTabularToRows 로 struct 와 같은 rows 구조로 해체한 뒤
+      // 3) renderTableLatex 에 넘겨 struct 와 동일한 그리드 렌더 경로로 통일한다.
+      //
+      // 이렇게 하면 가로 스케일, 세로 스케일, 컬럼별 독립 너비, 셀 정가운데 정렬,
+      // 폰트 크기 보정까지 한 가지 메커니즘으로 일관되게 동작한다.
+      rawTableIdx += 1;
+      const raw = seg.lines.join('\n');
+      const patched = autoWrapTabularCells(raw);
+      const rows = parseRawTabularToRows(patched);
+      const scale = resolveTableScale(question, 'raw', rawTableIdx);
+      const layout = resolveTableLayout(question, 'raw', rawTableIdx);
+      const position = String(layout.position || '').trim();
+      const nextSeg = segments[sIdx + 1];
+      if (
+        rows.length > 0
+        && (position === 'inline-left' || position === 'inline-right')
+        && nextSeg?.type === 'text'
+      ) {
+        const renderedInline = renderInlineTableWithTextLatex(
+          rows,
+          scale,
+          layout,
+          nextSeg,
+          position,
+        );
+        if (renderedInline && renderedInline.trim()) {
+          parts.push(renderedInline);
+          emittedStemTextLineAny = true;
+          sIdx += 1;
+          continue;
+        }
+      }
+      if (rows.length === 0) {
+        // 해체 실패 — 원본을 그대로 중앙 정렬 출력 (fallback).
+        const align = layout.position === 'inline-right' || layout.anchor === 'right'
+          ? 'right'
+          : layout.position === 'inline-left' || layout.anchor === 'left'
+            ? 'left'
+            : 'center';
+        const offset = clampTableOffsetEm(layout.offsetXEm);
+        const shifted = offset === 0 ? patched : `\\hspace*{${offset.toFixed(2)}em}${patched}`;
+        if (align === 'right') {
+          parts.push(`\\par\\noindent\\hfill ${shifted}\\par`);
+        } else if (align === 'left') {
+          parts.push(`\\par\\noindent ${shifted}\\hfill\\null\\par`);
+        } else {
+          parts.push(`\\par\\noindent\\hfill ${shifted}\\hfill\\null\\par`);
+        }
+      } else {
+        parts.push(renderTableLatex(rows, equations, scale, stemSizePt, layout));
+      }
+    } else if (seg.type === 'figure') {
+      // parseStemSegments 후처리에서 본문 중간의 [그림] 마커를 별도 figure 세그먼트로 승격시킨다.
+      // seg.lines 는 ["[그림]"] 한 줄. replaceFigureMarkers 가 figIdx 를 순차 소비하면서
+      // renderFigureLatex / renderFigureGroupLatex 의 출력으로 치환한다.
+      //   - figIdxConsumedByGroup 에 포함된 마커(그룹의 2번째 이후 멤버)는 replaceFigureMarkers
+      //     가 빈 문자열을 반환 → 이 경우 현재 seg 에서는 아무것도 push 하지 않는다
+      //     (그룹 대표 figure seg 가 이미 본체를 방출했기 때문).
+      const segText = seg.lines[0] || '[그림]';
+      const inlineIdx = figMarkerCountUpTo(sIdx);
+      const inlineLayout = layoutForIndex(inlineIdx) || {};
+      const inlinePosition = String(inlineLayout.position || '').trim();
+      const nextSeg = segments[sIdx + 1];
+      if (
+        (inlinePosition === 'inline-left' || inlinePosition === 'inline-right')
+        && nextSeg?.type === 'text'
+        && figureSegWillEmit(sIdx)
+      ) {
+        const i = resolveFigureIndexForSegment(sIdx, segText);
+        if (!figIdxConsumedByGroup.has(i)) {
+          emittedFigIdxs.add(i);
+          const renderedInline = renderInlineFigureWithTextLatex(
+            i,
+            nextSeg,
+            inlinePosition,
+          );
+          if (renderedInline && renderedInline.trim()) {
+            parts.push(renderedInline);
+            sIdx += 1;
+            continue;
+          }
+        }
+      }
+      const rendered = replaceFigureMarkers(segText);
+      if (rendered && rendered.trim()) {
+        parts.push(rendered);
+      }
+    }
+  }
+
+  // 마지막으로 방출된 "Big block" 의 타입을 기억해두면, 뒤이어 오는 선택지/5지선다 앞 간격을
+  // 그 블록 타입에 맞는 gap (박스/그림·표) 으로 통일할 수 있다.
+  let trailingBigType =
+    segments.length > 0 && isBigBlockType(segments[segments.length - 1].type)
+      ? segments[segments.length - 1].type
+      : null;
+  parts.push(`% DBG after-stem: figIdx=${figIdx}/${figurePaths.length} trailingBigType=${trailingBigType}`);
+  // Trailing fallback: stem 마커 수가 figurePaths 개수보다 적어 누락된 figure 가 있으면 보충.
+  //   기존 로직은 figIdx(마커 카운터) 부터 순차 방출이었으나, token 경로에서 같은 itemId 를
+  //   반복 참조하거나 stem 마커가 순서를 뒤집는 케이스에서는 이 기준이 맞지 않는다.
+  //   따라서 실제로 "한 번도 방출되지 않은" local idx 만 순서대로 보충한다.
+  if (!isImageChoice && !isBlankChoiceQuestion(question) && emittedFigIdxs.size < figurePaths.length) {
+    for (let i = 0; i < figurePaths.length; i += 1) {
+      if (emittedFigIdxs.has(i)) continue;
+      if (figIdxConsumedByGroup.has(i)) continue;
+      const group = groupByStartFigIdx.get(i);
+      let rendered;
+      if (group) {
+        rendered = renderFigureGroupLatex(group);
+        // group members 전체를 한 번에 방출 표시.
+        for (const m of group.members) emittedFigIdxs.add(m);
+      } else {
+        rendered = renderFigureLatex(i);
+        emittedFigIdxs.add(i);
+      }
+      if (rendered && rendered.trim()) {
+        parts.push('% DBG trailing-fig push');
+        parts.push(FIG_GAP_TOP);
+        parts.push(rendered);
+        trailingBigType = 'figure';
+      }
+    }
+  }
+
+  // ─── 점수 suffix 부착 ───
+  // - 세트형(meta.score_parts 있음) : 각 소문항 그룹의 마지막 텍스트 파트 끝에 " [N점]".
+  // - 단문항                        : subQ === 0 그룹의 마지막 텍스트 파트 끝에 " [N점]".
+  //   (마지막 텍스트 파트가 없으면, 선택지/박스 뒤로 fallback 은 하지 않음.)
+  if (includeQuestionScore) {
+    // subQ → parts 의 마지막 인덱스 맵 구성.
+    const lastIdxBySubQ = new Map();
+    for (const [idx, meta] of partsMeta.entries()) {
+      lastIdxBySubQ.set(meta.subQ, idx);
+    }
+    const appendScoreSuffix = (partIdx, scoreText) => {
+      if (partIdx == null || partIdx < 0 || partIdx >= parts.length) return;
+      const cur = parts[partIdx];
+      if (typeof cur !== 'string' || cur.length === 0) return;
+      // "\ [N점]" : \ = 고정폭 공백(hbox 내에서도 유지). \enspace 는 단락 종료 전에는 줄바꿈 허용이라
+      // 한 줄 끝에서 점수가 다음 줄로 내려가 보일 수 있음 → \ 를 사용해 마지막 어절과 밀착.
+      const suffix = `\\ {\\small\\mbox{[${escapeLatexText(scoreText)}점]}}`;
+      // 세트형 소문항은 "(N) ..." 을 `{\setbox0=\hbox{...} ... \par}` 한 그룹으로 감싸 렌더한다.
+      // 이 경우 `\par}` 바깥에 suffix 를 붙이면 그룹이 이미 paragraph 를 종료한 뒤라
+      // 점수가 새 paragraph 로 떨어져 "줄바꿈된 상태"로 보이게 된다.
+      // → `\par}` 으로 끝나는 파트는 `\par` 직전(그룹 내부 본문 끝)에 suffix 를 삽입해
+      //   본문 마지막 어절과 같은 paragraph 에 포함시킨다.
+      //
+      // 사용자 요청 34차: 세트형 소문항 `(N) ...` 은 실제로 이중 래핑 구조를 가진다.
+      //   `renderStemTextLine` 의 출력 말미:
+      //     {\setstretch{...}... {\setbox0=\hbox{(N)\ }\hangindent=\wd0\hangafter=1
+      //                          \noindent\makebox[\wd0][l]{(N)\ }<본문>\par}\par}
+      //                                                                ^^^^^^^^^^
+      //                                                          inner \par} + outer \par}
+      //   단일 `\par}` 매칭으로는 OUTER 를 잡아 suffix 가 inner 그룹 **바깥** 에 들어가
+      //   → hangindent 가 풀린 새 paragraph 로 `[N점]` 이 떨어져 보이는 버그 발생.
+      //   해결: 이중 `\par}\par}` 를 우선 탐지해 inner \par 직전에 삽입.
+      const nestedParClose = /\\par\}\s*\\par\}\s*$/;
+      const hangingParClose = /\\par\}\s*$/;
+      if (nestedParClose.test(cur)) {
+        parts[partIdx] = cur.replace(nestedParClose, `${suffix}\\par}\\par}`);
+      } else if (hangingParClose.test(cur)) {
+        parts[partIdx] = cur.replace(hangingParClose, `${suffix}\\par}`);
+      } else {
+        parts[partIdx] = `${cur}${suffix}`;
+      }
+    };
+    if (setSubScores) {
+      // 세트형: 각 소문항별 점수 부착.
+      for (const [subKey, value] of setSubScores.entries()) {
+        const subNum = Number(subKey);
+        if (!Number.isFinite(subNum)) continue;
+        const partIdx = lastIdxBySubQ.get(subNum);
+        appendScoreSuffix(partIdx, formatQuestionScore(value));
+      }
+    } else if (singleScoreText) {
+      // 단문항: subQ===0 그룹의 마지막 텍스트에 총점.
+      // currentSubQ 가 한번도 증가하지 않은 경우 모든 텍스트는 subQ:0 그룹.
+      const partIdx = lastIdxBySubQ.get(0);
+      appendScoreSuffix(partIdx, singleScoreText);
+    }
+  }
+
+  if (choices.length > 0) {
+    // 5지선다 바로 위 블록이 그림/표/박스면 해당 블록 타입의 "아래" 여백(위 여백과 동일값) 적용.
+    const choiceGap = trailingBigType ? gapAfter(trailingBigType) : BLOCK_GAP;
+    parts.push(`% DBG choices-gap: trailingBigType=${trailingBigType} gap=${choiceGap.replace(/\\/g, '\\\\')}`);
+    parts.push(choiceGap);
+    parts.push(isBlankChoiceQuestion(question)
+      ? renderBlankChoicesLatex(question, choices, equations, {
+        figurePaths,
+      })
+      : (isImageChoice
+        ? renderImageChoicesLatex(imageChoiceStemFigureCount)
+        : renderChoicesLatex(choices, equations, layoutColumns)));
+  }
+
+  parts.push('\\par');
+  parts.push('\\endgroup');
+
+  return parts.join('\n');
+}
+
+/* ------------------------------------------------------------------ */
+/*  Single question (standalone, PNG)                                  */
+/* ------------------------------------------------------------------ */
+
+export function buildTexSource(question, options = {}) {
+  const {
+    fontFamily = 'Malgun Gothic',
+    fontBold = 'Malgun Gothic Bold',
+    stemSizePt = 12,
+    previewIndependentSetCommonStem = false,
+  } = options;
+
+  const lines = [
+    '\\documentclass[12pt,varwidth=16cm]{standalone}',
+    '\\usepackage{fontspec}',
+    '\\usepackage{amsmath,amssymb}',
+    '\\usepackage{array}',
+    '\\usepackage{kotex}',
+    // 어절 중간에서 줄바꿈 금지: 공백(어절 경계)에서만 개행.
+    '\\XeTeXlinebreaklocale ""',
+    '\\XeTeXlinebreakskip=0pt plus 0pt minus 0pt',
+    // 공백 폭을 절대 늘리지 않도록 tolerance/emergencystretch 를 0.
+    '\\tolerance=9999',
+    '\\emergencystretch=0pt',
+    // 인라인 수식 내부 binary op / relation 위치에서 자동 줄바꿈 차단.
+    '\\binoppenalty=10000',
+    '\\relpenalty=10000',
+    '\\usepackage{graphicx}',
+    '\\usepackage{wrapfig}',
+    // adjustbox: \includegraphics 에 'max width' 같은 확장 키 사용.
+    '\\usepackage[export]{adjustbox}',
+    '\\usepackage{xcolor}',
+    '\\usepackage[normalem]{ulem}',
+    '\\usepackage{enumitem}',
+    '\\usepackage{setspace}',
+    '\\usepackage[most]{tcolorbox}',
+    '\\newlength{\\tblcellwd}',
+    '\\newlength{\\tblcellht}',
+    ...tableColumnLengthLines(),
+    '\\newsavebox{\\YggChoiceMeasureBox}',
+    '\\newcount\\YggChoiceLayout',
+    ...measuredWrapMacroLines(),
+    '\\newcommand{\\mtemptybox}{\\ensuremath{\\mathord{\\mkern2mu\\vcenter{\\hbox{\\setlength{\\fboxsep}{0pt}\\framebox[0.92em][c]{\\rule{0pt}{0.92em}}}}\\mkern2mu}}}',
+    '\\newcommand{\\mtshapesquare}{\\ensuremath{\\mathord{\\mkern1mu\\vcenter{\\hbox{\\setlength{\\fboxsep}{0pt}\\framebox[0.88em][c]{\\rule{0pt}{0.88em}}}}\\mkern1mu}}}',
+    '\\newcommand{\\mtexponentemptybox}{\\vcenter{\\hbox{\\scriptsize\\setlength{\\fboxsep}{0pt}\\framebox[0.72em][c]{\\rule{0pt}{0.72em}}}}}',
+    '\\newcommand{\\mtsqrtpad}[1]{\\sqrt{\\vphantom{\\raisebox{0.10em}{$\\displaystyle #1$}}\\smash{\\lower0.16em\\hbox{$\\displaystyle #1$}}}\\mkern2mu}',
+    ...visualCenterMacroLines(),
+    ...visualLineTallMathPadMacroLines(),
+    '\\newcommand{\\mtparallel}{\\mathbin{\\smash{\\raisebox{0.06em}{$/\\mkern-2mu/$}}}}',
+    ...boxMathVisualCenterMacroLines(),
+    ...setBuilderMacroLines(),
+    '\\providecommand{\\questionnumber}[1]{\\textbf{#1}}',
+    '',
+    `\\setmainfont{${fontFamily}}[`,
+    `  BoldFont = ${fontBold},`,
+    ']',
+    `\\setmainhangulfont{${fontFamily}}[`,
+    `  BoldFont = ${fontBold},`,
+    ']',
+    '',
+    '\\pagestyle{empty}',
+    '\\setstretch{1.7}',
+    // em 기반 → 폰트 크기에 비례 스케일 (분수/큰 수식 포함 줄의 여유 간격도 비례).
+    '\\lineskiplimit=0.4em',
+    '\\lineskip=1.2em',
+    '\\spaceskip=1.2\\fontdimen2\\font plus 1.2\\fontdimen3\\font minus 1.2\\fontdimen4\\font',
+    '\\setlength{\\parindent}{0pt}',
+    '\\setlength{\\parskip}{0.4em}',
+    '',
+    '\\begin{document}',
+    '\\raggedright',
+    '\\lineskiplimit=0.4em\\lineskip=1.2em',
+  ];
+
+  const renderQuestion = previewIndependentSetCommonStem === true
+    ? wrapIndependentSetQuestionsForSinglePreview([question])[0]
+    : question;
+  return lines.join('\n') + '\n' + renderOneQuestion(renderQuestion, { stemSizePt }) + '\n\\end{document}\n';
+}
+
+function splitAnswerRenderLines(answer) {
+  const source = String(answer || '').trim();
+  if (!source) return ['-'];
+  const markerRe = /(?<![A-Za-z가-힣\\])\(\s*\d{1,2}\s*\)|[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]/g;
+  const matches = [...source.matchAll(markerRe)];
+  if (matches.length < 2) return [source];
+  const lines = [];
+  const firstIndex = matches[0].index ?? 0;
+  const prefix = source.slice(0, firstIndex).trim();
+  if (prefix) lines.push(prefix);
+  for (let i = 0; i < matches.length; i += 1) {
+    const start = matches[i].index ?? 0;
+    const end = i + 1 < matches.length ? (matches[i + 1].index ?? source.length) : source.length;
+    const line = source.slice(start, end).trim();
+    if (line) lines.push(line);
+  }
+  return lines.length > 0 ? lines : [source];
+}
+
+function scaleAnswerCjkTextInTex(tex, fontSizePt) {
+  const size = Math.max(7, Math.min(36, Number(fontSizePt) || 16));
+  const lead = size * 1.35;
+  const parts = [];
+  let buf = '';
+  let inMath = false;
+  for (let i = 0; i < String(tex || '').length; i += 1) {
+    const ch = tex[i];
+    if (ch === '$' && tex[i - 1] !== '\\') {
+      if (buf) {
+        parts.push({ math: inMath, text: buf });
+        buf = '';
+      }
+      parts.push({ math: inMath, text: ch });
+      inMath = !inMath;
+      continue;
+    }
+    buf += ch;
+  }
+  if (buf) parts.push({ math: inMath, text: buf });
+  return parts.map((part) => {
+    if (part.math || part.text === '$') return part.text;
+    return part.text.replace(
+      KOREAN_SEG_RE,
+      (match) => `{\\fontsize{${size.toFixed(2)}pt}{${lead.toFixed(2)}pt}\\selectfont ${match}}`,
+    );
+  }).join('');
+}
+
+function answerSubpartLine(line) {
+  const match = String(line || '').match(/^\s*((?:\(\s*\d{1,2}\s*\)|[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]))\s*([\s\S]*)$/);
+  if (!match) return null;
+  return {
+    label: match[1].replace(/\s+/g, ''),
+    value: match[2].trim() || '-',
+  };
+}
+
+export function buildAnswerTexSource(answer, options = {}) {
+  const {
+    fontFamily = 'Malgun Gothic',
+    fontBold = 'Malgun Gothic Bold',
+    fontRegularPath = '',
+    fontSizePt = 18,
+    textColor = '000000',
+    backgroundColor = 'FFFFFF',
+    maxWidthCm = 13.5,
+    // v11 uniform-line 모드: 모든 줄에 고정 스트럿을 깔아 한 줄짜리 정답이
+    // 내용과 무관하게 동일한 TeX 박스 높이를 갖게 한다.
+    // (크롭은 렌더러에서 잉크 기준이 아닌 페이지=박스 기준으로 수행)
+    uniformLineBox = false,
+  } = options;
+
+  const safeFontSize = Math.max(8, Math.min(32, Number(fontSizePt) || 18));
+  const answerCjkFontSize = Math.max(7, safeFontSize * 0.9);
+  const safeWidth = Math.max(4, Math.min(18, Number(maxWidthCm) || 13.5));
+  const colorHex = String(textColor || '000000').replace(/[^0-9A-Fa-f]/g, '').slice(0, 6) || '000000';
+  const backgroundHex = String(backgroundColor || 'FFFFFF').replace(/[^0-9A-Fa-f]/g, '').slice(0, 6) || 'FFFFFF';
+  const strut = uniformLineBox ? '\\YggUniformStrut{}' : '';
+  const bodyLines = splitAnswerRenderLines(answer)
+    .map((line) => {
+      const subpart = answerSubpartLine(line);
+      if (!subpart) {
+        const tex = scaleAnswerCjkTextInTex(smartTexLine(line, []), answerCjkFontSize);
+        return tex && tex.trim() ? `{${strut}${tex}\\par}` : '';
+      }
+      const label = escapeLatexText(subpart.label);
+      const valueTex = scaleAnswerCjkTextInTex(smartTexLine(subpart.value, []), answerCjkFontSize);
+      return [
+        '\\noindent\\begin{tabular}{@{}l@{\\hspace{0.58em}}>{\\raggedright\\arraybackslash}p{\\dimexpr\\linewidth-2.65em\\relax}@{}}',
+        `{${strut}${label}} & {${strut}${valueTex}}`,
+        '\\end{tabular}\\par',
+      ].join('');
+    })
+    .filter((line) => line && line.trim())
+    .join('\n');
+
+  // uniform 모드는 픽셀 트림 없이 페이지 박스를 그대로 쓰므로 상하 보더가 곧
+  // 최종 이미지 여백이 된다. 스트럿(1.5em)이 이미 상하 여유를 확보하므로
+  // 보더는 최소한(2.5pt)만 남겨 카드 높이를 타이트하게 유지한다.
+  const borderSpec = uniformLineBox ? '6pt 2.5pt 6pt 2.5pt' : '6pt 8pt 6pt 16pt';
+  const lines = [
+    // border 상단을 넉넉히 줘서 분수 분자처럼 콘텐츠 박스를 살짝 넘치는 잉크가
+    // standalone crop 에 잘리지 않도록 한다. (최종 프레이밍은 픽셀 단위 트림이 함)
+    `\\documentclass[12pt,border={${borderSpec}},varwidth=${safeWidth}cm]{standalone}`,
+    '\\usepackage{fontspec}',
+    '\\usepackage{amsmath,amssymb}',
+    '\\usepackage{array}',
+    '\\usepackage{kotex}',
+    '\\XeTeXlinebreaklocale ""',
+    '\\XeTeXlinebreakskip=0pt plus 0pt minus 0pt',
+    '\\tolerance=9999',
+    '\\emergencystretch=1em',
+    // 정답 렌더는 (질문 렌더와 달리) 긴 수식이 답칸 너비를 넘으면 +/= 에서 줄바꿈
+    // 되어 wrap 되어야 한다. 그래서 binoppenalty/relpenalty 를 TeX 기본값으로 두어
+    // 자동 줄바꿈을 허용한다. (10000 은 줄바꿈 완전 차단이라 긴 수식이 잘렸음)
+    '\\binoppenalty=700',
+    '\\relpenalty=500',
+    '\\usepackage{xcolor}',
+    '\\usepackage{graphicx}',
+    '\\usepackage{wrapfig}',
+    '\\usepackage[normalem]{ulem}',
+    '\\usepackage{setspace}',
+    '\\newsavebox{\\YggChoiceMeasureBox}',
+    '\\newcount\\YggChoiceLayout',
+    '\\newcommand{\\mtemptybox}{\\ensuremath{\\mathord{\\mkern2mu\\vcenter{\\hbox{\\setlength{\\fboxsep}{0pt}\\framebox[0.92em][c]{\\rule{0pt}{0.92em}}}}\\mkern2mu}}}',
+    '\\newcommand{\\mtshapesquare}{\\ensuremath{\\mathord{\\mkern1mu\\vcenter{\\hbox{\\setlength{\\fboxsep}{0pt}\\framebox[0.88em][c]{\\rule{0pt}{0.88em}}}}\\mkern1mu}}}',
+    '\\newcommand{\\mtexponentemptybox}{\\vcenter{\\hbox{\\scriptsize\\setlength{\\fboxsep}{0pt}\\framebox[0.72em][c]{\\rule{0pt}{0.72em}}}}}',
+    '\\newcommand{\\mtsqrtpad}[1]{\\sqrt{\\vphantom{\\raisebox{0.10em}{$\\displaystyle #1$}}\\smash{\\lower0.16em\\hbox{$\\displaystyle #1$}}}\\mkern2mu}',
+    ...visualCenterMacroLines(),
+    ...visualLineTallMathPadMacroLines(),
+    '\\newcommand{\\mtparallel}{\\mathbin{\\smash{\\raisebox{0.06em}{$/\\mkern-2mu/$}}}}',
+    ...boxMathVisualCenterMacroLines(),
+    ...setBuilderMacroLines(),
+    '\\providecommand{\\questionnumber}[1]{\\textbf{#1}}',
+    // 정답 단답 렌더는 standalone(varwidth)로 콘텐츠 박스에 딱 맞춰 페이지를
+    // 자른다. 그런데 \mtsymmathbox(=\YggInlineMathBox)는 인라인 수식의 ht/dp 를
+    // (ht+dp)/2 로 줄여 줄 높이를 안정화하는데, 분수처럼 분자가 큰 수식은
+    // 글리프가 선언된 박스 높이 위로 넘쳐(top overflow) standalone 가 분자 윗부분을
+    // 잘라버린다. 단답 렌더에서는 줄 높이 안정화가 필요 없고(픽셀 단위 트림이
+    // 상단 22px 패딩으로 프레이밍함) 오히려 잘림만 유발하므로 identity 로 끈다.
+    // (멀티라인 박스 경로도 같은 이유로 \mtsymmathbox 를 identity 로 둔다.)
+    '\\renewcommand{\\mtsymmathbox}[1]{#1}',
+    // 균일 줄박스 스트럿 (uniformLineBox 모드에서만 본문에 삽입됨).
+    '\\newcommand{\\YggUniformStrut}{\\rule[-0.45em]{0pt}{1.5em}}',
+    // 지수/첨자 안 분수 축소: smartTexLine 이 모든 \frac 을 \dfrac(강제 display)로
+    // 승격하는데, 지수 자리(script style)에서는 분수가 본문 크기 그대로 나와
+    // 줄 높이를 키운다. uniform 모드에서는 \dfrac 을 \mathchoice 로 재정의해
+    // display/text 에선 기존 dfrac, script/scriptscript 에선 자동 축소되는
+    // 원본 \frac 으로 강등시킨다. (본문 엔진과 같은 시각 결과)
+    ...(uniformLineBox
+      ? [
+        '\\let\\YggOrigDfrac\\dfrac',
+        '\\let\\YggOrigFrac\\frac',
+        '\\renewcommand{\\dfrac}[2]{\\mathchoice{\\YggOrigDfrac{#1}{#2}}{\\YggOrigDfrac{#1}{#2}}{\\YggOrigFrac{#1}{#2}}{\\YggOrigFrac{#1}{#2}}}',
+      ]
+      : []),
+    '',
+    fontSpecDirective(fontRegularPath, fontFamily, fontBold),
+    hangulFontDirective(fontRegularPath, fontFamily, fontBold),
+    '',
+    '\\pagestyle{empty}',
+    '\\setlength{\\parindent}{0pt}',
+    '\\setlength{\\parskip}{0.22em}',
+    '\\setstretch{1.45}',
+    '\\lineskiplimit=0.45em',
+    '\\lineskip=1.05em',
+    '\\begin{document}',
+    `\\pagecolor[HTML]{${backgroundHex}}`,
+    `\\color[HTML]{${colorHex}}`,
+    `\\fontsize{${safeFontSize}pt}{${(safeFontSize * 1.55).toFixed(2)}pt}\\selectfont\\mdseries`,
+    `\\begin{minipage}{${safeWidth}cm}`,
+    '\\raggedright',
+    '\\noindent\\rule{0pt}{0.92em}\\ignorespaces',
+    bodyLines || '-',
+    '\\end{minipage}',
+    '\\end{document}',
+    '',
+  ];
+  return lines.join('\n');
+}
+
+/* ------------------------------------------------------------------ */
+/*  Full document (multi-question, PDF)                                */
+/* ------------------------------------------------------------------ */
+
+function parsePositiveInt(raw, fallback) {
+  const parsed = Number.parseInt(String(raw ?? ''), 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
+  return parsed;
+}
+
+function independentSetRenderKey(question) {
+  const meta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+  const delivery = meta.delivery_unit && typeof meta.delivery_unit === 'object'
+    ? meta.delivery_unit
+    : {};
+  const model = meta.set_model && typeof meta.set_model === 'object' ? meta.set_model : {};
+  const deliveryType = String(delivery.delivery_type || '').trim();
+  const modelType = String(model.set_type || '').trim();
+  const commonStem = String(
+    delivery.common_stem || model.common_stem || model.commonStem || '',
+  ).trim();
+  if (!commonStem) return null;
+  if (deliveryType !== 'independent_item' && modelType !== 'independent_set') return null;
+  const key = String(
+    delivery.set_id || delivery.set_key || model.set_key || model.setKey || '',
+  ).trim();
+  return key ? { key, commonStem } : null;
+}
+
+function groupIndependentSetQuestionsForRender(questions) {
+  const source = Array.isArray(questions) ? questions : [];
+  const out = [];
+  for (const question of source) {
+    const info = independentSetRenderKey(question);
+    const last = out[out.length - 1];
+    if (info && last?.__render_kind === 'independent_set_group' && last.set_key === info.key) {
+      last.items.push(question);
+      continue;
+    }
+    if (info) {
+      out.push({
+        __render_kind: 'independent_set_group',
+        set_key: info.key,
+        common_stem: info.commonStem,
+        items: [question],
+        question_type: question?.question_type || '주관식',
+        mode: question?.mode || question?.questionMode || question?.export_mode || question?.exportMode,
+      });
+      continue;
+    }
+    out.push(question);
+  }
+  return out;
+}
+
+function wrapIndependentSetQuestionsForSinglePreview(questions) {
+  const source = Array.isArray(questions) ? questions : [];
+  return source.map((question) => {
+    const meta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+    const delivery = meta.delivery_unit && typeof meta.delivery_unit === 'object'
+      ? meta.delivery_unit
+      : {};
+    const model = meta.set_model && typeof meta.set_model === 'object' ? meta.set_model : {};
+    const deliveryType = String(delivery.delivery_type || '').trim();
+    const modelType = String(model.set_type || '').trim();
+    const commonStem = String(
+      delivery.common_stem || model.common_stem || model.commonStem || '',
+    ).trim();
+    if (!commonStem) return question;
+    if (deliveryType !== 'independent_item' && modelType !== 'independent_set') return question;
+    return {
+      __render_kind: 'independent_set_group',
+      set_key: String(
+        delivery.set_id
+          || delivery.set_key
+          || model.set_key
+          || model.setKey
+          || question?.question_uid
+          || question?.id
+          || '',
+      ).trim(),
+      common_stem: commonStem,
+      items: [question],
+      question_type: question?.question_type || '주관식',
+      mode: question?.mode || question?.questionMode || question?.export_mode || question?.exportMode,
+    };
+  });
+}
+
+function chunkQuestionsForMockGrid(questions, questionsPerPage) {
+  const list = Array.isArray(questions) ? questions : [];
+  const size = Math.max(1, parsePositiveInt(questionsPerPage, 4));
+  const pages = [];
+  for (let i = 0; i < list.length; i += size) {
+    pages.push(list.slice(i, i + size));
+  }
+  return pages;
+}
+
+function estimateAssignmentSlotFillRatio(question) {
+  const meta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+  const explicit = Number(
+    meta.assignmentSlotFillRatio
+      ?? meta.slotFillRatio
+      ?? meta.estimatedSlotFillRatio
+      ?? question?.assignmentSlotFillRatio
+      ?? question?.slotFillRatio,
+  );
+  if (Number.isFinite(explicit) && explicit > 0) {
+    return explicit > 1 ? explicit / 100 : explicit;
+  }
+  if (question?.__render_kind === 'independent_set_group') {
+    const commonStem = String(question.common_stem || question.commonStem || '').trim();
+    const commonLines = commonStem
+      ? commonStem
+        .replace(/\[(?:문단(?::[^\]]*)?|박스시작|박스끝)\]/g, '')
+        .split(/\r?\n/)
+        .map((line) => line.replace(/\s+/g, ' ').trim())
+        .filter(Boolean)
+        .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 34)), 0)
+      : 0;
+    const items = Array.isArray(question.items) ? question.items : [];
+    const itemLines = items.reduce((sum, item) => (
+      sum + Math.max(2.0, estimateAssignmentSlotFillRatio(item) * 22)
+    ), 0);
+    // renderIndependentSetGroupLatex inserts one blank baseline after the common stem
+    // and between each independent item, so reserve that vertical space here too.
+    const gapLines = items.length > 0 ? items.length : 0;
+    const estimatedLines = 1.2 + commonLines + itemLines + gapLines;
+    return estimatedLines / 22;
+  }
+  const stem = String(question?.stem || '');
+  const compactLines = stem
+    .replace(/\[(?:문단(?::[^\]]*)?|박스시작|박스끝)\]/g, '')
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  const wrappedStemLines = compactLines.reduce((sum, line) => (
+    sum + Math.max(1, Math.ceil(line.length / 34))
+  ), 0);
+  const markerCount = (stem.match(FIGURE_MARKER_RE) || []).length;
+  const boxCount = (stem.match(/\[박스시작\]|<\s*보\s*기\s*>/g) || []).length;
+  const tableCount = (stem.match(/\[표시작\]|\[표행\]|\[표\]/g) || []).length;
+  const choices = Array.isArray(question?.choices) ? question.choices : [];
+  const choiceLines = choices.length > 0
+    ? Math.max(
+      3,
+      Math.ceil(choices.reduce((sum, one) => {
+        const text = typeof one === 'string' ? one : String(one?.text ?? one?.value ?? '');
+        return sum + text.replace(/\s+/g, ' ').trim().length;
+      }, 0) / 42),
+    )
+    : 0;
+  const figureLayout = resolveFigureLayout(question, 11);
+  const figureItems = Array.isArray(figureLayout?.items) ? figureLayout.items.length : 0;
+  const estimatedLines =
+    1.2 // question number
+    + wrappedStemLines
+    + choiceLines
+    + markerCount * 4.5
+    + figureItems * 4.5
+    + boxCount * 1.5
+    + tableCount * 4;
+  return estimatedLines / 22;
+}
+
+function chunkQuestionsForAssignmentGrid(questions) {
+  const list = Array.isArray(questions) ? questions : [];
+  const pages = [];
+  const pageColumnCounts = [];
+  let columns = [[], []];
+  let col = 0;
+  const hasContent = () => columns.some((items) => items.some(Boolean));
+  const flush = () => {
+    if (!hasContent()) return;
+    const left = columns[0];
+    const right = columns[1];
+    pages.push([...left, ...right]);
+    pageColumnCounts.push({
+      left: Math.max(1, left.length),
+      right: Math.max(0, right.length),
+    });
+    columns = [[], []];
+    col = 0;
+  };
+  const ensureColumn = () => {
+    if (col >= 2) flush();
+  };
+  for (const question of list) {
+    const isLarge = estimateAssignmentSlotFillRatio(question) >= 0.7;
+    ensureColumn();
+    if (!isLarge) {
+      if (columns[col].length >= 2) {
+        col += 1;
+        ensureColumn();
+      }
+      columns[col].push(question);
+      if (columns[col].length >= 2) col += 1;
+      continue;
+    }
+    if (columns[col].length === 1) {
+      columns[col].push(null);
+      col += 1;
+      ensureColumn();
+    } else if (columns[col].length >= 2) {
+      col += 1;
+      ensureColumn();
+    }
+    columns[col].push(question);
+    col += 1;
+  }
+  flush();
+  return { pages, pageColumnCounts };
+}
+
+function renderMockSlotColumnBody(
+  columnQuestions,
+  slotCount,
+  slotHeightMacro,
+  {
+    showQuestionNumber = true,
+    questionNumberPlacement = 'inline',
+    questionNumberFormat = 'source',
+    stemSizePt = 11,
+    aboveNumberFontPtOverride = null,
+    includeQuestionScore = false,
+    questionScoreByQuestionId = null,
+    // 짝슬롯(row-pair) 동기화 파생 데이터. 길이는 slotCount 와 동일해야 한다.
+    sectionLabels = [],            // string | null — 이 slot 이 라벨을 표시해야 하는지
+    pairStrutMacros = [],          // \vphantom 스니펫 — 라벨 없는 slot 의 첫 hbox ht 동기화
+    pairLabelStrutMacros = [],     // (deprecated) 과거 라벨 전용 strut
+    topPadsPt = [],                // row 별 공통 상단 padding (pt). 짝 slot 과 동일 값이어야 함.
+    pairAnchorIds = [],
+    pairAnchorOffsetsPt = [],
+    pairAnchorMeasure = false,
+    // 슬롯 개별 높이 표현식(LaTeX dimen 식 또는 길이 매크로). 길이는 slotCount 와 동일.
+    // 지정되지 않은(또는 falsy) 원소는 slotHeightMacro 로 폴백.
+    perSlotHeightExprs = [],
+  } = {},
+) {
+  const lines = [];
+  const safeSlots = Math.max(1, Number(slotCount || 1));
+  const qList = Array.isArray(columnQuestions) ? columnQuestions : [];
+
+  for (let i = 0; i < safeSlots; i += 1) {
+    const slotHeight = perSlotHeightExprs[i] || slotHeightMacro;
+    lines.push(`\\begin{minipage}[t][${slotHeight}][t]{\\linewidth}`);
+    const question = qList[i];
+    if (question) {
+      lines.push(renderOneQuestion(question, {
+        showQuestionNumber,
+        questionNumberPlacement,
+        questionNumberFormat,
+        stemSizePt,
+        aboveNumberFontPtOverride,
+        includeQuestionScore,
+        questionScoreByQuestionId,
+        sectionLabel: sectionLabels[i] || null,
+        pairStrutMacro: pairStrutMacros[i] || null,
+        pairLabelStrutMacro: pairLabelStrutMacros[i] || null,
+        topPadPt: Number(topPadsPt[i] || 0),
+        layoutColumns: 2,
+        pairAnchorId: pairAnchorIds[i] || '',
+        pairAnchorYOffsetPt: Number(pairAnchorOffsetsPt[i] || 0),
+        pairAnchorMeasure,
+      }));
+    } else {
+      lines.push('\\vspace*{0.6\\baselineskip}');
+    }
+    lines.push('\\end{minipage}');
+    if (i < safeSlots - 1) {
+      lines.push('\\vspace{\\mockSlotGap}');
+    }
+  }
+  return lines.join('\n');
+}
+
+/**
+ * 슬롯별 높이 표현식을 계산한다.
+ *
+ * 규칙 (사용자 요청):
+ *   - 슬롯이 1 개면 : 전체 높이를 그대로 사용 (차등 없음).
+ *   - 슬롯이 2 개 이상이면 : "아래쪽 절반" 슬롯이 위쪽 슬롯보다 10% 더 높게.
+ *     시각적 균형을 위해 하단 슬롯에 더 많은 공간을 할당.
+ *     전체 합은 (colHeight - gaps) 로 유지.
+ *
+ * 슬롯 비율:
+ *   - n=1 : [1.0]
+ *   - n=2 : [1.0, 1.1]
+ *   - n=3 : [1.0, 1.0, 1.1]
+ *   - n=4 : [1.0, 1.0, 1.1, 1.1]  (아래 절반 = floor(n/2) .. n-1)
+ *
+ * 반환:
+ *   - Array<string> : 각 슬롯의 `\dimexpr` 기반 height 표현식. minipage [t][H][t] 에 그대로 주입 가능.
+ *   - colHeightMacro : 컬럼 전체 높이 LaTeX 매크로 (예: '\\mockLeftSlotHeight*n' 아닌 'mockColumnHeight' 자체).
+ *   - gapExpr        : 슬롯 간 간격 합 표현식 (예: `(n-1)\\mockSlotGap`).
+ */
+function computePerSlotHeightExprs(slotCount, colHeightMacro, gapExpr) {
+  const n = Math.max(1, Number(slotCount || 1));
+  if (n === 1) {
+    return [`\\dimexpr${colHeightMacro}-${gapExpr}\\relax`];
+  }
+  const lowerStart = Math.floor(n / 2);
+  const ratios = Array.from({ length: n }, (_, i) => (i >= lowerStart ? 1.1 : 1.0));
+  // 정수 스케일: 0.1 단위를 정수화(×10) → 분모 10*sum, 분자 ratio*10.
+  const numerators = ratios.map((r) => Math.round(r * 10));
+  const sumNumerator = numerators.reduce((a, b) => a + b, 0);
+  // 각 slot 높이 = (\colHeight - gaps) × numerator / sumNumerator.
+  // LaTeX 의 \dimexpr 는 "dimen * int / int" 순서 연산을 지원한다.
+  return numerators.map((num) => (
+    `\\dimexpr(${colHeightMacro}-${gapExpr})*${num}/${sumNumerator}\\relax`
+  ));
+}
+
+/**
+ * 제목 페이지(title page) 본문 맨 위에 삽입되는 큰 헤더.
+ *
+ * 레이아웃:
+ *             \small  {titleTop}   (작은 상단 안내, 옵션)
+ *             {\huge\bfseries {title}}   (큰 타이틀)
+ *             \small  {subtitle}   (옵션)
+ *   ────────────────────────────────────────────────  (hrule)
+ *
+ * 반환 문자열은 다음 순서의 LaTeX 시퀀스:
+ *   1. \setbox\mockHeaderBox=\vbox to 0pt{\vss ...}  (헤더 내용을 고정 폭 \vbox 로 담아 측정)
+ *   2. \noindent\copy\mockHeaderBox                (페이지에 찍되 box 자체는 그대로 보존)
+ *   3. \par\vspace{8pt}                            (본문과의 간격)
+ *
+ * \copy 를 쓰므로 출력 후에도 \ht\mockHeaderBox / \dp\mockHeaderBox 로 헤더 실제 높이를
+ * 읽을 수 있다 → 호출부에서 outer minipage 남은 높이 계산에 그대로 활용.
+ *
+ * `\thispagestyle{mocktitle}` 는 호출부에서 사전 지정해 fancy 헤더를 끈 상태로 사용한다.
+ */
+function renderMockTitlePageHeader({ titleTop = '', title = '', subtitle = '' } = {}) {
+  const inner = [];
+  inner.push('\\hsize=\\linewidth');
+  inner.push('\\leftskip=0pt\\rightskip=0pt');
+  inner.push('\\parindent=0pt');
+  inner.push('\\centering');
+  if (titleTop) {
+    // titleTop : title 의 70% 크기. \the\dimen 으로 pt 문자열을 뽑아 \fontsize 에 전달.
+    // 사용자 요청(3차):
+    //   - titleTop 에 `\bfseries` 로 굵게 효과 추가.
+    //   - titleTop 자체를 5pt 위로 올림 (\raisebox). [\height][\depth] 지정으로 박스 크기는 원본 유지
+    //     → 뒤이은 \vspace/\vbox 수직 배치에 영향 없음, 시각적 이동만.
+    //   - titleTop ↔ title 간 간격 `\vspace{6pt}` → `\vspace{9pt}` (지금의 1.5배).
+    //     결과적으로 title 도 위로 살짝 올라감 (subtitle -5pt + gap +3pt = net -2pt).
+    inner.push(
+      `\\raisebox{5pt}[\\height][\\depth]{\\fontsize{\\the\\mockTitleTopFontSize}{\\the\\mockTitleTopLead}\\selectfont\\bfseries ${escapeLatexText(titleTop)}}\\par\\vspace{9pt}`,
+    );
+  }
+  if (title) {
+    // title : \paperwidth × 18%.
+    inner.push(
+      `{\\fontsize{\\the\\mockTitleFontSize}{\\the\\mockTitleLead}\\selectfont\\bfseries ${escapeLatexText(title)}}\\par`,
+    );
+  }
+  if (subtitle) {
+    inner.push(`\\vspace{6pt}{\\normalsize ${escapeLatexText(subtitle)}}\\par`);
+  }
+  // 헤더 아래 자체 가로선은 없음 — shipout overlay 의 상단 rule(페이지 상단 경계선)만 유지.
+
+  return [
+    // \global\setbox : 현재 scope 가 끝나도 박스의 \ht/\dp 값을 ship out 시점까지 유지.
+    `\\global\\setbox\\mockHeaderBox=\\vbox{%\n${inner.join('\n')}%\n}`,
+    '\\noindent\\copy\\mockHeaderBox',
+    '\\par',
+    '\\vspace{8pt}',
+  ].join('\n');
+}
+
+function renderMockGridPageLatex(
+  pageQuestions,
+  {
+    leftSlots,
+    rightSlots,
+    showQuestionNumber = true,
+    questionNumberPlacement = 'inline',
+    questionNumberFormat = 'source',
+    isFirstPage = false,
+    stemSizePt = 11,
+    aboveNumberFontPtOverride = null,
+    includeQuestionScore = false,
+    questionScoreByQuestionId = null,
+    isAssignmentProfile = false,
+    titleHeader = null, // { titleTop, title, subtitle } (null = 일반 페이지)
+    // 페이지 내 문항별 sectionLabel. 길이 = pageQuestions.length. 각 원소는 string | null.
+    sectionLabels = [],
+    // 페이지 고유 prefix — 여러 페이지에서 중복되지 않는 LaTeX 매크로 이름을 만들기 위해.
+    pageMacroPrefix = 'A',
+    pairAnchorMeasure = false,
+    pairAnchorOffsets = null,
+    pairAnchor2Pass = false,
+  },
+) {
+  const safeLeftSlots = Math.max(1, Number(leftSlots || 1));
+  const safeRightSlots = Math.max(1, Number(rightSlots || 1));
+  const list = Array.isArray(pageQuestions) ? pageQuestions : [];
+  const leftQuestions = list.slice(0, safeLeftSlots);
+  const rightQuestions = list.slice(safeLeftSlots, safeLeftSlots + safeRightSlots);
+  const leftGapExpr = safeLeftSlots > 1 ? `${safeLeftSlots - 1}\\mockSlotGap` : '0pt';
+  const rightGapExpr = safeRightSlots > 1 ? `${safeRightSlots - 1}\\mockSlotGap` : '0pt';
+
+  // ─── 짝슬롯(row-pair) 동기화 준비 ───
+  //
+  // 규칙:
+  //   - 같은 row (상단/하단) 의 좌·우 slot 두 개가 "짝".
+  //   - 라벨이 하나라도 있는 row 에서는, 라벨 없는 쪽 slot 의 문항번호 라인이
+  //     라벨 있는 쪽의 라벨 박스와 **수평 정렬** 되어야 한다.
+  //   - 라벨이 둘 다 없는 row 는 아무 strut 도 필요 없음.
+  //
+  // 구현:
+  //   - row 마다 "이 row 에 나타난 라벨 박스 LaTeX" 를 \gdef 로 macro 에 저장.
+  //   - 라벨 **없는** slot 의 문항번호 라인 앞에 \vphantom{<라벨박스macro>} 삽입하여
+  //     해당 라인의 ht/dp 를 라벨 박스의 ht/dp 와 동일하게 만든다.
+  //   - 라벨 있는 slot 은 그 자체가 라벨박스를 출력 → 별도 strut 필요 없음(빈 문자열).
+  //
+  // 과거와의 차이:
+  //   - 과거에는 \vphantom 인자에 (라벨박스 + 긴 stem 본문) 을 함께 넣었는데, xetex 환경에서
+  //     ht 전달이 흐려지는 현상이 관찰되었고, 또 \vspace*{5pt}\par 를 라벨 위에 넣어 [t]
+  //     minipage 첫 baseline 기준이 어긋나 좌측 slot 이 통째로 밀렸다(측정 ~19pt).
+  //     본 구현은 이 두 요인을 제거한다.
+  const maxRows = Math.max(safeLeftSlots, safeRightSlots);
+  const labelsList = Array.isArray(sectionLabels) ? sectionLabels : [];
+  const leftLabels = labelsList.slice(0, safeLeftSlots);
+  const rightLabels = labelsList.slice(safeLeftSlots, safeLeftSlots + safeRightSlots);
+  const leftStrutMacros = [];
+  const rightStrutMacros = [];
+  const leftLabelStrutMacros = [];
+  const rightLabelStrutMacros = [];
+  const leftTopPadsPt = [];
+  const rightTopPadsPt = [];
+  const leftPairAnchorIds = [];
+  const rightPairAnchorIds = [];
+  const leftPairAnchorOffsetsPt = [];
+  const rightPairAnchorOffsetsPt = [];
+  const pairProbePrelude = [];
+  // 라벨 박스 probe — 실제 렌더 스타일과 1:1 동일해야 ht/dp 가 맞는다.
+  //   사용자 요청 22차: 실제 labelBoxInner 와 똑같이 `\YggWithUnifiedDigits` 를 적용해야
+  //   숫자 glyph 의 ht/dp (hangul instance 기반) 측정이 일치한다.
+  const buildLabelProbe = (txt) => {
+    if (!txt) return '';
+    const spaced = Array.from(String(txt)).map((c) => escapeLatexText(c)).join('\\,');
+    return '{\\setlength{\\fboxrule}{0.55pt}\\setlength{\\fboxsep}{4.4pt}'
+      + '\\fbox{\\YggWithUnifiedDigits{\\YggTopLabel\\hspace{13.2pt}\\fontsize{13.2pt}{15.84pt}\\selectfont '
+      + spaced
+      + '\\hspace{13.2pt}}}}';
+  };
+  // 라벨이 있는 row 는 공통 상단 padding.
+  //   (주의) `\vspace*{Npt}` 방식은 minipage[t][h][t] vlist 첫 item 에 삽입 시
+  //   약 15pt 의 상수 오프셋이 발생해 "정확히 Npt" 제어가 불가하다.
+  //   → 현재는 0pt 로 두고, 상단 여백 조정이 필요하면 overlay 의 VRule offset 또는
+  //     `\headsep` 을 조정하는 방식(선형 1:1)으로 처리한다.
+  const LABEL_ROW_TOP_PAD_PT = 0;
+  for (let r = 0; r < maxRows; r += 1) {
+    const labelL = leftLabels[r] || '';
+    const labelR = rightLabels[r] || '';
+    const qL = leftQuestions[r];
+    const qR = rightQuestions[r];
+    const anchorL = `pair-${pageMacroPrefix}-${r}-L`;
+    const anchorR = `pair-${pageMacroPrefix}-${r}-R`;
+    leftPairAnchorIds.push(qL ? anchorL : '');
+    rightPairAnchorIds.push(qR ? anchorR : '');
+    leftPairAnchorOffsetsPt.push(pairAnchorOffsets && qL ? Number(pairAnchorOffsets[anchorL] || 0) : 0);
+    rightPairAnchorOffsetsPt.push(pairAnchorOffsets && qR ? Number(pairAnchorOffsets[anchorR] || 0) : 0);
+
+    // --- case 1: row 에 라벨이 하나라도 있음 ---
+    //
+    // 사용자 요청 21차 (수정본):
+    //   목표 ① 가로 구분선 ↔ 라벨박스 상단 gap 을 기존 13pt → 11.7pt (10% 축소).
+    //   목표 ② 라벨박스 내부 텍스트 baseline ↔ 짝슬롯 qNum baseline 이 수평 정렬.
+    //
+    //   구현: strut 을 복원하되 `+5pt` 인플레이션 대신 "baseline 유지 + reported ht 만
+    //         2.3pt 축소" 로 바꾼다. 동일한 ht 축소를 labelBox 에도 적용한다.
+    //         → line ht = a - 2.3pt (양쪽 동일) 로 line ceiling 이 위로 올라가면서
+    //           라벨박스 ink top 이 body_top 보다 2.3pt 위로 돌출 → gap = 14 - 2.3 = 11.7pt ✓
+    //         → labelBox external baseline 은 content baseline 그대로 (raise=0) →
+    //           짝 slot strut 의 baseline(=labelProbe baseline=labelBox text baseline) 과
+    //           외부 line baseline 에서 자동 공유 → qNum baseline = labelBox text baseline ✓
+    //   * 짝슬롯 qNum 줄에 분수·큰 수식이 있어 qNum ht 가 strut ht(=a-2.3) 를 초과할 경우
+    //     line ceiling 이 그쪽 ht 로 확장 → labelBox 위치도 자연히 그에 맞춰 내려감.
+    if (labelL || labelR) {
+      const probeText = labelL || labelR;
+      const macroName = `pair@labelprobe@${pageMacroPrefix}@${r}`;
+      pairProbePrelude.push(
+        `% --- pair label probe row ${r} (page ${pageMacroPrefix}) ---`,
+        `\\expandafter\\gdef\\csname ${macroName}\\endcsname{${buildLabelProbe(probeText)}}%`,
+      );
+      const strutSnippet = `\\raisebox{0pt}[\\dimexpr\\height-2.3pt\\relax][\\depth]{\\vphantom{\\csname ${macroName}\\endcsname}}`;
+      leftStrutMacros.push(pairAnchor2Pass ? '' : (labelL ? '' : strutSnippet));
+      rightStrutMacros.push(pairAnchor2Pass ? '' : (labelR ? '' : strutSnippet));
+      leftLabelStrutMacros.push(null);
+      rightLabelStrutMacros.push(null);
+      leftTopPadsPt.push(LABEL_ROW_TOP_PAD_PT);
+      rightTopPadsPt.push(LABEL_ROW_TOP_PAD_PT);
+      continue;
+    }
+
+    // --- case 2: row 에 라벨 없음 → 양쪽 stem 첫 줄 ht 의 max 로 동기화 ---
+    //   분수(\dfrac), 위·아래첨자 등으로 한쪽 첫 줄 ht 가 커질 경우, 짝 slot 에도 동일 ht 가 주입되어
+    //   "첫 hbox top edge" 가 수평으로 맞춰진다.
+    //   depth 는 복사하지 않는다. 반대쪽에 분수가 없을 때 아래 줄간격까지 커지는 것을 막기 위함.
+    const probeL = qL ? getFirstLineProbeLatex(qL, {
+      showQuestionNumber,
+      questionNumberPlacement,
+      questionNumberFormat,
+      stemSizePt,
+    }) : '\\strut';
+    const probeR = qR ? getFirstLineProbeLatex(qR, {
+      showQuestionNumber,
+      questionNumberPlacement,
+      questionNumberFormat,
+      stemSizePt,
+    }) : '\\strut';
+    const macroL = `pair@content@${pageMacroPrefix}@${r}@L`;
+    const macroR = `pair@content@${pageMacroPrefix}@${r}@R`;
+    pairProbePrelude.push(
+      `% --- pair content probe row ${r} (page ${pageMacroPrefix}) ---`,
+      `\\expandafter\\gdef\\csname ${macroL}\\endcsname{${probeL}}%`,
+      `\\expandafter\\gdef\\csname ${macroR}\\endcsname{${probeR}}%`,
+    );
+    const strutSnippet = pairAnchor2Pass
+      ? ''
+      : `{\\setbox0=\\hbox{\\csname ${macroL}\\endcsname\\csname ${macroR}\\endcsname}\\rule{0pt}{\\ht0}}`;
+    leftStrutMacros.push(strutSnippet);
+    rightStrutMacros.push(strutSnippet);
+    leftLabelStrutMacros.push(null);
+    rightLabelStrutMacros.push(null);
+    // 라벨 없는 row : 추가 상단 padding 불필요.
+    leftTopPadsPt.push(0);
+    rightTopPadsPt.push(0);
+  }
+
+  // 공통 좌/우 minipage 내용을 함수로 분리.
+  //
+  // 컬럼 폭 & 구분선 주변 여백:
+  //   - 좌/우 minipage 각 (0.4775\linewidth - 4pt) → 합계 (0.955\linewidth - 8pt).
+  //   - 남은 (0.045\linewidth + 8pt) 가 \hfill 2개 에 균등 분배(페이지 중앙 기준 대칭).
+  //     → 세로선(페이지 중앙) 과 각 컬럼 사이 여백에 추가로 +4pt 씩 확보.
+  //   - 세로 단구분선(vrule) 은 이 minipage 사이에 '흐름 기반' 으로 두지 않고,
+  //     페이지 중앙 x = \paperwidth/2 에 shipout overlay 로 절대 배치한다.
+  //     (페이지별 콘텐츠 양과 무관하게 항상 동일 좌표에 그려지도록.)
+  const MOCK_MINIPAGE_WIDTH = '\\dimexpr 0.4775\\linewidth-4pt\\relax';
+  // 사용자 요청: 슬롯 ≥2 개이면 "아래쪽 절반" 슬롯 높이를 10% 더 크게 (1개면 차등 없음).
+  //   - 좌/우 컬럼 각각 독립적으로 계산 (좌/우 슬롯 수가 다를 수 있음).
+  //   - 전체 합은 (mockColumnHeight - gaps) 로 유지 → 페이지 전체 높이 불변.
+  const leftPerSlotHeights = computePerSlotHeightExprs(safeLeftSlots, '\\mockColumnHeight', leftGapExpr);
+  const rightPerSlotHeights = computePerSlotHeightExprs(safeRightSlots, '\\mockColumnHeight', rightGapExpr);
+  const buildColumnsBlock = (heightMacro, leftHeightMacro, rightHeightMacro) => [
+    // row-pair strut 매크로 선언 (페이지 내에서 반드시 컬럼 minipage 전에 실행되어야 함).
+    pairProbePrelude.join('\n'),
+    '\\noindent',
+    `\\begin{minipage}[t][${heightMacro}][t]{${MOCK_MINIPAGE_WIDTH}}`,
+    renderMockSlotColumnBody(leftQuestions, safeLeftSlots, leftHeightMacro, {
+      showQuestionNumber,
+      questionNumberPlacement,
+      questionNumberFormat,
+      stemSizePt,
+      aboveNumberFontPtOverride,
+      includeQuestionScore,
+      questionScoreByQuestionId,
+      sectionLabels: leftLabels,
+      pairStrutMacros: leftStrutMacros,
+      pairLabelStrutMacros: leftLabelStrutMacros,
+      topPadsPt: leftTopPadsPt,
+      pairAnchorIds: leftPairAnchorIds,
+      pairAnchorOffsetsPt: leftPairAnchorOffsetsPt,
+      pairAnchorMeasure,
+      perSlotHeightExprs: leftPerSlotHeights,
+    }),
+    '\\end{minipage}',
+    '\\hfill',
+    `\\begin{minipage}[t][${heightMacro}][t]{${MOCK_MINIPAGE_WIDTH}}`,
+    renderMockSlotColumnBody(rightQuestions, safeRightSlots, rightHeightMacro, {
+      showQuestionNumber,
+      questionNumberPlacement,
+      questionNumberFormat,
+      stemSizePt,
+      aboveNumberFontPtOverride,
+      includeQuestionScore,
+      questionScoreByQuestionId,
+      sectionLabels: rightLabels,
+      pairStrutMacros: rightStrutMacros,
+      pairLabelStrutMacros: rightLabelStrutMacros,
+      topPadsPt: rightTopPadsPt,
+      pairAnchorIds: rightPairAnchorIds,
+      pairAnchorOffsetsPt: rightPairAnchorOffsetsPt,
+      pairAnchorMeasure,
+      perSlotHeightExprs: rightPerSlotHeights,
+    }),
+    '\\end{minipage}',
+  ].join('\n');
+
+  // --- 제목 페이지 경로: outer minipage 안에 좌/우 minipage. ---
+  // outer minipage 는 자기 높이가 고정이므로 중간에 페이지 breaker 가 끼어들지 않는다.
+  //
+  // 주의:
+  //   outer 높이를 \textheight 로 잡으면, TeX page builder 입장에서는 minipage 한 줄의
+  //   line/depth/parskip 까지 더해져 첫 페이지가 약 5~6pt 초과할 수 있다. 이 경우 제목
+  //   fancyhdr/overlay 만 1페이지에 shipout 되고 실제 문항 minipage 는 2페이지로 밀린다.
+  //
+  // 해결:
+  //   슬롯 배치 기준인 \mockColumnHeight 는 기존과 동일하게 \textheight-8pt 로 유지하고,
+  //   outer minipage 높이도 같은 \mockColumnHeight 로 맞춘다. 그러면:
+  //   - 슬롯 시작 y 좌표: 변화 없음 (본문 top 에서 바로 시작)
+  //   - 상/하단 overlay 선 좌표: 변화 없음 (shipout overlay 는 \textheight/geometry 기반)
+  //   - 페이지 빌더가 보는 unbreakable box 높이만 8pt 감소 → 첫 페이지 밀림 방지
+  if (titleHeader) {
+    // 사용자 요청(5차): 제목페이지 타이틀/부제를 fancyhdr 의 `[C]` parbox[b] 로 이관.
+    //   - 제목페이지 전용 `\newgeometry{...,headheight=72pt,headsep=14pt,...}` (호출부에서 적용).
+    //   - 본문에서는 headerBlock 출력하지 않음 → `\mockHeaderBoxHeight = 0`.
+    //   - 가로선을 "부제 ↔ 타이틀 사이" 로 이동했으므로, 슬롯 시작도 함께 위로 당겨서
+    //     타이틀 바로 밑에 자연스러운 간격(≈12pt)만 두고 시작하도록 한다.
+    //     → body_top 기준 `\vspace*{-14pt}` 로 슬롯 첫 줄을 14pt 위로 올림.
+    //     (타이틀 bottom ≈ body_top - 16pt 이므로 슬롯 label top ≈ body_top - 3pt
+    //      ⇒ 타이틀 bottom 과 slot label top 간 ≈ 13pt 간격.)
+    return [
+      '\\begingroup',
+      '\\setlength{\\mockSlotGap}{8pt}',
+      '\\global\\setlength{\\mockHeaderBoxHeight}{0pt}%',
+      '\\setlength{\\mockColumnHeight}{\\dimexpr\\textheight-8pt\\relax}',
+      '\\ifdim\\mockColumnHeight<180pt\\setlength{\\mockColumnHeight}{180pt}\\fi',
+      '\\noindent\\begin{minipage}[t][\\mockColumnHeight][t]{\\linewidth}',
+      `\\setlength{\\mockLeftSlotHeight}{\\dimexpr(\\mockColumnHeight-${leftGapExpr})/${safeLeftSlots}\\relax}`,
+      `\\setlength{\\mockRightSlotHeight}{\\dimexpr(\\mockColumnHeight-${rightGapExpr})/${safeRightSlots}\\relax}`,
+      buildColumnsBlock('\\mockColumnHeight', '\\mockLeftSlotHeight', '\\mockRightSlotHeight'),
+      '\\end{minipage}',
+      '\\par',
+      '\\endgroup',
+    ].join('\n');
+  }
+
+  // --- 일반/첫 페이지 경로: 좌/우 minipage 직접 배치. ---
+  //   mock/csat 일반 페이지도 [t] minipage 의 첫 baseline/글자 높이 때문에 실제 문항번호
+  //   ink top 이 가로선보다 크게 내려가 보인다. PDF 실측 기준 -8pt 는 약 35pt gap,
+  //   -28pt 는 약 15pt gap 으로 선과 겹치지 않는 자연 여백만 남긴다.
+  //   과제형은 별도 A4 레이아웃 보정값을 유지한다.
+  const preColumnsVspace = titleHeader
+    ? ''
+    : (isAssignmentProfile ? '\\vspace*{-34.6pt}' : '\\vspace*{-28pt}');
+  const heightCalc = isFirstPage
+    ? '\\setlength{\\mockColumnHeight}{\\dimexpr\\pagegoal-\\pagetotal-4pt\\relax}'
+    : '\\setlength{\\mockColumnHeight}{\\textheight}';
+
+  return [
+    '\\begingroup',
+    '\\setlength{\\mockSlotGap}{8pt}',
+    heightCalc,
+    '\\ifdim\\mockColumnHeight<180pt\\setlength{\\mockColumnHeight}{180pt}\\fi',
+    preColumnsVspace,
+    `\\setlength{\\mockLeftSlotHeight}{\\dimexpr(\\mockColumnHeight-${leftGapExpr})/${safeLeftSlots}\\relax}`,
+    `\\setlength{\\mockRightSlotHeight}{\\dimexpr(\\mockColumnHeight-${rightGapExpr})/${safeRightSlots}\\relax}`,
+    buildColumnsBlock('\\mockColumnHeight', '\\mockLeftSlotHeight', '\\mockRightSlotHeight'),
+    '\\par',
+    '\\endgroup',
+  ].join('\n');
+}
+
+/**
+ * 표지(titlepage) 페이지 LaTeX 을 생성한다. HTML 경로의 renderCoverPages 를 단순화한 버전.
+ *
+ * 소비 필드 (coverPageTexts):
+ *   - topTitle / titleTop    : 상단 안내 (예: "2026학년도 ...")
+ *   - subjectTitle / titleMain : 과목명 (크게)
+ *   - titleSub                : 부제
+ *   - schoolName, subjectName, examType, timeLimit, studentName : 하단 정보표
+ */
+function renderCoverPageLatex(coverTexts, { academyLogoPath = '' } = {}) {
+  const src = (coverTexts && typeof coverTexts === 'object') ? coverTexts : {};
+  const topTitle = String(src.titleTop || src.topTitle || '').trim();
+  const titleMain = String(src.titleMain || src.subjectTitle || '').trim();
+  const titleSub = String(src.titleSub || '').trim();
+  const schoolName = String(src.schoolName || '').trim();
+  const subjectName = String(src.subjectName || '').trim();
+  const examType = String(src.examType || '').trim();
+  const timeLimit = String(src.timeLimit || '').trim();
+  const studentName = String(src.studentName || '').trim();
+
+  const logoPathTex = academyLogoPath ? String(academyLogoPath).replace(/\\/g, '/') : '';
+
+  const out = [];
+  out.push('\\begin{titlepage}');
+  out.push('\\thispagestyle{empty}');
+  out.push('\\begin{center}');
+  if (logoPathTex) {
+    out.push(`\\includegraphics[height=3em,keepaspectratio]{${logoPathTex}}\\par`);
+    out.push('\\vspace{12pt}');
+  }
+  if (topTitle) {
+    out.push(`{\\large ${escapeLatexText(topTitle)}}\\par`);
+    out.push('\\vspace{18pt}');
+  }
+  // 중앙의 큰 제목/부제 — 수직 중앙에 배치.
+  out.push('\\vspace*{\\fill}');
+  if (titleMain) {
+    out.push(`{\\fontsize{36pt}{42pt}\\selectfont\\bfseries ${escapeLatexText(titleMain)}}\\par`);
+  }
+  if (titleSub) {
+    out.push('\\vspace{12pt}');
+    out.push(`{\\LARGE ${escapeLatexText(titleSub)}}\\par`);
+  }
+  out.push('\\vspace*{\\fill}');
+  // 하단 정보표 (있는 항목만 표시).
+  const infoRows = [];
+  if (schoolName) infoRows.push(['학교', schoolName]);
+  if (subjectName) infoRows.push(['과목', subjectName]);
+  if (examType) infoRows.push(['유형', examType]);
+  if (timeLimit) infoRows.push(['제한시간', timeLimit]);
+  infoRows.push(['수험생', studentName || '\\underline{\\hspace{8em}}']);
+  if (infoRows.length > 0) {
+    out.push('\\vspace{24pt}');
+    out.push('\\begin{tabular}{r@{\\hspace{1em}}l}');
+    for (const [label, value] of infoRows) {
+      // value 가 underline 매크로면 그대로, 아니면 escape.
+      const valTex = typeof value === 'string' && value.startsWith('\\underline')
+        ? value
+        : escapeLatexText(String(value));
+      out.push(`${escapeLatexText(label)} : & ${valTex}\\\\[4pt]`);
+    }
+    out.push('\\end{tabular}\\par');
+  }
+  out.push('\\end{center}');
+  out.push('\\end{titlepage}');
+  // 2페이지: 접지용 빈 페이지 (인쇄 시 속지 보호/접지면 확보용).
+  // titlepage 환경 내부에서 \clearpage 를 호출하면 다음 빈 페이지도 같은 pagestyle 이 적용됨.
+  out.push('\\begingroup');
+  out.push('\\thispagestyle{empty}');
+  out.push('\\null');
+  out.push('\\clearpage');
+  out.push('\\endgroup');
+  return out.join('\n');
+}
+
+/**
+ * '빠른정답' 테이블 LaTeX. 마지막 페이지에 삽입 — 문항번호와 정답(export_answer) 을 2열 tabular 로.
+ *
+ * 컬럼 수는 문항 수에 따라 자동 결정:
+ *   - ≤ 10문항: 2 columns (문항번호 | 정답)
+ *   - ≤ 20문항: 3 columns × 이를 multicol 로 분할
+ *   - 그 이상: 4 columns
+ */
+function renderQuickAnswerTableLatex(questions) {
+  const qs = Array.isArray(questions) ? questions : [];
+  if (qs.length === 0) return '';
+
+  // 정답 소스 해석. 객관식 전용 문항은 과거 subjective_answer 가 남아 있어도 무시한다.
+  function resolveAnswer(q) {
+    const expAns = String(q?.export_answer || '').trim();
+    if (expAns) return expAns;
+    const objKey = String(q?.objective_answer_key || '').trim();
+    const allowSubjective = q?.allow_subjective !== false;
+    const isObjectiveMode = String(q?.export_mode || q?.questionMode || q?.mode || '').trim() === 'objective';
+    if (!allowSubjective || isObjectiveMode) {
+      if (objKey) return objKey;
+      return '-';
+    }
+    const sub = String(q?.subjective_answer || '').trim();
+    if (sub) return sub;
+    if (objKey) return objKey;
+    return '-';
+  }
+
+  // 빠른정답 값 렌더링 정책 (2026-04 개정):
+  //
+  //   규칙
+  //   ────
+  //   1) 동그라미 보기 번호(①~⑩) 단독 → 텍스트 그대로.
+  //   2) 그 외는 '전체를 수식 모드로 감싸되 한글/CJK 부분만 \text{...} 로 빼기'.
+  //      이러면 ^{2}, \frac{}{}, _{n} 같은 기존 math 문법이 그대로 살아난다.
+  //
+  //   CJK(한글/한자) 판정
+  //   ─────────────────
+  //     U+AC00..U+D7A3 : 한글 완성형
+  //     U+1100..U+11FF : 한글 자모
+  //     U+3130..U+318F : 호환 자모 (ㄱ, ㄴ ...)
+  //     U+4E00..U+9FFF : CJK 한자
+  //   (문장부호 '.', ',', '(', ')' 등은 수식 모드에서도 문제없이 출력되므로 그대로 둔다.)
+  //
+  //   TIMES 같이 대문자 식별자가 들어오면 그대로 math 에서 이탤릭 출력. 원본
+  //   데이터에서 \times 로 변환되지 않은 건 별개 이슈로 HWPX 추출 시 처리.
+  // HWPX 추출 단계에서 미변환된 특수 키워드를 LaTeX 수식 명령으로 치환.
+  //   - TIMES → \times
+  //   - DIV   → \div
+  //   - PM    → \pm   (플러스-마이너스)
+  //   - LEQ   → \leq  , GEQ → \geq , NEQ → \neq
+  // 단어 경계(영문 식별자 경계) 에서만 치환해 변수명 오탐을 피한다.
+  const SPECIAL_TOKEN_MAP = {
+    TIMES: '\\times ',
+    DIV: '\\div ',
+    PM: '\\pm ',
+    LEQ: '\\leq ',
+    GEQ: '\\geq ',
+    NEQ: '\\neq ',
+  };
+  function normalizeSpecialTokens(s) {
+    let out = s.replace(/\b(TIMES|DIV|PM|LEQ|GEQ|NEQ)\b/g, (m) => SPECIAL_TOKEN_MAP[m] || m);
+    out = stripLatexTextWrappers(out);
+    out = normalizeCompactFractionCommands(out);
+    // 본문 normalizeMathSegment 와 동일 규칙: 모든 \frac → \dfrac (강제 displaystyle 분수).
+    out = out.replace(/\\frac(?![a-zA-Z])/g, '\\dfrac');
+    return out;
+  }
+
+  function answerFigureLayoutFor(question, index) {
+    const meta = question?.meta && typeof question.meta === 'object' ? question.meta : {};
+    const layout = meta.answer_figure_layout && typeof meta.answer_figure_layout === 'object'
+      ? meta.answer_figure_layout
+      : {};
+    const items = Array.isArray(layout.items) ? layout.items : [];
+    const wantedKeys = [`idx:${index + 1}`, `ord:${index + 1}`];
+    const item = items.find((it) => wantedKeys.includes(String(it?.assetKey || '').trim())) || {};
+    return {
+      widthEm: Math.max(2, Math.min(30, Number.isFinite(item.widthEm) ? Number(item.widthEm) : 10)),
+      verticalAlign: String(item.verticalAlign || layout.verticalAlign || 'top').toLowerCase(),
+      topOffsetEm: Math.max(0, Math.min(2, Number.isFinite(item.topOffsetEm) ? Number(item.topOffsetEm) : 0)),
+    };
+  }
+
+  function renderAnswerFigureLatex(question, index) {
+    const paths = Array.isArray(question?.answer_figure_local_paths)
+      ? question.answer_figure_local_paths
+      : [];
+    const p = paths[index];
+    if (!p) return escapeLatexText('[그림]');
+    const normalized = String(p).replace(/\\/g, '/');
+    const layout = answerFigureLayoutFor(question, index);
+    const include = `\\includegraphics[width=${layout.widthEm.toFixed(2)}em]{${normalized}}`;
+    if (layout.verticalAlign === 'top') {
+      return `\\raisebox{\\dimexpr\\ht\\strutbox-\\height-${layout.topOffsetEm.toFixed(2)}em\\relax}{${include}}`;
+    }
+    return include;
+  }
+
+  const isCJKCh = (ch) => {
+    const code = ch.codePointAt(0);
+    if (code === undefined) return false;
+    return (
+      (code >= 0xAC00 && code <= 0xD7A3) ||
+      (code >= 0x1100 && code <= 0x11FF) ||
+      (code >= 0x3130 && code <= 0x318F) ||
+      (code >= 0x4E00 && code <= 0x9FFF)
+    );
+  };
+
+  // 한 개 세그먼트(라벨 없는 단순 답) 를 LaTeX 로 포매팅.
+  //   - CJK 없음: 전체 $...$.
+  //   - CJK 섞임: $ \text{한글} math \text{한글} ... $.
+  function formatAnswerPlainSegmentInner(raw) {
+    const chunks = [];
+    let buf = '';
+    let curCJK = null;
+    const flush = () => {
+      if (buf.length === 0) return;
+      chunks.push({ cjk: !!curCJK, text: buf });
+      buf = '';
+      curCJK = null;
+    };
+    // chunk 분리 규칙:
+    //   - CJK / 비CJK 기준으로 나눈다.
+    //   - 공백(\s)은 '현재 chunk' 에 합류시켜 CJK 단어 사이 띄어쓰기가 \text{} 안에 보존되게 한다.
+    //     (math mode 는 공백을 모두 무시하므로, 공백을 \text{...} 바깥으로 빼면 결과물에서 띄어쓰기가 사라진다.)
+    //   - chunk 가 아직 없고(curCJK==null) 공백으로 시작하면 직후 문자의 성격에 따라 결정되므로,
+    //     일단 buf 에만 쌓아두고 다음 '비공백' 문자가 오면 그 성격을 curCJK 로 확정.
+    for (const ch of Array.from(raw)) {
+      const isSpace = /\s/.test(ch);
+      const cjk = isSpace ? null : isCJKCh(ch);
+      if (curCJK === null) {
+        // 아직 성격 미정: 공백/비공백 모두 buf 에 담아두고, 비공백이면 성격을 이 문자로 확정.
+        buf += ch;
+        if (!isSpace) curCJK = cjk;
+      } else if (isSpace) {
+        // 공백은 현재 chunk 에 그대로 흡수.
+        buf += ch;
+      } else if (curCJK === cjk) {
+        buf += ch;
+      } else {
+        flush();
+        curCJK = cjk;
+        buf = ch;
+      }
+    }
+    flush();
+    // CJK chunk 는 \text{...}, 비CJK chunk 는 math 그대로.
+    //   \text{} 와 math 사이 경계에 math 공백(\,) 을 넣어 한글 단어와 수식 기호 사이 간격 보존.
+    //   단, CJK chunk 내부(앞뒤) 에 이미 공백이 포함되어 있다면 별도 간격은 불필요.
+    const parts = chunks.map((c) => (
+      c.cjk
+        ? `\\text{${escapeLatexText(c.text)}}`
+        : c.text.replace(/\s+/g, ' ')
+    ));
+    return parts.join('');
+  }
+
+  function textFractionLatex(raw) {
+    const src = String(raw || '').trim();
+    const hasParens = src.startsWith('(') && src.endsWith(')');
+    const body = hasParens ? src.slice(1, -1).trim() : src;
+    const m = body.match(/^\\(?:dfrac|tfrac|frac)\s*\{([^{}]+)\}\s*\{([^{}]+)\}$/);
+    if (!m) return '';
+    const wrap = (value) => {
+      const v = String(value || '').trim();
+      return /[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(v) ? `\\text{${escapeLatexText(v)}}` : v;
+    };
+    const frac = `\\dfrac{${wrap(m[1])}}{${wrap(m[2])}}`;
+    return hasParens ? `\\left(${frac}\\right)` : frac;
+  }
+
+  function answerMathLatex(raw) {
+    return `$\\displaystyle ${normalizeMathSegment(String(raw || '').trim())}$`;
+  }
+
+  function formatAnswerSegmentTextMode(raw) {
+    const src = String(raw || '');
+    const inlineMathRe = /\\begin\{(cases|array|aligned|alignedat|gathered|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|smallmatrix)\}[\s\S]*?\\end\{\1\}|\(?\\(?:dfrac|tfrac|frac)\s*\{[^{}]+\}\s*\{[^{}]+\}\s*\)?|[A-Za-z0-9]+(?:\s*(?:\\(?:leq?|geq?|neq?|times|div|cdot|pm|mp)|[=+\-*/^_<>])\s*[-A-Za-z0-9{}\\.]+)+/g;
+    const out = [];
+    let last = 0;
+    let match;
+    while ((match = inlineMathRe.exec(src)) !== null) {
+      const before = src.slice(last, match.index);
+      if (before) out.push(escapeLatexText(before));
+      const renderedFraction = textFractionLatex(match[0]);
+      out.push(renderedFraction
+        ? `$\\displaystyle ${renderedFraction}$`
+        : answerMathLatex(match[0]));
+      last = match.index + match[0].length;
+    }
+    const tail = src.slice(last);
+    if (tail) out.push(escapeLatexText(tail));
+    return out.join('');
+  }
+
+  function formatAnswerSegment(raw) {
+    if (!raw) return '';
+    const src = String(raw || '');
+    if (/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(src)) {
+      return formatAnswerSegmentTextMode(src);
+    }
+    if (/\\(?:begin\{(?:cases|array|aligned|alignedat|gathered|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|smallmatrix)\}|left\s*(?:\\\{|\\lbrace))/.test(src)) {
+      return answerMathLatex(src);
+    }
+    const fractionRe = /\(?\\(?:dfrac|tfrac|frac)\s*\{[^{}]+\}\s*\{[^{}]+\}\s*\)?/g;
+    const out = [];
+    let last = 0;
+    let match;
+    while ((match = fractionRe.exec(src)) !== null) {
+      const before = src.slice(last, match.index);
+      if (before) out.push(formatAnswerPlainSegmentInner(before));
+      const renderedFraction = textFractionLatex(match[0]);
+      out.push(renderedFraction || formatAnswerPlainSegmentInner(match[0]));
+      last = match.index + match[0].length;
+    }
+    const tail = src.slice(last);
+    if (tail) out.push(formatAnswerPlainSegmentInner(tail));
+    if (out.length > 0) return `$\\displaystyle ${out.join('')}$`;
+    return `$\\displaystyle ${formatAnswerPlainSegmentInner(src)}$`;
+  }
+
+  // 하위문제 라벨 `(N)` (N = 1~9) 이 하나 이상 들어있는 답을 처리한다.
+  //   - 라벨 자체는 수식 밖(텍스트) 으로 뽑아내 '(1)' 그대로 렌더.
+  //   - 라벨 뒤에는 공백 한 칸(\ ) 유지.
+  //   - 두 번째 이후 라벨 앞에는 추가 공백 두 칸(\ \ ) 삽입 (시각적 구분).
+  //
+  //   예)
+  //     입력  "(1) 36=2^{2}\\times 3^{2}, 60=... (2) p+q=..."
+  //     출력  "(1)\ $36=2^{2}\\times 3^{2}, 60=...$\ \ (2)\ $p+q=...$"
+  function formatAnswerWithSubLabels(raw) {
+    // 라벨 위치 찾기 : '(1)' ~ '(9)' 패턴. 공백/문자열 시작 앞뒤를 허용.
+    const labelRe = /\((\d)\)/g;
+    const matches = [];
+    let m;
+    while ((m = labelRe.exec(raw)) !== null) {
+      matches.push({ idx: m.index, end: m.index + m[0].length, label: m[0] });
+    }
+    if (matches.length === 0) return formatAnswerSegment(raw.trim());
+    if (matches.length === 1) {
+      const { end, label } = matches[0];
+      const head = raw.slice(0, matches[0].idx).trim();
+      const segment = raw.slice(end).replace(/^\s+/, '').replace(/\s+$/, '');
+      return [
+        head ? `${formatAnswerSegment(head)}\\hspace{0.35em}` : '',
+        label,
+        '\\hspace{0.33em}',
+        segment ? formatAnswerSegment(segment) : '',
+      ].join('');
+    }
+
+    const segments = matches.map((match, i) => {
+      const nextIdx = i + 1 < matches.length ? matches[i + 1].idx : raw.length;
+      return {
+        label: match.label,
+        value: raw.slice(match.end, nextIdx).replace(/^\s+/, '').replace(/\s+$/, ''),
+      };
+    });
+    const compactMeasure = segments
+      .map((seg) => `${seg.label} ${seg.value}`)
+      .join(' ')
+      .replace(/\\(?:dfrac|tfrac|frac)\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, '$1/$2')
+      .replace(/\\[a-zA-Z]+/g, ' ')
+      .replace(/[{}$\\^_]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const compactSubAnswers = !/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(raw)
+      && !/\[\[PB_ANSWER_FIG_[^\]]+\]\]|\[그림\]|\[\s*image\s*\]/i.test(raw)
+      && matches.length <= 3
+      && compactMeasure.length <= 72;
+    if (compactSubAnswers) {
+      return segments
+        .map((seg) => `${seg.label}\\hspace{0.33em}${formatAnswerSegment(seg.value)}`)
+        .join('\\hspace{5em}');
+    }
+
+    const prefix = [];
+    // 첫 라벨 이전 텍스트(거의 없지만 방어).
+    if (matches[0].idx > 0) {
+      const head = raw.slice(0, matches[0].idx).trim();
+      if (head) prefix.push(formatAnswerSegment(head), '\\par\\vspace{0.2\\baselineskip}');
+    }
+    const rows = segments.map((seg) => `${seg.label} & ${seg.value ? formatAnswerSegment(seg.value) : ''}`);
+    const table = '\\hspace*{0.15em}\\begin{tabular}[t]{@{}r@{\\hspace{0.35em}}>{\\raggedright\\arraybackslash}p{\\dimexpr\\linewidth-5.4em\\relax}@{}}'
+      + rows.join(' \\\\[0.28\\baselineskip] ')
+      + '\\end{tabular}';
+    return prefix.join('') + table;
+  }
+
+  function formatAnswerTextTex(ans) {
+    let raw = String(ans || '').trim();
+    if (!raw) return '-';
+    raw = normalizeSpecialTokens(raw);
+    // 규칙 1. 동그라미 보기 번호 단독.
+    if (/^[①②③④⑤⑥⑦⑧⑨⑩]$/.test(raw)) return escapeLatexText(raw);
+    // 규칙 2. 하위문제 라벨 `(N)` 이 있으면 전용 처리.
+    if (/\(\d\)/.test(raw)) return formatAnswerWithSubLabels(raw);
+    // 규칙 3. 단일 세그먼트.
+    return formatAnswerSegment(raw);
+  }
+
+  function formatAnswerTex(ans, question) {
+    const raw = stripLatexTextWrappers(String(ans || '').trim());
+    if (!raw) return '-';
+    const markerRe = /(\[\[PB_ANSWER_FIG_[^\]]+\]\]|\[그림\]|\[\s*image\s*\])/gi;
+    if (!markerRe.test(raw)) return formatAnswerTextTex(raw);
+    const labelMatches = [...raw.matchAll(/\((\d)\)/g)];
+    if (labelMatches.length >= 2) {
+      const groups = [];
+      for (let i = 0; i < labelMatches.length; i += 1) {
+        const start = labelMatches[i].index;
+        const end = i + 1 < labelMatches.length ? labelMatches[i + 1].index : raw.length;
+        groups.push({ start, text: raw.slice(start, end).trim() });
+      }
+      return groups.map((group, groupIndex) => {
+        markerRe.lastIndex = 0;
+        const parts = [];
+        let last = 0;
+        let figIndex = (raw.slice(0, group.start).match(markerRe) || []).length;
+        let match;
+        while ((match = markerRe.exec(group.text)) !== null) {
+          const before = group.text.slice(last, match.index).trim();
+          if (before) parts.push(formatAnswerTextTex(before));
+          parts.push(renderAnswerFigureLatex(question, figIndex));
+          figIndex += 1;
+          last = match.index + match[0].length;
+        }
+        const tail = group.text.slice(last).trim();
+        if (tail) parts.push(formatAnswerTextTex(tail));
+        const rendered = parts.join('\\hspace{0.45em}');
+        return groupIndex === 0 ? rendered : `\\par\\vspace{0.55\\baselineskip}${rendered}`;
+      }).join('');
+    }
+    markerRe.lastIndex = 0;
+    const out = [];
+    let last = 0;
+    let figIndex = 0;
+    let match;
+    while ((match = markerRe.exec(raw)) !== null) {
+      const before = raw.slice(last, match.index).trim();
+      if (before) out.push(formatAnswerTextTex(before));
+      out.push(renderAnswerFigureLatex(question, figIndex));
+      figIndex += 1;
+      last = match.index + match[0].length;
+    }
+    const tail = raw.slice(last).trim();
+    if (tail) out.push(formatAnswerTextTex(tail));
+    return out.join('\\hspace{0.45em}');
+  }
+
+  const MAX_SLOTS = 5;
+  function answerTextForMeasure(q) {
+    return stripLatexTextWrappers(resolveAnswer(q))
+      .replace(/\[\[PB_ANSWER_FIG_[^\]]+\]\]|\[그림\]|\[\s*image\s*\]/gi, ' 그림 ')
+      .replace(/\\(?:dfrac|tfrac|frac)\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, '$1/$2')
+      .replace(/\\[a-zA-Z]+/g, ' ')
+      .replace(/[{}$\\^_]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  function quickAnswerSpan(q) {
+    const answer = resolveAnswer(q);
+    const measure = answerTextForMeasure(q);
+    const subCount = (answer.match(/\(\d\)/g) || []).length;
+    const figCount = (answer.match(/\[\[PB_ANSWER_FIG_[^\]]+\]\]|\[그림\]|\[\s*image\s*\]/gi) || []).length;
+    let span = 1;
+    if (subCount >= 2) span = 5;
+    else if (figCount >= 2 || measure.length >= 32) span = 3;
+    else if (subCount >= 2 || figCount >= 1 || measure.length >= 17) span = 2;
+    if (measure.length >= 54) span = 5;
+    return Math.max(1, Math.min(MAX_SLOTS, span));
+  }
+  function quickAnswerHasTallContent(q) {
+    const answer = resolveAnswer(q);
+    return /\\(?:dfrac|tfrac|frac)\b|\\begin\{(?:cases|array|aligned|alignedat|gathered|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|smallmatrix)\}|\\left|\\right|\[\[PB_ANSWER_FIG_[^\]]+\]\]|\[그림\]|\[\s*image\s*\]/i.test(answer);
+  }
+  function spanSpec(span) {
+    const extraTabColSep = Math.max(0, (span - 1) * 2);
+    return `>{\\raggedright\\arraybackslash}p{\\dimexpr ${span}\\quickanswercellwd+${extraTabColSep}\\tabcolsep\\relax}`;
+  }
+  function quickAnswerCell(q) {
+    const num = escapeLatexText(String(q?.question_number || '?'));
+    const answer = formatAnswerTex(resolveAnswer(q), q);
+    const stretch = quickAnswerHasTallContent(q) ? '1.55' : '1.18';
+    const lineSkip = quickAnswerHasTallContent(q) ? '1.25em' : '0.55em';
+    return `\\begin{minipage}[t]{\\linewidth}\\raggedright\\setstretch{${stretch}}\\lineskiplimit=0.25em\\lineskip=${lineSkip}\\setbox0=\\hbox{\\textbf{${num}.}\\enspace}\\hangindent=\\wd0\\hangafter=1\\noindent\\makebox[\\wd0][l]{\\textbf{${num}.}\\enspace}${answer}\\end{minipage}`;
+  }
+  function cellLatex(item) {
+    if (!item) return '';
+    const body = quickAnswerCell(item.q);
+    if (item.span <= 1) return body;
+    return `\\multicolumn{${item.span}}{${spanSpec(item.span)}}{${body}}`;
+  }
+
+  const rows = [];
+  let row = [];
+  let used = 0;
+  for (const q of qs) {
+    const span = quickAnswerSpan(q);
+    if (used > 0 && used + span > MAX_SLOTS) {
+      while (used < MAX_SLOTS) {
+        row.push(null);
+        used += 1;
+      }
+      rows.push(row);
+      row = [];
+      used = 0;
+    }
+    row.push({ q, span });
+    used += span;
+    if (used >= MAX_SLOTS) {
+      rows.push(row);
+      row = [];
+      used = 0;
+    }
+  }
+  if (row.length > 0) {
+    while (used < MAX_SLOTS) {
+      row.push(null);
+      used += 1;
+    }
+    rows.push(row);
+  }
+  const latexRows = rows.map((items) => {
+    const hasTall = items.some((item) => item && quickAnswerHasTallContent(item.q));
+    return items.map(cellLatex).join(' & ') + (hasTall ? ' \\\\[0.78\\baselineskip]' : ' \\\\');
+  });
+  const colSpec = Array.from({ length: MAX_SLOTS }, () => spanSpec(1)).join('');
+
+  return [
+    '\\clearpage',
+    // 빠른정답 페이지는 overlay(가로선/세로 단구분선/페이지박스)와 fancyhdr 페이지번호를
+    //   모두 제거한 '깨끗한' 페이지로 출력.
+    //   - \thispagestyle{empty} : fancyhdr/plain 기본 요소(페이지번호) 제거.
+    //   - \AtBeginShipoutNext{\global\quickanswerpagetrue} : 이 페이지의 shipout 타이밍에
+    //     overlay 초입의 \ifquickanswerpage 가 true 가 되어 overlay 를 전부 스킵.
+    //   - 또한 직전 페이지가 제목페이지였을 경우 \mocktitlepage 플래그도 false 로 리셋.
+    '\\thispagestyle{empty}',
+    '\\AtBeginShipoutNext{\\global\\quickanswerpagetrue\\global\\mocktitlepagefalse}',
+    '\\begin{center}',
+    '{\\Large\\bfseries 빠른정답}\\par',
+    '\\vspace{12pt}',
+    '\\setlength{\\tabcolsep}{2.5pt}',
+    '\\newlength{\\quickanswercellwd}',
+    '\\renewcommand{\\arraystretch}{1.3}',
+    '\\begin{minipage}{0.433\\textwidth}',
+    '\\setlength{\\quickanswercellwd}{\\dimexpr\\linewidth/5-2\\tabcolsep\\relax}',
+    `\\begin{tabular}{${colSpec}}`,
+    '\\hline',
+    latexRows.join('\n'),
+    '\\hline',
+    '\\end{tabular}',
+    '\\end{minipage}',
+    '\\end{center}',
+  ].join('\n');
+}
+
+function parsePageColumnOverrides(raw) {
+  if (!Array.isArray(raw)) return {};
+  const out = {};
+  for (const entry of raw) {
+    const pageIdx = Number(entry?.pageIndex ?? entry?.page ?? entry?.pageNo ?? -1);
+    const left = Number(entry?.left ?? entry?.leftCount ?? entry?.col1 ?? -1);
+    const right = Number(entry?.right ?? entry?.rightCount ?? entry?.col2 ?? -1);
+    if (pageIdx < 1 || left < 0 || right < 0) continue;
+    out[pageIdx - 1] = { left: Math.max(1, left), right: Math.max(0, right) };
+  }
+  return out;
+}
+
+export function buildDocumentTexSource(questions, options = {}) {
+  const {
+    paper = 'B4',
+    fontFamily = 'Malgun Gothic',
+    fontBold = 'Malgun Gothic Bold',
+    fontRegularPath = '',
+    subjectFontPath = '',
+    fontSize = 11,
+    columns = 2,
+    subjectTitle = '수학 영역',
+    titlePageTopText = '',
+    profile = '',
+    maxQuestionsPerPage = 0,
+    hidePreviewHeader = false,
+    hideQuestionNumber = false,
+    questionNumberPlacement = 'inline',
+    questionNumberFormat = 'source',
+    geometryOverride = '',
+    pageColumnQuestionCounts = null,
+    includeAcademyLogo = false,
+    academyLogoPath = '',
+    academyName = '',
+    includeCoverPage = false,
+    coverPageTexts = {},
+    includeQuestionScore = false,
+    questionScoreByQuestionId = null,
+    includeQuickAnswer = false,
+    // 제목 페이지 인덱스(1-based). 기본은 [1] 이 아니라 빈 배열 → 호출부에서 정함.
+    titlePageIndices = [],
+    // 제목 페이지별 타이틀/부제 override. [{ page, title, subtitle }, ...]
+    titlePageHeaders = [],
+    // UI 가 관리하는 컬럼 라벨 앵커. manual/auto/suppressed 3가지 source 를 가진다.
+    //   - manual   : 사용자가 직접 입력한 라벨 (auto 를 덮어씀)
+    //   - auto     : 서버 기본 생성. 클라이언트가 payload 에 포함해 보내면 그대로 그려진다.
+    //   - suppressed : 사용자가 × 로 '제거' 한 slot. 이 slot 에는 auto 라벨도 출력하지 않는다.
+    columnLabelAnchors = [],
+    disableIndependentSetGrouping = false,
+    previewIndependentSetCommonStem = false,
+    reviewPdf = false,
+    // 클라이언트(Flutter) 가 '새로고침' / 'PDF 생성' 경로에서 true 로 넘겨주는 플래그.
+    //   true 이면 모드 전환 기반 자동 라벨 생성(예: '5지선다형') 을 전면 중단하고,
+    //   columnLabelAnchors 에 들어있는 항목들만 그대로 사용한다.
+    disableAutoLabels = false,
+    pairAnchorMeasure = false,
+    pairAnchorOffsets = null,
+    pairAnchor2Pass = false,
+    layoutMeta = null,
+  } = options;
+
+  const logoEnabled = includeAcademyLogo && !!academyLogoPath;
+  const isAssignmentProfile = profile === 'assignment';
+  const effectiveStemSizePt = isAssignmentProfile
+    ? Math.max(8, Number(fontSize || 11) - 1.5)
+    : Math.max(8, Number(fontSize || 11) - 0.5);
+  const assignmentAboveNumberFontPt = isAssignmentProfile
+    ? Math.max(8, ((Number(fontSize || 11) + 1) * 1.21) - 1.5)
+    : null;
+
+  const preamble = buildPreamble({
+    paper, fontFamily, fontBold, fontRegularPath, fontSize,
+    subjectFontPath,
+    subjectTitle, profile,
+    hidePreviewHeader,
+    geometryOverride,
+    includeAcademyLogo: logoEnabled,
+    academyLogoPath,
+    academyName,
+    titlePageTopText,
+    pairAnchorSupport: pairAnchorMeasure || pairAnchor2Pass,
+  });
+
+  const parts = [preamble];
+  parts.push('\\begin{document}');
+  if (isAssignmentProfile) {
+    const leadPt = Math.max(effectiveStemSizePt * 1.18, effectiveStemSizePt + 1).toFixed(2);
+    parts.push(`\\fontsize{${effectiveStemSizePt.toFixed(2)}pt}{${leadPt}pt}\\selectfont`);
+  }
+  parts.push('\\raggedright');
+  parts.push('\\lineskiplimit=0.4em\\lineskip=1.2em\n');
+
+  const qList = Array.isArray(questions) ? questions : [];
+  // 독립형 세트(independent_set)는 프로필과 무관하게 [15~16] 헤더 + 공통발문 1회 +
+  //   하위문항 형태로 "그룹핑"하는 것이 기본 동작이다(PDF 출처 DB 문제와 동일).
+  //   오직 disableIndependentSetGrouping 이 명시적으로 켜진 경우에만 그룹핑을 끄고,
+  //   이때 previewIndependentSetCommonStem 이 있으면 문항별로 공통발문을 붙인다.
+  const visualQList = (profile === 'review_compact' || reviewPdf === true)
+    ? qList
+    : (disableIndependentSetGrouping === true
+        ? (previewIndependentSetCommonStem === true
+            ? wrapIndependentSetQuestionsForSinglePreview(qList)
+            : qList)
+        : groupIndependentSetQuestionsForRender(qList));
+  if (profile === 'review_compact' || reviewPdf === true) {
+    const resolveReviewAnswer = (q) => {
+      const exp = String(q?.export_answer || '').trim();
+      if (exp) return exp;
+      const obj = String(q?.objective_answer_key || '').trim();
+      const allowSubjective = q?.allow_subjective !== false;
+      const isObjectiveMode = String(q?.export_mode || q?.questionMode || q?.mode || '').trim() === 'objective';
+      if (!allowSubjective || isObjectiveMode) {
+        if (obj) return obj;
+        return '(미기입)';
+      }
+      const sub = String(q?.subjective_answer || '').trim();
+      if (sub) return sub;
+      if (obj) return obj;
+      return '(미기입)';
+    };
+    const renderReviewAnswer = (q) => {
+      const raw = resolveReviewAnswer(q)
+        .replace(/\[\[PB_ANSWER_FIG_[^\]]+\]\]|\[그림\]|\[\s*image\s*\]/gi, '[그림]');
+      return smartTexLine(raw, Array.isArray(q?.equations) ? q.equations : []);
+    };
+    parts.push('\\setlength{\\columnsep}{1.2em}');
+    parts.push('\\begin{multicols}{2}');
+    for (const q of qList) {
+      parts.push('\\noindent');
+      parts.push(renderOneQuestion(q, {
+        showQuestionNumber: !hideQuestionNumber,
+        questionNumberPlacement,
+        questionNumberFormat,
+        includeQuestionScore,
+        questionScoreByQuestionId,
+        stemSizePt: fontSize,
+      }));
+      parts.push(
+        `\\noindent\\fbox{\\begin{minipage}{0.96\\linewidth}\\textbf{정답:} ${renderReviewAnswer(q)}\\end{minipage}}`,
+      );
+      parts.push('\\par\\vspace{0.8em}');
+    }
+    parts.push('\\end{multicols}');
+    parts.push('\\end{document}');
+    return parts.join('\n');
+  }
+  const isMockExamProfile = profile === 'mock' || profile === 'csat';
+  const isMock = isMockExamProfile || isAssignmentProfile;
+  const effectiveLayoutMeta = layoutMeta && typeof layoutMeta === 'object' ? layoutMeta : null;
+  let lastMode = null;
+
+  // 표지 페이지 삽입 (본문 앞). mock/csat 뿐 아니라 일반 프로파일에서도 옵션이 켜졌으면 허용.
+  if (includeCoverPage) {
+    parts.push(renderCoverPageLatex(coverPageTexts, {
+      academyLogoPath: logoEnabled ? academyLogoPath : '',
+    }));
+  }
+
+  if (isMock && columns >= 2) {
+    const qPerPage = parsePositiveInt(maxQuestionsPerPage, 4);
+    const leftSlots = Math.max(1, Math.ceil(qPerPage / 2));
+    const rightSlots = Math.max(1, qPerPage - leftSlots);
+
+    // 제목 페이지 인덱스/헤더 정규화.
+    // - titlePageIndices 가 비어있으면 기본값 [1] 을 사용(첫 페이지를 제목 페이지로).
+    // - 각 페이지별 { title, subtitle } 을 Map<pageNo, ...> 로 뽑는다.
+    // - title 이 비어있으면 subjectTitle 을, titleTop 은 titlePageTopText 를 폴백으로 사용.
+    const titlePageSet = new Set(
+      (Array.isArray(titlePageIndices) && titlePageIndices.length > 0
+        ? titlePageIndices
+        : [1]
+      )
+        .map((one) => Number.parseInt(String(one ?? ''), 10))
+        .filter((n) => Number.isFinite(n) && n >= 1),
+    );
+    const titlePageHeaderMap = new Map();
+    if (Array.isArray(titlePageHeaders)) {
+      for (const row of titlePageHeaders) {
+        if (!row || typeof row !== 'object') continue;
+        const page = Number.parseInt(
+          String(row.page ?? row.pageIndex ?? row.pageNo ?? ''),
+          10,
+        );
+        if (!Number.isFinite(page) || page < 1) continue;
+        titlePageHeaderMap.set(page, {
+          title: String(row.title ?? row.subjectTitle ?? '').trim(),
+          subtitle: String(row.subtitle ?? row.sub ?? '').trim(),
+          titleTop: String(row.titleTop ?? row.topTitle ?? '').trim(),
+        });
+      }
+    }
+    const buildTitleHeaderForPage = (pageNo) => {
+      if (!titlePageSet.has(pageNo)) return null;
+      const override = titlePageHeaderMap.get(pageNo) || {};
+      const title = override.title || subjectTitle || '';
+      const subtitle = override.subtitle || '';
+      // titleTop 은 첫 제목페이지뿐 아니라 중간에 추가된 제목페이지에서도 동일하게 표시.
+      //   (override.titleTop 이 있으면 우선, 없으면 공용 titlePageTopText 폴백.)
+      const titleTop = (override.titleTop || titlePageTopText || '').trim();
+      if (!title && !subtitle && !titleTop) return null;
+      return { titleTop, title, subtitle };
+    };
+
+    const overrides = parsePageColumnOverrides(pageColumnQuestionCounts);
+    const hasOverrides = Object.keys(overrides).length > 0;
+
+    let pages;
+    let assignmentPageColumnCounts = null;
+    if (hasOverrides) {
+      pages = [];
+      let cursor = 0;
+      let pageNo = 0;
+      while (cursor < visualQList.length) {
+        const ov = overrides[pageNo];
+        const perPage = ov ? (ov.left + ov.right) : qPerPage;
+        pages.push(visualQList.slice(cursor, cursor + perPage));
+        cursor += perPage;
+        pageNo += 1;
+      }
+    } else if (isAssignmentProfile && qPerPage === 4) {
+      const assignmentPlan = chunkQuestionsForAssignmentGrid(visualQList);
+      pages = assignmentPlan.pages;
+      assignmentPageColumnCounts = assignmentPlan.pageColumnCounts;
+    } else {
+      pages = chunkQuestionsForMockGrid(visualQList, qPerPage);
+    }
+
+    // mock 경로 전체에 걸쳐 sectionLabel 결정을 위한 "직전 문항 mode".
+    //   페이지 경계를 넘어도 유지되어야, 같은 mode 가 이어지는 경우 중복 라벨을 찍지 않음.
+    let lastModeMock = null;
+    // 페이지별로 중복되지 않는 macro prefix (알파벳 A, B, C, ... → row 수 늘려야 하면 AA, AB).
+    const toPageMacroPrefix = (idx) => {
+      // 숫자 → 알파벳 (0 = A, 1 = B, ..., 25 = Z, 26 = AA).
+      let n = idx;
+      let s = '';
+      do {
+        s = String.fromCharCode(65 + (n % 26)) + s;
+        n = Math.floor(n / 26) - 1;
+      } while (n >= 0);
+      return s;
+    };
+    // 제목페이지 전용 geometry (사용자 요청 4차):
+    //   - 부제(×1.1) + vskip 11.7pt + 큰 타이틀(\mockTitleFontSize) 을 fancyhdr 의 [C] vbox 로 그림.
+    //     vbox 예상 높이 ≈ 22pt(부제 lead) + 11.7pt + 36pt(타이틀 lead) ≈ 70pt ⇒ headheight=72pt.
+    //   - headsep=14pt : 헤더 바닥 ↔ body_top 간격. 가로선은 이 범위 혹은 헤더 내부에 배치됨.
+    //   - top ≈ 34mm ≈ 96.4pt : headheight+headsep = 86pt 를 top 안에 수용.
+    //   - bottom / hmargin 은 일반 페이지와 동일 (세로선 끝 / 페이지박스 위치 유지).
+    // 사용자 요청 18차: 제목페이지 부제/페이지라벨 정렬은 유지한 채,
+    //   가로 디바이더와 슬롯 시작점을 한 번 더 아래로 보낸다.
+    //   body_top 과 headsep 을 동일하게 +4.56pt 확장하면 header bottom 은 유지되고
+    //   body_top/디바이더/슬롯만 선형으로 하향된다.
+    const titleTopMm = isAssignmentProfile ? '36.81mm' : '52.59mm';
+    const titleHeadSepPt = isAssignmentProfile ? '27.08pt' : '38.68pt';
+    const titleHMargin = isAssignmentProfile ? '11.34mm' : '14mm';
+    const titleGeom = `${paper === 'A3' ? 'a3paper' : (paper === 'A4' ? 'a4paper' : 'b4paper')}`
+      + `,hmargin=${titleHMargin},top=${titleTopMm},bottom=20mm,headheight=72pt,headsep=${titleHeadSepPt}`;
+    // 직전 페이지가 제목페이지였는지 기록 (일반 페이지 진입 시 \restoregeometry 삽입용).
+    let activeTitleGeom = false;
+    const autoColumnLabelAnchors = [];
+    // UI 에서 들어온 columnLabelAnchors 를 page→(col,row) 맵으로 정규화.
+    //   manual: 해당 slot 의 auto 라벨을 덮어씀.
+    //   suppressed: 해당 slot 의 라벨을 완전히 제거 (auto 재생성도 금지).
+    //   auto: 현재 XeLaTeX 경로에선 재생성이 기본이므로 참고용.
+    //
+    // 주의: 서버(api/worker)의 normalizeColumnLabelAnchors 를 거치면
+    //   one.page 는 'first' | 'all' | number 중 하나가 될 수 있다.
+    //   'first' 는 1페이지, 'all' 은 모든 페이지로 해석해야 한다.
+    //   이전에 Number.parseInt 만 쓰면 'first' 가 NaN 이 되어 suppressed
+    //   entry 가 drop 되는 버그가 있었음.
+    const resolveAnchorPages = (raw, totalPages) => {
+      if (raw === 'all' || raw === 'every') {
+        const out = [];
+        for (let p = 1; p <= totalPages; p += 1) out.push(p);
+        return out;
+      }
+      if (raw === 'first' || raw === '' || raw === null || raw === undefined) {
+        return [1];
+      }
+      const str = String(raw).trim().toLowerCase();
+      if (str === 'all' || str === 'every') {
+        const out = [];
+        for (let p = 1; p <= totalPages; p += 1) out.push(p);
+        return out;
+      }
+      if (!str || str === 'first') return [1];
+      const n = Number.parseInt(str, 10);
+      if (Number.isFinite(n) && n >= 1) return [n];
+      return [];
+    };
+    const normalizedAnchorByPage = new Map();
+    if (Array.isArray(columnLabelAnchors)) {
+      for (const one of columnLabelAnchors) {
+        if (!one || typeof one !== 'object') continue;
+        const colRaw = Number.parseInt(
+          String(one.columnIndex ?? one.column ?? one.col ?? ''),
+          10,
+        );
+        const rowRaw = Number.parseInt(
+          String(one.rowIndex ?? one.row ?? ''),
+          10,
+        );
+        if (!Number.isFinite(colRaw) || colRaw < 0) continue;
+        const rowIdx = Number.isFinite(rowRaw) && rowRaw >= 0 ? rowRaw : 0;
+        const sourceRaw = String(one.source || '').trim().toLowerCase();
+        const label = String(one.label ?? one.text ?? '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        const rawPage = one.page ?? one.pageIndex ?? one.pageNo ?? 1;
+        const pageNos = resolveAnchorPages(rawPage, pages.length);
+        for (const pageNoRaw of pageNos) {
+          if (!normalizedAnchorByPage.has(pageNoRaw)) {
+            normalizedAnchorByPage.set(pageNoRaw, new Map());
+          }
+          normalizedAnchorByPage
+            .get(pageNoRaw)
+            .set(`${colRaw}:${rowIdx}`, {
+              source: sourceRaw === 'suppressed'
+                ? 'suppressed'
+                : sourceRaw === 'auto'
+                  ? 'auto'
+                  : 'manual',
+              label,
+            });
+        }
+      }
+    }
+    for (let i = 0; i < pages.length; i += 1) {
+      const pageNo = i + 1;
+      const titleHeader = hidePreviewHeader ? null : buildTitleHeaderForPage(pageNo);
+      // 페이지 진입 시 제목페이지 플래그 명시 설정 — shipout overlay 가 세로선
+      //   시작 y 를 결정하는 근거. renderMockGridPageLatex 내부에서 true 를 set 하지만
+      //   '일반 페이지' 에선 명시적으로 false 로 리셋해야 직전 제목페이지 상태가
+      //   이월되지 않는다.
+      if (titleHeader) {
+        if (i > 0 && activeTitleGeom) {
+          parts.push('\\newpage\n');
+        } else if (i > 0) {
+          parts.push('\\newpage\n');
+        }
+        // 제목페이지 진입: geometry 를 headheight 확장 버전으로 전환.
+        if (!activeTitleGeom) {
+          parts.push(`\\YggNewGeometryNoClear{${titleGeom}}`);
+          activeTitleGeom = true;
+        }
+        // `\fancyhead[C]` vbox 가 참조할 글로벌 매크로에 부제/타이틀 텍스트 세팅.
+        //   (subtitle 필드는 현재 디자인에서 사용하지 않음 — titleTop=부제, title=메인타이틀.)
+        parts.push(`\\gdef\\mockTitlePageSubtitle{${escapeLatexText(titleHeader.titleTop || '')}}`);
+        parts.push(`\\gdef\\mockTitlePageMain{${escapeLatexText(titleHeader.title || '')}}`);
+        parts.push('\\thispagestyle{mocktitle}');
+        // 이 페이지(ship out 직전)에만 제목페이지 플래그 ON.
+        //   \AtBeginShipoutNext 는 '다음 1회의 shipout 직전' 실행되므로
+        //   \AddToShipoutPictureFG 의 \ifmocktitlepage 분기를 이 페이지에서만 true 로.
+        parts.push('\\AtBeginShipoutNext{\\global\\mocktitlepagetrue}');
+      } else {
+        // 일반 페이지: 직전이 제목페이지였다면 geometry 를 원복.
+        if (activeTitleGeom) {
+          parts.push('\\newpage\n');
+          parts.push('\\YggRestoreGeometryNoClear');
+          activeTitleGeom = false;
+        } else if (i > 0) {
+          parts.push('\\newpage\n');
+        }
+        parts.push('\\AtBeginShipoutNext{\\global\\mocktitlepagefalse}');
+        if (i === 0 && logoEnabled && !includeCoverPage) {
+          // 첫 페이지 로고 강조(mockfirst) — 표지가 없고 제목 페이지 헤더도 없을 때.
+          parts.push('\\thispagestyle{mockfirst}');
+        }
+      }
+      const ov = overrides[i] || assignmentPageColumnCounts?.[i] || null;
+      const pageLeftSlots = ov ? ov.left : leftSlots;
+      const pageRightSlots = ov ? ov.right : rightSlots;
+      // 페이지 문항들의 sectionLabel 결정. 문항 mode 가 직전 mode 와 다를 때만 라벨 부여.
+      const pageQs = pages[i];
+      const pageAnchorMap = normalizedAnchorByPage.get(pageNo) || new Map();
+      const pageLabels = isMockExamProfile
+        ? pageQs.map((q, idx) => {
+          const qMode = q?.mode
+            || q?.questionMode
+            || q?.export_mode
+            || q?.exportMode
+            || 'objective';
+          const modeChanged = qMode !== lastModeMock;
+          lastModeMock = qMode;
+          const columnIndex = idx < pageLeftSlots ? 0 : 1;
+          const rowIndex = idx < pageLeftSlots ? idx : (idx - pageLeftSlots);
+          const anchorKey = `${columnIndex}:${rowIndex}`;
+          const override = pageAnchorMap.get(anchorKey);
+          // 사용자가 × 로 제거한 slot: 라벨을 완전히 출력하지 않음.
+          if (override?.source === 'suppressed') return null;
+          // 사용자가 직접 입력한 라벨 / 이전 렌더에서 auto 로 붙었다가 클라이언트가 보관해서
+          //   다시 전달한 라벨: 그대로 출력. (auto 든 manual 이든 label 이 있으면 우선.)
+          if (override && override.label) {
+            return override.label;
+          }
+          // 새로고침/PDF 생성 경로에서는 모드 전환 기반 자동 라벨 생성을 중단한다.
+          //   (최초 렌더 경로에서는 flag 가 false 라 아래 기본 분기로 진입해 auto-gen 됨)
+          if (disableAutoLabels) return null;
+          if (!modeChanged) return null;
+          if (qMode === 'objective') return '5지선다형';
+          if (qMode === 'essay') return '서술형';
+          return '단답형';
+        })
+        : pageQs.map(() => null);
+      const defaultTopPt = titleHeader ? 16 : 9.2;
+      const defaultPaddingTopPt = titleHeader ? 27 : 35.8;
+      pageLabels.forEach((label, idx) => {
+        const columnIndex = idx < pageLeftSlots ? 0 : 1;
+        const rowIndex = idx < pageLeftSlots ? idx : (idx - pageLeftSlots);
+        const anchorKey = `${columnIndex}:${rowIndex}`;
+        const override = pageAnchorMap.get(anchorKey);
+        if (override?.source === 'suppressed') {
+          autoColumnLabelAnchors.push({
+            page: pageNo,
+            columnIndex,
+            rowIndex,
+            label: '',
+            source: 'suppressed',
+            topPt: defaultTopPt,
+            paddingTopPt: defaultPaddingTopPt,
+          });
+          return;
+        }
+        if (!label) return;
+        autoColumnLabelAnchors.push({
+          page: pageNo,
+          columnIndex,
+          rowIndex,
+          label,
+          source: override?.source === 'manual' ? 'manual' : 'auto',
+          topPt: defaultTopPt,
+          paddingTopPt: defaultPaddingTopPt,
+        });
+      });
+      parts.push(
+        renderMockGridPageLatex(pages[i], {
+          leftSlots: pageLeftSlots,
+          rightSlots: pageRightSlots,
+          showQuestionNumber: !hideQuestionNumber,
+          questionNumberPlacement,
+          questionNumberFormat,
+          isFirstPage: i === 0 && !titleHeader,
+          stemSizePt: effectiveStemSizePt,
+          aboveNumberFontPtOverride: assignmentAboveNumberFontPt,
+          includeQuestionScore,
+          questionScoreByQuestionId,
+          isAssignmentProfile,
+          titleHeader,
+          sectionLabels: pageLabels,
+          pageMacroPrefix: toPageMacroPrefix(i),
+          pairAnchorMeasure,
+          pairAnchorOffsets,
+          pairAnchor2Pass,
+        }),
+      );
+      parts.push('\n');
+    }
+    if (effectiveLayoutMeta) {
+      effectiveLayoutMeta.columnLabelAnchors = autoColumnLabelAnchors;
+    }
+  } else {
+    if (!hidePreviewHeader && (titlePageTopText || subjectTitle)) {
+      parts.push('\\begin{center}');
+      if (titlePageTopText) {
+        parts.push(`{\\small ${escapeLatexText(titlePageTopText)}}\\\\[4pt]`);
+      }
+      parts.push(`{\\Large\\bfseries ${escapeLatexText(subjectTitle)}}`);
+      parts.push('\\end{center}');
+      parts.push('\\vspace{6pt}');
+      parts.push('\\hrule\\vspace{8pt}\n');
+    }
+
+    const forcePagePerQuestion =
+      parsePositiveInt(maxQuestionsPerPage, 0) === 1 && columns < 2;
+    const simplePerPage = parsePositiveInt(maxQuestionsPerPage, 0);
+    const chunkSimplePages = columns >= 2 && simplePerPage > 0 && simplePerPage < 99;
+    const simplePages = [];
+    if (chunkSimplePages) {
+      for (let start = 0; start < visualQList.length; start += simplePerPage) {
+        simplePages.push(visualQList.slice(start, start + simplePerPage));
+      }
+    } else {
+      simplePages.push(visualQList);
+    }
+
+    for (let pageIdx = 0; pageIdx < simplePages.length; pageIdx += 1) {
+      const pageQuestions = simplePages[pageIdx];
+      if (pageIdx > 0) parts.push('\\newpage\n');
+
+    if (columns >= 2) {
+      parts.push(`\\begin{multicols}{${columns}}\n`);
+    }
+
+      for (let i = 0; i < pageQuestions.length; i++) {
+      if (i > 0) {
+        if (forcePagePerQuestion) {
+          parts.push('\\newpage\n');
+        } else {
+          parts.push('\\vspace{10pt}\n');
+        }
+      }
+
+        const q = pageQuestions[i];
+      let sectionLabel = null;
+        const qMode = q?.mode
+          || q?.questionMode
+          || q?.export_mode
+          || q?.exportMode
+          || 'objective';
+
+      if (isMock) {
+        if (qMode !== lastMode) {
+          if (qMode === 'objective') sectionLabel = '5지선다형';
+          else if (qMode === 'essay') sectionLabel = '서술형';
+          else sectionLabel = '단답형';
+          lastMode = qMode;
+        }
+      }
+
+      parts.push(
+        renderOneQuestion(q, {
+          sectionLabel,
+          showQuestionNumber: !hideQuestionNumber,
+            questionNumberPlacement,
+            questionNumberFormat,
+          mode: qMode,
+            stemSizePt: effectiveStemSizePt,
+            aboveNumberFontPtOverride: assignmentAboveNumberFontPt,
+            includeQuestionScore,
+            questionScoreByQuestionId,
+            layoutColumns: columns,
+        }),
+      );
+      parts.push('\n');
+    }
+
+    if (columns >= 2) {
+      parts.push('\\end{multicols}\n');
+      }
+    }
+  }
+
+  // 빠른정답 표: 마지막 페이지 바닥에 '정답표' 를 삽입.
+  if (includeQuickAnswer && qList.length > 0) {
+    parts.push('\\clearpage');
+    parts.push(renderQuickAnswerTableLatex(qList));
+  }
+
+  parts.push('\\end{document}\n');
+  if (effectiveLayoutMeta && !Array.isArray(effectiveLayoutMeta.columnLabelAnchors)) {
+    effectiveLayoutMeta.columnLabelAnchors = [];
+  }
+  return parts.join('\n');
+}

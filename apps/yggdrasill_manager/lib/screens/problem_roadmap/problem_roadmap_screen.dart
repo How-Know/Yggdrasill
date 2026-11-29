@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -270,6 +271,13 @@ class _ProblemRoadmapScreenState extends State<ProblemRoadmapScreen> {
   final Map<String, Future<TextbookReviewRenderedRegion?>> _originalFutures = {};
   List<String> _editingVisualTags = const [];
   List<Map<String, dynamic>> _editingAlternatives = const [];
+  String _loadedEditorValues = '';
+
+  String get _editorValues => jsonEncode([
+    _answerEditCtrl.text, _solutionEditCtrl.text, _origSolutionCtrl.text, _origAnswerCtrl.text,
+    _stemEditCtrl.text, _choicesEditCtrl.text, _commonStemEditCtrl.text, _figureLayoutEdit,
+    _useFigureCrops, _editingVisualTags, _editingAlternatives,
+  ]);
 
   @override
   void initState() {
@@ -849,6 +857,7 @@ class _ProblemRoadmapScreenState extends State<ProblemRoadmapScreen> {
     _useFigureCrops = true;
     _editingVisualTags = [...item.visualTags];
     _editingAlternatives = [for (final a in item.alternativeSolutions) Map<String, dynamic>.from(a)];
+    _loadedEditorValues = _editorValues;
     _ensureSelectedCards(item);
   }
 
@@ -1165,9 +1174,10 @@ class _ProblemRoadmapScreenState extends State<ProblemRoadmapScreen> {
       if ((problemUrl ?? '').isEmpty && solUrl.isEmpty && solError.isEmpty) return null;
       // 교재 원본(본문 PDF 문항 영역)을 같이 보내 V2 카드와 직접 대조한다(글자·그림 위치·그림 크기).
       final original = (problemUrl ?? '').isEmpty ? const <String, dynamic>{} : await _svc.originalImagesJson(scope, it);
-      final solutionOriginal = solUrl.isEmpty ? const <String, dynamic>{} : await _svc.solutionOriginalJson(scope, it);
+      final solutionOriginal = solUrl.isEmpty ? const <String, dynamic>{} : await _svc.solutionOriginalJson(scope, it, answerSolutionUrl: solUrl);
       return {
         'crop_id': it.cropId,
+        'card_signature': it.renderCardSignature,
         if ((problemUrl ?? '').isNotEmpty) 'problem_url': problemUrl,
         if (solUrl.isNotEmpty) 'answer_solution_url': solUrl,
         if (solError.isNotEmpty) 'answer_solution_error': solError,
@@ -1452,6 +1462,32 @@ class _ProblemRoadmapScreenState extends State<ProblemRoadmapScreen> {
   /// AI 본문 수정안(본문·선지·공통 발문)을 그대로 쓸 수 있는가. 공통 발문 중복 규칙 제안은 규칙 수정이 먼저 처리한다.
   static bool _textProposalUsable(TextbookProblemReviewItem it) =>
       it.hasPendingFixProposal && !it.fixProposalIsCommonStemDup && !it.commonStemDuplicated;
+
+  Future<void> _acceptRenderFinding(TextbookProblemReviewItem item) async {
+    final scope = _selectedScope;
+    if (scope == null) return;
+    final fields = TextbookProblemReviewItem.renderFieldLabels.entries.where((e) => item.renderChecks[e.key] == false).toList();
+    if (fields.isEmpty) return;
+    final field = fields.length == 1 ? fields.single.key : await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(title: const Text('원본과 대조한 항목'), children: [
+        for (final f in fields) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, f.key), child: Text(f.value)),
+      ]),
+    );
+    if (field == null || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      await _svc.acceptRenderFinding(scope, item, field);
+      if (!mounted) return;
+      await _loadItems(scope, reloadPreviews: false);
+      await _loadUnits();
+      if (mounted) setState(() => _notice = '${item.problemNumber}번의 현재 카드에 대한 렌더 지적을 확인 처리했습니다.');
+    } catch (e) {
+      if (mounted) setState(() => _notice = '렌더 지적 처리 실패: $e');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   Future<void> _saveAndApproveSingle(
     TextbookProblemReviewItem item, {
@@ -3683,7 +3719,7 @@ class _ProblemRoadmapScreenState extends State<ProblemRoadmapScreen> {
     final problemIssue = (item.qualityStatus == 'issue' || item.approvedButDiffers) && (originalIssue || stage2Issue);
     final solutionIssue = rc['answer_ok'] == false || rc['solution_ok'] == false;
 
-    final primaryKey = _cardKey(item.cropId, 'answer_solution', '${item.displayAnswer}\n${item.primarySolutionText}');
+    final primaryKey = _cardKey(item.cropId, 'answer_solution', item.answerSolutionCardSource);
     final aiKey = item.hasAiSolution ? _cardKey(item.cropId, 'ai_solution', item.aiSolution!) : null;
     final fixKey = _cardKey(
       item.cropId,
@@ -4532,6 +4568,11 @@ class _ProblemRoadmapScreenState extends State<ProblemRoadmapScreen> {
     final dirty = _problemEditDirty(item);
     final tagsDirty = _visualTagsDirty(item);
     final anyQualityDirty = dirty || tagsDirty;
+    final savedCardsVisible = (_previewUrlsByCropId[item.cropId] ?? '').isNotEmpty &&
+        (_cardUrlCache[_cardKey(item.cropId, 'answer_solution', item.answerSolutionCardSource)] ?? '').isNotEmpty;
+    // An AI proposal may already be in the editor. This decision applies to the
+    // saved student cards, and must not discard unsaved operator edits on reload.
+    final canAcceptShown = item.canAcceptRenderFinding && savedCardsVisible && _editorValues == _loadedEditorValues;
     final canSaveQuality = !_saving && !_runningReview && (item.qualityStatus != 'approved' || anyQualityDirty);
     final wfKey = _wfKey;
     final wfRunning = wfKey != null && TextbookWorkflowRunner.instance.isActive(wfKey);
@@ -4631,11 +4672,13 @@ class _ProblemRoadmapScreenState extends State<ProblemRoadmapScreen> {
                   ),
                 ],
                 // AI 가 재검토 뒤에도 문제라고 할 때만: 사람이 보고 그대로 통과시킨다(편집칸 수정이 있으면 함께 저장).
-                if (item.qualityStatus == 'issue')
+                if (item.renderBlocksReady || item.qualityStatus == 'issue')
                   OutlinedButton.icon(
-                    onPressed: !canSaveQuality
+                    onPressed: !canSaveQuality || wfRunning || wfConfirmed
                         ? null
-                        : () => unawaited(
+                        : item.renderBlocksReady
+                            ? (canAcceptShown ? () => unawaited(_acceptRenderFinding(item)) : null)
+                            : () => unawaited(
                               dirty ? _applyProblemFix(item, approve: true) : _saveAndApproveSingle(item, approveQuality: true),
                             ),
                     style: _outlineButtonStyle(color: _kTextSub),
@@ -4683,6 +4726,7 @@ class _ProblemRoadmapScreenState extends State<ProblemRoadmapScreen> {
               Icons.warning_amber_rounded,
             ),
           ],
+          if (item.ownerReviewedRender) _pillBadge('현재 카드 · 운영자 확인', _kAccent),
           const SizedBox(height: 12),
           _buildQuestionKindRow(item),
           const SizedBox(height: 12),

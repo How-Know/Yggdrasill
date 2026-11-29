@@ -25,6 +25,12 @@ void main() {
       ),
     ));
 
+    expect(find.text('1자리'), findsOneWidget);
+    expect(find.text('훈련'), findsNothing);
+    expect(find.text('10'), findsNothing);
+
+    await tester.tap(find.text('문항 수'));
+    await tester.pumpAndSettle();
     expect(find.text('1 · 6'), findsOneWidget);
     expect(find.text('5 · 6'), findsOneWidget);
 
@@ -33,7 +39,7 @@ void main() {
     expect(find.text('20% · 6'), findsWidgets);
     expect(find.byKey(const Key('addition-plan')), findsOneWidget);
 
-    await tester.tap(find.text('1자리').first);
+    await tester.tap(find.text('1자리'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('10'));
     await tester.pumpAndSettle();
@@ -44,7 +50,9 @@ void main() {
     expect(find.textContaining('+'), findsWidgets);
     await tester.tap(find.byKey(const Key('addition-apply')));
     await tester.pumpAndSettle();
-    expect(applied, contains('"kind":"natural_addition_v3"'));
+    expect(applied, contains('"kind":"natural_addition_assessment_v4"'));
+    expect(applied, contains('"operationLabel":"자연수 덧셈"'));
+    expect(applied, contains('"stop":"count"'));
   });
 
   testWidgets('덧셈 과제를 풀면 정확도가 과제 내용에 남는다', (tester) async {

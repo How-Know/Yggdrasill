@@ -5,7 +5,20 @@ import '../services/homework_session.dart';
 import '../services/student_api.dart';
 import '../services/textbook_api.dart';
 import '../widgets/student_confirm_sheet.dart';
+import 'addition_assessment_page.dart';
 import 'textbook_solve_screen.dart';
+
+String _additionStartMessage(HomeworkGroup group) {
+  final assessment = group.additionAssessment!;
+  if (!assessment.byTime) {
+    return '${assessment.limitLabel}을 풀면 시험이 끝나요.\n'
+        '시작을 누르면 첫 문항이 바로 나와요.\n\n'
+        '제출하거나 건너뛰면 이전 문제로 돌아갈 수 없어요.';
+  }
+  return '제한시간은 ${assessment.limitLabel}이에요.\n'
+      '시작을 누르면 첫 문항이 바로 나오고, 시간이 끝나면 시험이 끝나요.\n\n'
+      '제출하거나 건너뛰면 이전 문제로 돌아갈 수 없어요.';
+}
 
 /// 문항 스냅샷이 있는 교재 숙제를 배정 범위만 교재 풀이 화면에서 연다.
 ///
@@ -17,6 +30,35 @@ Future<bool> openDigitalHomeworkSolve(
   HomeworkGroup group, {
   String? coverRef,
 }) async {
+  if (group.additionAssessment != null) {
+    if (!context.mounted) return true;
+    final start = await showStudentConfirmSheet(
+      context: context,
+      title: '테스트 시작',
+      message: '${_additionStartMessage(group)}\n문항 시간이 끝나면 필기한 답을 확인해요. 시간 초과 3회면 시험이 끝나요.',
+      confirmLabel: '테스트 시작',
+      cancelLabel: '취소',
+      confirmIcon: Icons.timer_outlined,
+    );
+    if (!start || !context.mounted) return true;
+    if (HomeworkSession.instance.isRunningGroup(group.groupId)) {
+      await HomeworkSession.instance.pause();
+    }
+    if (!context.mounted) return true;
+    int? targetGrade;
+    try {
+      final profile = await StudentApi.instance.getDesiredLevel().timeout(const Duration(seconds: 4));
+      targetGrade = profile.levelCode;
+    } catch (_) {
+      // A missing profile or offline start uses the common training cutoff.
+    }
+    if (!context.mounted) return true;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => AdditionAssessmentPage(group: group, targetGrade: targetGrade)),
+    );
+    await HomeworkSession.instance.refresh();
+    return true;
+  }
   // 시간제한 테스트는 초기 V0에서 `프린트` 유형으로 잘못 저장된 기존 과제도
   // 문항 스냅샷이 있으면 전용 시험 화면으로 복구해 연다.
   if (!group.isTimedTest && (!group.digitalSolvable || group.isPrintSource)) {

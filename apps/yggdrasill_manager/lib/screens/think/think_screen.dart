@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../services/think/think_code_controller.dart';
 import '../../services/think/think_controller.dart';
 import '../../theme/manager_shell_colors.dart';
-import 'think_chat_tab.dart';
+import 'think_memory_map.dart';
 import 'think_memory_tab.dart';
 import 'think_status_dialog.dart';
 import 'think_style.dart';
@@ -23,15 +22,6 @@ class _ThinkScreenState extends State<ThinkScreen> {
   void initState() {
     super.initState();
     _c.ensureStarted();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ThinkCodeController.instance.setVisible(_c.tab == ThinkController.tabChat);
-    });
-  }
-
-  @override
-  void dispose() {
-    ThinkCodeController.instance.setVisible(false);
-    super.dispose();
   }
 
   @override
@@ -54,7 +44,7 @@ class _ThinkScreenState extends State<ThinkScreen> {
                         Text('Think', style: TextStyle(color: kThinkText, fontSize: 24, fontWeight: FontWeight.w900)),
                         SizedBox(height: 8),
                         Text(
-                          '교육철학과 결정을 기억하는 AI와 생각을 정리합니다. 기억과 실행은 직접 확인한 것만 남습니다.',
+                          '교육철학, 원칙, 결정과 메모를 살펴보고 편집합니다.',
                           style: TextStyle(color: kThinkSub, fontSize: 14),
                         ),
                       ],
@@ -64,9 +54,9 @@ class _ThinkScreenState extends State<ThinkScreen> {
                   _statusBadge(),
                   const SizedBox(width: 16),
                   ThinkPillTabs(
-                    labels: const ['대화', '기억', '사용량'],
+                    labels: const ['기억 지도', '기억 편집', '사용량'],
                     icons: const [
-                      Icons.forum_outlined,
+                      Icons.hub_outlined,
                       Icons.bookmarks_outlined,
                       Icons.insights_outlined,
                     ],
@@ -82,7 +72,17 @@ class _ThinkScreenState extends State<ThinkScreen> {
                     : IndexedStack(
                         index: _c.tab,
                         sizing: StackFit.expand,
-                        children: const [ThinkChatTab(), ThinkMemoryTab(), ThinkUsageTab()],
+                        children: [
+                          ThinkMemoryMap(
+                            memories: _c.memories,
+                            loading: _c.memoriesLoading,
+                            error: _c.memoriesError,
+                            onRefresh: _c.refreshMemories,
+                            onOpenMemory: _c.openMemory,
+                          ),
+                          const ThinkMemoryTab(),
+                          const ThinkUsageTab(),
+                        ],
                       ),
               ),
             ],

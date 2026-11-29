@@ -820,7 +820,7 @@ Future<void> printHomeworkTodoSheet({
   await _openPrintDialogForPath(outPath);
   _scheduleTempDelete(outPath);
   _refreshLessonRecordAfterPrint(
-    studentId: studentId,
+                                          studentId: studentId,
     classDateTime: classDateTime,
   );
 }
@@ -1649,7 +1649,7 @@ Future<_TodoSheetPayload> _prepareTodoSheetPayload({
         ? math.max(window.current, latestDueProgress)
         : completedTodayWithoutCheck
             ? math.max(previousProgress, 100)
-            : previousProgress;
+        : previousProgress;
     DateTime? checkedAt;
     String? checkOutcome;
     String? checkReason;

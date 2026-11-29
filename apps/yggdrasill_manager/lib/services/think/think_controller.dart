@@ -80,7 +80,6 @@ class ThinkController extends ChangeNotifier {
   void setTab(int value) {
     if (tab == value) return;
     tab = value;
-    ThinkCodeController.instance.setVisible(tab == tabChat);
     notifyListeners();
   }
 
@@ -91,7 +90,8 @@ class ThinkController extends ChangeNotifier {
 
   void openMemory(String id) {
     selectedMemoryId = id;
-    setTab(1);
+    tab = 1;
+    notifyListeners();
   }
 
   Future<void> openConversation(String id) async {

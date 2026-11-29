@@ -250,6 +250,8 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
   String? _examPresetOpeningId;
   final MockExamResourceService _mockExamService = MockExamResourceService();
   List<MockExamResourceCard> _mockExamCards = const <MockExamResourceCard>[];
+  Map<String, LearningProblemDocumentExportPreset> _mockExamPresetByLinkKey =
+      const <String, LearningProblemDocumentExportPreset>{};
   Map<String, List<int>> _mockExamMonthsByGrade = const <String, List<int>>{};
   String? _otherDocumentOpeningId;
 
@@ -1103,6 +1105,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     required String documentTitle,
     required ExamPrintPaper initial,
     bool showAnswerOptions = false,
+    bool extractedAnswers = false,
   }) {
     return showDialog<ExamPrintSelection>(
       context: context,
@@ -1111,6 +1114,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
         documentTitle: documentTitle,
         initial: initial,
         showAnswerOptions: showAnswerOptions,
+        extractedAnswers: extractedAnswers,
       ),
     );
   }
@@ -1178,6 +1182,11 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
 
   Future<void> _handleMockExamPrint(MockExamResourceCard card) async {
     if (!_printPickMode) return;
+    final preset = _mockExamPresetByLinkKey[card.presetLinkKey];
+    if (preset != null) {
+      await _handleMockExamPresetPrint(card, preset);
+      return;
+    }
     final title =
         card.line2.trim().isEmpty ? card.line1 : '${card.line1} ${card.line2}';
     final paper = await _pickExamPrintPaper(
@@ -1215,6 +1224,47 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
             paperSize: 'A4',
             duplexMode: paper.duplexMode,
             debugSource: 'resources.exam_mock_solution',
+            progressText: progressText,
+          );
+        },
+      );
+    } on StateError catch (e) {
+      if (!mounted) return;
+      showAppSnackBar(context, e.message);
+    } catch (_) {
+      if (!mounted) return;
+      showAppSnackBar(context, '인쇄 요청 중 오류가 발생했습니다.');
+    }
+  }
+
+  Future<void> _handleMockExamPresetPrint(
+    MockExamResourceCard card,
+    LearningProblemDocumentExportPreset preset,
+  ) async {
+    final title =
+        card.line2.trim().isEmpty ? card.line1 : '${card.line1} ${card.line2}';
+    final paper = await _pickExamPrintPaper(
+      documentTitle: title,
+      initial: examPrintPaperDefault(mockExam: true),
+      showAnswerOptions: true,
+      extractedAnswers: true,
+    );
+    if (paper == null || !mounted) return;
+    try {
+      await _runWithPrintProgressDialog(
+        run: (progressText) async {
+          final prepared = await ExamResourcePrint().preparePresetPdf(
+            preset: preset,
+            includeAnswerSheet: paper.includeAnswer,
+            includeExplanation: paper.includeSolution,
+            onProgress: (message) => progressText.value = message,
+          );
+          _scheduleTempDelete(prepared.path);
+          await _sendExamPdf(
+            path: prepared.path,
+            paperSize: paper.paper.label,
+            duplexMode: paper.duplexMode,
+            debugSource: 'resources.exam_mock_preset',
             progressText: progressText,
           );
         },
@@ -2769,6 +2819,8 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
       _examPresetsLoading = true;
       _examPresetsLoadedForFolderId = folderId;
       _mockExamCards = const <MockExamResourceCard>[];
+      _mockExamPresetByLinkKey =
+          const <String, LearningProblemDocumentExportPreset>{};
       if (selection == null) {
         _examPresets = const <LearningProblemDocumentExportPreset>[];
         _examPresetsLoading = false;
@@ -2820,17 +2872,25 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     final grade =
         int.tryParse(selection.gradeKey.replaceAll(RegExp(r'\D'), ''));
     var cards = const <MockExamResourceCard>[];
-    try {
-      final academyId =
-          (await TenantService.instance.getActiveAcademyId() ?? '').trim();
-      if (academyId.isNotEmpty && grade != null) {
+    var presets = const <String, LearningProblemDocumentExportPreset>{};
+    final academyId =
+        (await TenantService.instance.getActiveAcademyId() ?? '').trim();
+    if (academyId.isNotEmpty && grade != null) {
+      try {
         cards = await _mockExamService.listCards(
           academyId: academyId,
           grade: grade,
         );
+      } catch (_) {
+        cards = const <MockExamResourceCard>[];
       }
-    } catch (_) {
-      cards = const <MockExamResourceCard>[];
+      try {
+        presets = await _mockExamService.listPresetsByLinkKey(
+          academyId: academyId,
+        );
+      } catch (_) {
+        presets = const <String, LearningProblemDocumentExportPreset>{};
+      }
     }
     if (!mounted || _selectedFolderIdForTree != folderId) return;
     final months = cards.map((card) => card.month).toSet().toList()..sort();
@@ -2842,6 +2902,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     setState(() {
       _examPresets = const <LearningProblemDocumentExportPreset>[];
       _mockExamCards = shown;
+      _mockExamPresetByLinkKey = presets;
       _mockExamMonthsByGrade = <String, List<int>>{
         ..._mockExamMonthsByGrade,
         selection.gradeKey: months,
@@ -4632,7 +4693,10 @@ extension _ResourcesScreenTree on _ResourcesScreenState {
                           line1: mockCards[i].line1,
                           line2: mockCards[i].line2,
                           footer: _printPickMode
-                              ? '탭하여 원본 인쇄'
+                              ? (_mockExamPresetByLinkKey
+                                      .containsKey(mockCards[i].presetLinkKey)
+                                  ? '탭하여 프리셋 인쇄'
+                                  : '탭하여 원본 인쇄')
                               : kExamPaperCardFooter,
                           busy: _examPresetOpeningId == mockCards[i].id,
                           printPick: _printPickMode,

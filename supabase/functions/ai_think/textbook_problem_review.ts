@@ -75,6 +75,30 @@ export function imageDataUrl(b64Raw: unknown, mimeRaw: unknown): string | null {
     : null;
 }
 
+/** Overlapping windows of the same image, in reading order. Never replace a full comparison image. */
+export function solutionDetailParts(cropId: string, label: string, raw: unknown): AiContentPart[] {
+  if (!Array.isArray(raw) || !raw.length || raw.length > 6) return [];
+  const parts: AiContentPart[] = [];
+  let bytes = 0;
+  for (const [i, value] of raw.entries()) {
+    if (typeof value !== 'string' || value.length > 600_000 || (bytes += value.length) > 2_000_000) return [];
+    const url = imageDataUrl(value, 'image/jpeg');
+    if (!url) return [];
+    parts.push({ type: 'text', text: `[crop_id=${cropId} · ${label} 확대 · 위에서 ${i + 1}/${raw.length}]` },
+      { type: 'image', url, detail: 'high' });
+  }
+  return parts;
+}
+
+export function sameOwnerReviewedIssue(previous: Rec, next: Rec): boolean {
+  const receipt = previous.owner_review as Rec | undefined;
+  if (!receipt || !next.card_signature || receipt.card_signature !== next.card_signature ||
+      !next.checked_answer_solution || !next.original_compared || !next.issue_title) return false;
+  return ['problem_ok', 'answer_ok', 'solution_ok', 'fidelity_ok', 'figure_position_ok', 'figure_size_ratio',
+    'solution_figures_ok', 'solution_figure_position_ok', 'solution_figure_size_ratio', 'answer_solution_error',
+    'issue_kind', 'issue_title', 'issue_detail', 'solution_kind'].every((k) => previous[k] === next[k]);
+}
+
 export function parseReviewImages(raw: unknown): Map<string, ReviewImageInput> {
   const out = new Map<string, ReviewImageInput>();
   if (!raw || typeof raw !== 'object') return out;
@@ -2200,6 +2224,9 @@ export async function handleTextbookProblemRenderCheck(
       answerSolutionUrl: typeof r.answer_solution_url === 'string' && /^https:\/\//.test(r.answer_solution_url)
         ? r.answer_solution_url
         : null,
+      cardSignature: typeof r.card_signature === 'string' && /^[0-9a-f]{64}$/.test(r.card_signature) ? r.card_signature : null,
+      cardDetails: r.solution_card_details,
+      originalDetails: r.solution_original_details,
       solutionKind: r.solution_kind === 'ai' ? 'ai' : 'textbook',
       originalUrl: imageDataUrl(r.original_image_base64, r.original_image_mime),
       setHeaderUrl: imageDataUrl(r.set_header_image_base64, r.set_header_image_mime),
@@ -2218,6 +2245,9 @@ export async function handleTextbookProblemRenderCheck(
       cropId: string;
       problemUrl: string | null;
       answerSolutionUrl: string | null;
+      cardSignature: string | null;
+      cardDetails: unknown;
+      originalDetails: unknown;
       solutionKind: string;
       originalUrl: string | null;
       setHeaderUrl: string | null;
@@ -2242,14 +2272,19 @@ export async function handleTextbookProblemRenderCheck(
   const { data: analyses } = await auth.admin
     .from('textbook_problem_analyses')
     .select(
-      'crop_id,academy_id,quality_status,quality_checks,render_checks,fix_proposal,solved_at,source_correction,solution_transcribed_original,textbook_problem_crops(problem_number,label,pb_question_uid)',
+      'crop_id,academy_id,updated_at,quality_status,quality_checks,render_checks,fix_proposal,solved_at,source_correction,solution_transcribed_original,textbook_problem_crops(problem_number,label,pb_question_uid)',
     )
     .in('crop_id', cropIds);
   const analysisByCrop = new Map<string, Rec>();
   for (const a of (analyses ?? []) as Rec[]) {
     if (String(a.academy_id) === academyId) analysisByCrop.set(String(a.crop_id), a);
   }
-  const targets = items.filter((x) => analysisByCrop.has(x.cropId));
+  const targets = items.filter((x) => {
+    const analysis = analysisByCrop.get(x.cropId);
+    if (!analysis) return false;
+    if (!(analysis.render_checks as Rec | null)?.owner_review || x.answerSolutionError) return true;
+    return !!(x.problemUrl && x.originalUrl && x.answerSolutionUrl && (x.solutionKind === 'ai' || x.solutionOriginalUrl));
+  });
   if (targets.length === 0) return jsonResponse({ ok: true, processed: 0 });
   // 카드가 한 장도 없는 문항(정답·해설 카드 실패만 알려 온 문항)은 모델에 보내지 않는다.
   const aiTargets = targets.filter((x) => !!x.problemUrl || !!x.answerSolutionUrl);
@@ -2338,6 +2373,14 @@ export async function handleTextbookProblemRenderCheck(
       if (x.solutionOriginalUrl) {
         parts.push({ type: 'text', text: `[crop_id=${x.cropId} · 원본 해설 이미지(해설 PDF 풀이 영역)]` });
         parts.push({ type: 'image', url: x.solutionOriginalUrl, detail: 'high' });
+        const details = [...solutionDetailParts(x.cropId, '학생 해설 카드', x.cardDetails),
+          ...solutionDetailParts(x.cropId, '원본 해설', x.originalDetails)];
+        if (details.length) {
+          const previous = analysisByCrop.get(x.cropId)?.render_checks as Rec | undefined;
+          const cases = String(previous?.issue_detail ?? '').normalize('NFKC').match(/\((?:i{1,3}|iv|v|vi{1,3}|[가-마])\)/gi);
+          const location = cases?.length ? ` 이전 지적의 단락 ${[...new Set(cases)].join(', ')}도 양쪽에서 다시 확인하세요.` : '';
+          parts.push({ type: 'text', text: '다음은 바로 앞 전체 이미지의 확대본입니다. 각 자료에서 같은 단락의 시작과 끝을 찾고 그 안의 식과 조건을 대조하세요. 확대본 순번은 자료별 읽는 순서입니다. 지적할 때는 양쪽에서 직접 읽은 단락 번호와 식을 적으세요.' + location }, ...details);
+        }
       }
     }
   }
@@ -2394,10 +2437,14 @@ export async function handleTextbookProblemRenderCheck(
     if (!r) {
       // 모델 판정이 없는 문항(카드가 한 장도 없거나 모델이 빠뜨림)도 카드 실패는 남긴다. 다른 판정과 검수 상태는 건드리지 않는다.
       if (!cardError) continue;
-      await auth.admin.from('textbook_problem_analyses').update({
-        render_checks: { ...prevRc, ...solutionCardFailureChecks(cardError, prevRc) },
+      const failedChecks = { ...prevRc, ...solutionCardFailureChecks(cardError, prevRc) };
+      delete failedChecks.owner_review;
+      const { data: saved, error } = await auth.admin.from('textbook_problem_analyses').update({
+        render_checks: failedChecks,
         updated_at: nowIso,
-      }).eq('crop_id', x.cropId);
+      }).eq('crop_id', x.cropId).eq('updated_at', a.updated_at).select('crop_id').maybeSingle();
+      if (error) throw error;
+      if (!saved) continue;
       await upsertOpenFinding(auth, solutionCardFailureFinding({
         academyId,
         cropId: x.cropId,
@@ -2501,8 +2548,7 @@ export async function handleTextbookProblemRenderCheck(
       ? r.engine_symptom
       : null;
 
-    await auth.admin.from('textbook_problem_analyses').update({
-      render_checks: {
+    const checks: Rec = {
         problem_ok: problemOk,
         answer_ok: answerOk,
         solution_ok: solutionOk,
@@ -2526,10 +2572,19 @@ export async function handleTextbookProblemRenderCheck(
         checked_problem: !!x.problemUrl,
         checked_answer_solution: !!x.answerSolutionUrl,
         ...(cardError ? { answer_solution_error: cardError } : {}),
+        ...(x.cardSignature ? { card_signature: x.cardSignature } : {}),
         model,
-      },
+    };
+    const keepReceipt = !renderOk && sameOwnerReviewedIssue(prevRc, checks);
+    const receipt = prevRc.owner_review as Rec | undefined;
+    const fields = Array.isArray(receipt?.fields) ? receipt.fields : [];
+    const accepted = keepReceipt && Object.entries(checks).every(([key, value]) =>
+      !key.endsWith('_ok') || value !== false || fields.includes(key));
+    if (keepReceipt) checks.owner_review = prevRc.owner_review;
+    const { data: saved, error: saveError } = await auth.admin.from('textbook_problem_analyses').update({
+      render_checks: checks,
       render_checked_at: nowIso,
-      quality_status: nextStatus,
+      quality_status: accepted ? prevStatus : nextStatus,
       ...(unholdFromRender
         ? {
           engine_held_at: null,
@@ -2547,9 +2602,11 @@ export async function handleTextbookProblemRenderCheck(
         }
         : {}),
       updated_at: nowIso,
-    }).eq('crop_id', x.cropId);
+    }).eq('crop_id', x.cropId).eq('updated_at', a.updated_at).select('crop_id').maybeSingle();
+    if (saveError) throw saveError;
+    if (!saved) continue; // An operator edit or decision landed while the model was running.
 
-    if (!renderOk) {
+    if (!renderOk && !accepted) {
       await upsertOpenFinding(auth, {
         academy_id: academyId,
         crop_id: x.cropId,
@@ -2577,7 +2634,7 @@ export async function handleTextbookProblemRenderCheck(
         status: prevStatus === 'held' || autoHoldEngine ? 'held' : 'open',
         ai_run_id: aiRunId,
       }).catch(() => null);
-    } else {
+    } else if (!accepted) {
       await resolveOpenFinding(auth, x.cropId, 'ai_v2_render_student_view').catch(() => null);
       // 원본과 직접 대조해 정상이면 2단계(문항 카드) 지적도 끝난 것으로 본다.
       if (originalCompared && figureAppliedOrNone) {

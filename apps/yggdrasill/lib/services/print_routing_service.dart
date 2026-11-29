@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:open_filex/open_filex.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
 enum PrintRoutingChannel {
   general,
@@ -736,6 +739,86 @@ class PrintRoutingService {
     await prefs.setString(key, normalized);
   }
 
+  bool _isA4PaperLabel(String raw) {
+    final normalized =
+        raw.trim().toUpperCase().replaceAll(RegExp(r'[\s\-_]+'), '');
+    return normalized == 'A4';
+  }
+
+  bool _isA4PageSize(Size size) {
+    bool near(Size a, Size b) =>
+        (a.width - b.width).abs() <= 8 && (a.height - b.height).abs() <= 8;
+    const portrait = Size(595, 842);
+    const landscape = Size(842, 595);
+    return near(size, portrait) || near(size, landscape);
+  }
+
+  /// 문제지 뒤에 붙은 A4 빠른정답·해설만 떼어 낸다. 본문도 A4면 null.
+  Future<({String bodyPath, String answerPath, int answerPages})?>
+      _splitTrailingA4Pages(String path) async {
+    sf.PdfDocument? doc;
+    try {
+      final bytes = await File(path).readAsBytes();
+      doc = sf.PdfDocument(inputBytes: bytes);
+      final pageCount = doc.pages.count;
+      if (pageCount < 2) return null;
+      var splitAt = pageCount;
+      for (var i = pageCount - 1; i >= 0; i--) {
+        if (!_isA4PageSize(doc.pages[i].size)) {
+          splitAt = i + 1;
+          break;
+        }
+        if (i == 0) splitAt = 0;
+      }
+      if (splitAt <= 0 || splitAt >= pageCount) return null;
+
+      Future<String> writeRange(int start, int end, String prefix) async {
+        final out = sf.PdfDocument();
+        try {
+          try {
+            out.pageSettings.margins.all = 0;
+          } catch (_) {}
+          for (var i = start; i < end; i++) {
+            final src = doc!.pages[i];
+            final size = src.size;
+            try {
+              out.pageSettings.size = size;
+              out.pageSettings.margins.all = 0;
+            } catch (_) {}
+            final page = out.pages.add();
+            page.graphics.drawPdfTemplate(
+              src.createTemplate(),
+              Offset.zero,
+              Size(size.width, size.height),
+            );
+          }
+          final saved = await out.save();
+          final filePath = p.join(
+            Directory.systemTemp.path,
+            '$prefix${DateTime.now().microsecondsSinceEpoch}.pdf',
+          );
+          await File(filePath).writeAsBytes(saved, flush: true);
+          return filePath;
+        } finally {
+          out.dispose();
+        }
+      }
+
+      final bodyPath = await writeRange(0, splitAt, 'print_body_');
+      final answerPath = await writeRange(splitAt, pageCount, 'print_a4_');
+      return (
+        bodyPath: bodyPath,
+        answerPath: answerPath,
+        answerPages: pageCount - splitAt,
+      );
+    } catch (e) {
+      _printLog('print.split', 'A4 부록 분리 실패: $e');
+      return null;
+    } finally {
+      doc?.dispose();
+    }
+  }
+
   /// Windows에서 Acrobat 직접 인쇄·PrintTo·Print 동사로 스풀러에 넘긴 경우 `true`.
   /// 그 외(파일만 연 경우 등)는 `false`.
   Future<bool> printFile({
@@ -758,6 +841,34 @@ class PrintRoutingService {
       debugSource,
       'printFile request channel=$channel exists=$exists duplex=${_duplexModeLabel(duplexMode)} paper=${_paperSizeLabel(preferredPaperSize)} skipRawTcpFirst=$skipRawTcpFirst printer="${configuredPrinter ?? ''}" path="$target"',
     );
+    if (!_isA4PaperLabel(preferredPaperSize)) {
+      final split = await _splitTrailingA4Pages(target);
+      if (split != null) {
+        _printLog(
+          debugSource,
+          '빠른정답·해설 ${split.answerPages}쪽은 A4로 따로 인쇄합니다.',
+        );
+        final bodyOk = await _printWithRouting(
+          target: split.bodyPath,
+          printerName: configuredPrinter,
+          channel: channel,
+          duplexMode: duplexMode,
+          preferredPaperSize: preferredPaperSize,
+          debugSource: '$debugSource.body',
+          skipRawTcpFirst: skipRawTcpFirst,
+        );
+        final answerOk = await _printWithRouting(
+          target: split.answerPath,
+          printerName: configuredPrinter,
+          channel: channel,
+          duplexMode: duplexMode,
+          preferredPaperSize: 'A4',
+          debugSource: '$debugSource.answers',
+          skipRawTcpFirst: skipRawTcpFirst,
+        );
+        return bodyOk && answerOk;
+      }
+    }
     return _printWithRouting(
       target: target,
       printerName: configuredPrinter,
