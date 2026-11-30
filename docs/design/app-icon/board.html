@@ -1,12 +1,13 @@
 <html><head><meta charset="utf-8"><style>
 body{margin:0;background:#EAE7DF;font-family:-apple-system,'Segoe UI','Noto Sans KR',sans-serif;color:#2b2a27}
-.wrap{padding:48px 56px;display:flex;gap:48px}.col{width:340px}
-.cap{font-size:15px;margin:18px 0 0;font-weight:600}
-.row{display:flex;gap:14px;align-items:flex-end;margin-top:16px}
+.wrap{padding:44px 48px;display:grid;grid-template-columns:repeat(3,300px);gap:40px 44px}
+.cap{font-size:15px;margin:14px 0 0;font-weight:600}.d{font-size:13px;color:#77746c;margin:2px 0 0}
+.row{display:flex;gap:12px;align-items:flex-end;margin-top:12px}
 img{filter:drop-shadow(0 6px 14px rgba(40,35,20,.12))}
 </style></head><body><div class="wrap">
 <script>
-const L=[['i_bloom','I · 꽃잎'],['j_loop','J · 붓 고리'],['k_pebbles','K · 조약돌']];
-for (const [f,t] of L) document.write(`<div class="col"><img src="${f}.svg" width="340">
-<p class="cap">${t}</p><div class="row"><img src="${f}_dark.svg" width="120"><img src="${f}.svg" width="64"><img src="${f}.svg" width="40"><img src="${f}.svg" width="24"><img src="${f}.svg" width="16"></div></div>`)
+const L=[['k1_basic','1 · 기본','원안을 고르게 다듬은 형태'],['k2_cairn','2 · 돌탑','가운데로 쌓아 올린 균형'],['k3_steps','3 · 계단','점점 길어지는 성장'],
+['k4_brush','4 · 붓 획','한쪽이 가늘어지는 손글씨 느낌'],['k5_plump','5 · 통통','두껍고 둥글게, 작은 크기에 강함'],['k6_accent','6 · 포인트','점만 따뜻한 주황 (기존 아이콘 계승)']];
+for (const [f,t,d] of L) document.write(`<div><img src="${f}.svg" width="300">
+<p class="cap">${t}</p><p class="d">${d}</p><div class="row"><img src="${f}_dark.svg" width="88"><img src="${f}.svg" width="48"><img src="${f}.svg" width="32"><img src="${f}.svg" width="20"></div></div>`)
 </script></div></body></html>
