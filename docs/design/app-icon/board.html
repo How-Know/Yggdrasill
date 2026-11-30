@@ -1,13 +1,12 @@
 <html><head><meta charset="utf-8"><style>
-body{margin:0;background:#F2F1EC;font-family:-apple-system,'Segoe UI','Noto Sans KR',sans-serif;color:#2b2a27}
-.wrap{padding:48px 56px;display:flex;gap:48px}.col{width:380px}
-.cap{font-size:15px;margin:18px 0 4px;font-weight:600}.d{font-size:13px;color:#77746c;margin:0}
-.row{display:flex;gap:14px;align-items:flex-end;margin-top:18px}
+body{margin:0;background:#EAE7DF;font-family:-apple-system,'Segoe UI','Noto Sans KR',sans-serif;color:#2b2a27}
+.wrap{padding:48px 56px;display:flex;gap:48px}.col{width:340px}
+.cap{font-size:15px;margin:18px 0 0;font-weight:600}
+.row{display:flex;gap:14px;align-items:flex-end;margin-top:16px}
+img{filter:drop-shadow(0 6px 14px rgba(40,35,20,.12))}
 </style></head><body><div class="wrap">
 <script>
-const L=[['f_curve','F · 곡선 위의 점','그림 엔진·그래프 작업의 감각. 빛나는 곡선과 유리 구슬'],
-['g_lens','G · 유리 교집합','두 유리 원이 겹친 자리만 빛남. 가장 절제된 형태'],
-['h_orb','H · 떠 있는 구슬','초현실 풍경. 궤도를 두른 구슬이 지평선 위에 떠 있음']];
-for (const [f,t,d] of L) document.write(`<div class="col"><img src="${f}.svg" width="380" style="filter:drop-shadow(0 16px 30px rgba(0,30,18,.25))">
-<p class="cap">${t}</p><p class="d">${d}</p><div class="row"><img src="${f}.svg" width="96"><img src="${f}.svg" width="64"><img src="${f}.svg" width="40"><img src="${f}.svg" width="24"><img src="${f}.svg" width="16"></div></div>`)
+const L=[['i_bloom','I · 꽃잎'],['j_loop','J · 붓 고리'],['k_pebbles','K · 조약돌']];
+for (const [f,t] of L) document.write(`<div class="col"><img src="${f}.svg" width="340">
+<p class="cap">${t}</p><div class="row"><img src="${f}_dark.svg" width="120"><img src="${f}.svg" width="64"><img src="${f}.svg" width="40"><img src="${f}.svg" width="24"><img src="${f}.svg" width="16"></div></div>`)
 </script></div></body></html>
