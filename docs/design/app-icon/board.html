@@ -6,7 +6,7 @@ body{margin:0;background:#EAE7DF;font-family:-apple-system,'Segoe UI','Noto Sans
 img{filter:drop-shadow(0 6px 14px rgba(40,35,20,.12))}
 </style></head><body><div class="wrap">
 <script>
-const L=[['m1_classic','1 · 정석','6번을 다듬고 점을 더 동그랗게'],['m2_brush','2 · 붓 획 + 해','가늘어지는 획에 주황 점'],['m3_plump','3 · 통통 + 해','두껍고 둥글게, 작은 크기에 강함'],['m4_cairn','4 · 돌탑 + 해','쌓은 돌 위에 올린 주황 점'],['m5_sunrise','5 · 해돋이','큰 해가 돌 뒤에서 떠오름'],['m6_big_sun','6 · 큰 해','점을 키워 주인공으로']];
+const L=[['n1_close','1-a · 점을 살짝 왼쪽으로','윗돌과 점 사이를 좁힘'],['n1_closer','1-b · 조금 더 붙임','거의 맞닿을 만큼'],['n2_buddy','새 A · 친구','게임 캐릭터로 키울 수 있는 얼굴'],['n3_ring','새 B · 고리','분석 차트이자 진행률, 주황은 지금 위치'],['n4_path','새 C · 징검다리','목표까지 이어지는 레벨 길'],['n5_bars','새 D · 자라는 막대','분석 그래프, 가장 높은 곳 위의 점']];
 for (const [f,t,d] of L) document.write(`<div><img src="${f}.svg" width="300">
 <p class="cap">${t}</p><p class="d">${d}</p><div class="row"><img src="${f}_dark.svg" width="88"><img src="${f}.svg" width="48"><img src="${f}.svg" width="32"><img src="${f}.svg" width="20"></div></div>`)
 </script></div></body></html>
