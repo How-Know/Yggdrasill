@@ -56,6 +56,14 @@ Think (the chat UI in the manager app) is mostly retired; agents read this table
   decision that replaces an old one gets a new row and the old row becomes `superseded`.
 - If the decision is unclear or missing, ask the owner instead of inventing one.
 
+## Delivering work (Claude Code cloud sessions)
+
+The owner works with Cursor and Codex on the PC and Claude Code in the cloud, and expects one-shot
+delivery from Claude: implement → run the checks below → commit → push to the session branch and
+fast-forward `main` → report in plain Korean (the owner is new to coding; avoid git jargon).
+- Push to `main` only as a fast-forward. If `main` moved and a merge would conflict, stop and ask.
+- After pushing, remind the owner to pull `main` on the PC ("main 최신으로 받아줘" to Cursor/Codex).
+
 ## Checks
 
 - Flutter: `flutter analyze <changed files>` and `flutter test` inside the app directory.
