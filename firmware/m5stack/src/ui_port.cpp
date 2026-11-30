@@ -69,6 +69,65 @@ static lv_obj_t* s_bottom_sheet = nullptr;
 static lv_obj_t* s_bottom_handle = nullptr;
 static lv_obj_t* s_settings_scr = nullptr;
 static const lv_font_t* s_global_font = nullptr;
+static lv_coord_t s_ui_w = 320;
+static lv_coord_t s_ui_h = 240;
+static lv_coord_t s_welcome_dx = 0;
+static lv_coord_t s_welcome_dy = 0;
+
+static bool ui_is_round() {
+#ifdef CFG_BOARD_STOPWATCH
+  return true;
+#else
+  return false;
+#endif
+}
+static lv_coord_t ui_w() { return s_ui_w; }
+static lv_coord_t ui_h() { return s_ui_h; }
+// 원 안에 들어가는 세로 여백. 가로 320 칸이 위·아래에서 잘리지 않는 위치.
+static lv_coord_t ui_pad() {
+  if (!ui_is_round()) return 0;
+  const int r = ((s_ui_w < s_ui_h ? s_ui_w : s_ui_h) / 2) - 8;
+  const int half = 156;
+  if (half >= r) return 28;
+  int inside = r * r - half * half;
+  int dy = 0;
+  while ((dy + 1) * (dy + 1) <= inside) dy++;
+  int pad = s_ui_h / 2 - dy;
+  if (pad < 28) pad = 28;
+  return (lv_coord_t)pad;
+}
+static lv_coord_t ui_col_w() { return ui_is_round() ? 320 : s_ui_w; }
+static lv_coord_t ui_side() { return (ui_w() - ui_col_w()) / 2; }
+static lv_coord_t ui_sheet_h() { return 100; }
+static lv_coord_t ui_sheet_w() { return ui_is_round() ? 300 : ui_w(); }
+static lv_coord_t ui_sheet_x() { return (ui_w() - ui_sheet_w()) / 2; }
+static lv_coord_t ui_sheet_closed_y() {
+  if (!ui_is_round()) return ui_h();
+  return ui_h() - ui_pad();
+}
+static lv_coord_t ui_sheet_open_y() {
+  if (!ui_is_round()) return 140;
+  return ui_sheet_closed_y() - ui_sheet_h();
+}
+static lv_coord_t ui_snack_y() { return ui_is_round() ? ui_pad() / 2 : 4; }
+static void ui_metrics_refresh() {
+#ifdef CFG_BOARD_STOPWATCH
+  int w = M5.Display.width();
+  int h = M5.Display.height();
+  if (w > 200 && h > 200) {
+    s_ui_w = (lv_coord_t)w;
+    s_ui_h = (lv_coord_t)h;
+  }
+  s_welcome_dx = (s_ui_w - 320) / 2;
+  s_welcome_dy = (s_ui_h - 240) / 2;
+  if (s_welcome_dx < 0) s_welcome_dx = 0;
+  if (s_welcome_dy < 0) s_welcome_dy = 0;
+#else
+  s_welcome_dx = 0;
+  s_welcome_dy = 0;
+#endif
+}
+
 static bool s_homeworks_mode = false; // false: 학생 리스트, true: 바인딩 후 메인 플로우
 static lv_obj_t* s_empty_label = nullptr;
 static lv_obj_t* s_empty_overlay = nullptr;
@@ -598,8 +657,8 @@ static void switch_homework_page(uint8_t page_idx, bool animated) {
       !s_waiting_list || !lv_obj_is_valid(s_waiting_list)) return;
   if (page_idx > 1) page_idx = 1;
   s_homework_page_idx = page_idx;
-  lv_coord_t main_x = page_idx == 0 ? 0 : -320;
-  lv_coord_t waiting_x = page_idx == 0 ? 320 : 0;
+  lv_coord_t main_x = page_idx == 0 ? 0 : -ui_w();
+  lv_coord_t waiting_x = page_idx == 0 ? ui_w() : 0;
   if (animated) {
     animate_homework_page_x(s_list, main_x);
     animate_homework_page_x(s_waiting_list, waiting_x);
@@ -849,7 +908,7 @@ static void show_snackbar_phase4(int count, uint32_t color) {
   }
   lv_obj_clear_flag(s_snackbar, LV_OBJ_FLAG_HIDDEN);
   lv_obj_move_foreground(s_snackbar);
-  lv_obj_align(s_snackbar, LV_ALIGN_TOP_MID, 0, 4);
+  lv_obj_align(s_snackbar, LV_ALIGN_TOP_MID, 0, ui_snack_y());
 }
 
 static void show_snackbar_ota(void) {
@@ -869,7 +928,7 @@ static void show_snackbar_ota(void) {
   }
   lv_obj_clear_flag(s_snackbar, LV_OBJ_FLAG_HIDDEN);
   lv_obj_move_foreground(s_snackbar);
-  lv_obj_align(s_snackbar, LV_ALIGN_TOP_MID, 0, 4);
+  lv_obj_align(s_snackbar, LV_ALIGN_TOP_MID, 0, ui_snack_y());
 }
 
 static void close_ota_restart_dialog(void) {
@@ -975,7 +1034,7 @@ static void show_snackbar_rest(void) {
   if (s_snackbar_dot) lv_obj_add_flag(s_snackbar_dot, LV_OBJ_FLAG_HIDDEN);
   lv_obj_clear_flag(s_snackbar, LV_OBJ_FLAG_HIDDEN);
   lv_obj_move_foreground(s_snackbar);
-  lv_obj_align(s_snackbar, LV_ALIGN_TOP_MID, 0, 4);
+  lv_obj_align(s_snackbar, LV_ALIGN_TOP_MID, 0, ui_snack_y());
 }
 
 static lv_timer_t* s_notice_timer = nullptr;
@@ -997,7 +1056,7 @@ static void show_snackbar_notice(const char* text) {
   if (s_snackbar_dot) lv_obj_add_flag(s_snackbar_dot, LV_OBJ_FLAG_HIDDEN);
   lv_obj_clear_flag(s_snackbar, LV_OBJ_FLAG_HIDDEN);
   lv_obj_move_foreground(s_snackbar);
-  lv_obj_align(s_snackbar, LV_ALIGN_TOP_MID, 0, 4);
+  lv_obj_align(s_snackbar, LV_ALIGN_TOP_MID, 0, ui_snack_y());
   s_notice_timer = lv_timer_create([](lv_timer_t* t) {
     if (s_snackbar_type == 4) hide_snackbar();
     if (s_notice_timer == t) s_notice_timer = nullptr;
@@ -1222,10 +1281,10 @@ static lv_obj_t* create_homework_list_page(lv_obj_t* parent, lv_coord_t x) {
   lv_obj_set_style_bg_opa(list, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(list, 0, 0);
   lv_obj_set_style_radius(list, 0, 0);
-  lv_obj_set_style_pad_top(list, 8, 0);
-  lv_obj_set_style_pad_left(list, 8, 0);
-  lv_obj_set_style_pad_right(list, 8, 0);
-  lv_obj_set_style_pad_bottom(list, 28, 0);
+  lv_obj_set_style_pad_top(list, ui_is_round() ? ui_pad() : 8, 0);
+  lv_obj_set_style_pad_left(list, ui_is_round() ? ui_side() : 8, 0);
+  lv_obj_set_style_pad_right(list, ui_is_round() ? ui_side() : 8, 0);
+  lv_obj_set_style_pad_bottom(list, ui_is_round() ? ui_pad() + 24 : 28, 0);
   lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
   lv_obj_set_style_pad_row(list, 12, 0);
@@ -1248,8 +1307,10 @@ static lv_obj_t* create_homework_list_page(lv_obj_t* parent, lv_coord_t x) {
 }
 
 static lv_coord_t clamp_sheet_y(lv_coord_t y) {
-  if (y < 140) return 140;
-  if (y > 240) return 240;
+  const lv_coord_t lo = ui_sheet_open_y();
+  const lv_coord_t hi = ui_sheet_closed_y();
+  if (y < lo) return lo;
+  if (y > hi) return hi;
   return y;
 }
 
@@ -1271,7 +1332,7 @@ static void anim_set_handle_y(void* obj, int32_t v) {
 
 static void animate_bottom_sheet_to(bool open_target) {
   if (!s_bottom_sheet || !s_bottom_handle) return;
-  lv_coord_t target_sheet = open_target ? 140 : 240;
+  lv_coord_t target_sheet = open_target ? ui_sheet_open_y() : ui_sheet_closed_y();
   lv_coord_t target_handle = target_sheet - 20;
 
   lv_anim_del(s_bottom_sheet, anim_set_sheet_y);
@@ -1298,7 +1359,7 @@ static void handle_drag_end(lv_event_t* e) {
   (void)e;
   if (!s_bottom_sheet || !s_bottom_handle) return;
   lv_coord_t sheet_y = clamp_sheet_y(lv_obj_get_y(s_bottom_sheet));
-  lv_coord_t threshold = (140 + 240) / 2; // 190
+  lv_coord_t threshold = (ui_sheet_open_y() + ui_sheet_closed_y()) / 2;
   animate_bottom_sheet_to(sheet_y < threshold);
 }
 
@@ -1385,7 +1446,7 @@ static void close_hw_add_menu_page_animated(void) {
   lv_anim_t a;
   lv_anim_init(&a);
   lv_anim_set_var(&a, s_hw_add_menu_screen);
-  lv_anim_set_values(&a, lv_obj_get_x(s_hw_add_menu_screen), 320);
+  lv_anim_set_values(&a, lv_obj_get_x(s_hw_add_menu_screen), ui_w());
   lv_anim_set_time(&a, 220);
   lv_anim_set_exec_cb(&a, (lv_anim_exec_xcb_t)lv_obj_set_x);
   lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
@@ -1401,8 +1462,8 @@ static void show_hw_add_menu_page(void) {
     return;
   }
   s_hw_add_menu_screen = lv_obj_create(s_stage);
-  lv_obj_set_size(s_hw_add_menu_screen, 320, 240);
-  lv_obj_set_pos(s_hw_add_menu_screen, 320, 0);
+  lv_obj_set_size(s_hw_add_menu_screen, ui_col_w(), ui_is_round() ? 240 : ui_h());
+  lv_obj_set_pos(s_hw_add_menu_screen, ui_w(), ui_is_round() ? (ui_h() - 240) / 2 : 0);
   lv_obj_set_style_bg_color(s_hw_add_menu_screen, lv_color_hex(0x0B1112), 0);
   lv_obj_set_style_bg_opa(s_hw_add_menu_screen, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_hw_add_menu_screen, 0, 0);
@@ -1413,7 +1474,7 @@ static void show_hw_add_menu_page(void) {
   if (s_global_font) lv_obj_set_style_text_font(s_hw_add_menu_screen, s_global_font, 0);
 
   lv_obj_t* header = lv_obj_create(s_hw_add_menu_screen);
-  lv_obj_set_size(header, 320, 40);
+  lv_obj_set_size(header, ui_col_w(), 40);
   lv_obj_set_pos(header, 0, 0);
   lv_obj_set_style_bg_opa(header, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(header, 0, 0);
@@ -1434,7 +1495,7 @@ static void show_hw_add_menu_page(void) {
   lv_obj_align(title, LV_ALIGN_LEFT_MID, 56, 1);
 
   lv_obj_t* grid = lv_obj_create(s_hw_add_menu_screen);
-  lv_obj_set_size(grid, 320, 200);
+  lv_obj_set_size(grid, ui_col_w(), 200);
   lv_obj_set_pos(grid, 0, 40);
   lv_obj_set_style_bg_opa(grid, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(grid, 0, 0);
@@ -1447,7 +1508,7 @@ static void show_hw_add_menu_page(void) {
   const lv_coord_t row_gap = 16;
   const lv_coord_t block_w = 3 * d + 2 * col_gap;
   const lv_coord_t block_h = 2 * d + row_gap;
-  const lv_coord_t x0 = (320 - block_w) / 2;
+  const lv_coord_t x0 = (ui_col_w() - block_w) / 2;
   const lv_coord_t y0 = (lv_coord_t)((200 - block_h) / 2) - 4;
   int slot = 0;
   for (int row = 0; row < 2; row++) {
@@ -1489,7 +1550,7 @@ static void show_hw_add_menu_page(void) {
   lv_anim_t a;
   lv_anim_init(&a);
   lv_anim_set_var(&a, s_hw_add_menu_screen);
-  lv_anim_set_values(&a, 320, 0);
+  lv_anim_set_values(&a, ui_w(), ui_side());
   lv_anim_set_time(&a, 220);
   lv_anim_set_exec_cb(&a, (lv_anim_exec_xcb_t)lv_obj_set_x);
   lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
@@ -1499,6 +1560,7 @@ static void show_hw_add_menu_page(void) {
 }
 
 static void create_base_container() {
+  ui_metrics_refresh();
   if (s_stage) return;
   lv_obj_t* scr = lv_scr_act();
   // 단일 루트(stage)로 평탄화해 불필요한 컨테이너 중첩 제거
@@ -1829,7 +1891,7 @@ void show_complete_overlay(void) {
   s_complete_shown_ms = millis();
 
   s_complete_overlay = lv_obj_create(lv_scr_act());
-  lv_obj_set_size(s_complete_overlay, 320, 240);
+  lv_obj_set_size(s_complete_overlay, ui_w(), ui_h());
   lv_obj_set_pos(s_complete_overlay, 0, 0);
   lv_obj_set_style_bg_color(s_complete_overlay, lv_color_hex(0x000000), 0);
   lv_obj_set_style_bg_opa(s_complete_overlay, LV_OPA_60, 0);
@@ -2175,8 +2237,9 @@ static void show_stopwatch_screen(void) {
   }
 
   s_stopwatch_screen = lv_obj_create(s_stage);
-  lv_obj_set_size(s_stopwatch_screen, 320, 240);
-  lv_obj_set_pos(s_stopwatch_screen, 0, 0);
+  lv_obj_set_size(s_stopwatch_screen, ui_col_w(), ui_is_round() ? 240 : ui_h());
+  if (ui_is_round()) lv_obj_align(s_stopwatch_screen, LV_ALIGN_CENTER, 0, 0);
+  else lv_obj_set_pos(s_stopwatch_screen, 0, 0);
   lv_obj_set_style_bg_color(s_stopwatch_screen, lv_color_hex(0x141414), 0);
   lv_obj_set_style_bg_opa(s_stopwatch_screen, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_stopwatch_screen, 0, 0);
@@ -2186,7 +2249,7 @@ static void show_stopwatch_screen(void) {
 
   // Header (same style as student info screen)
   lv_obj_t* header = lv_obj_create(s_stopwatch_screen);
-  lv_obj_set_size(header, 320, 44);
+  lv_obj_set_size(header, ui_col_w(), 44);
   lv_obj_set_pos(header, 0, 0);
   lv_obj_set_style_bg_opa(header, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(header, 0, 0);
@@ -2266,7 +2329,7 @@ static void show_stopwatch_screen(void) {
 
   s_sw_right_btn = lv_btn_create(s_stopwatch_screen);
   lv_obj_set_size(s_sw_right_btn, btn_w, btn_h);
-  lv_obj_set_pos(s_sw_right_btn, 320 - 24 - btn_w, btn_y);
+  lv_obj_set_pos(s_sw_right_btn, ui_col_w() - 24 - btn_w, btn_y);
   lv_obj_set_style_radius(s_sw_right_btn, 22, 0);
   lv_obj_set_style_bg_color(s_sw_right_btn, lv_color_hex(0x1FA95B), 0);
   lv_obj_set_style_bg_opa(s_sw_right_btn, LV_OPA_60, 0);
@@ -2328,11 +2391,11 @@ static void show_student_info_screen(void) {
   if (s_global_font) lv_obj_set_style_text_font(s_student_info_screen, s_global_font, 0);
 
   populate_student_info_container(s_student_info_screen, true);
-  lv_obj_set_x(s_student_info_screen, 320);
+  lv_obj_set_x(s_student_info_screen, ui_w());
   lv_anim_t a;
   lv_anim_init(&a);
   lv_anim_set_var(&a, s_student_info_screen);
-  lv_anim_set_values(&a, 320, 0);
+  lv_anim_set_values(&a, ui_w(), 0);
   lv_anim_set_time(&a, 220);
   lv_anim_set_exec_cb(&a, (lv_anim_exec_xcb_t)lv_obj_set_x);
   lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
@@ -2781,7 +2844,7 @@ static void show_avatar_picker(void) {
   if (s_avatar_picker && lv_obj_is_valid(s_avatar_picker)) return;
   extern const lv_font_t kakao_kr_16;
   s_avatar_picker = lv_obj_create(lv_scr_act());
-  lv_obj_set_size(s_avatar_picker, 320, 240);
+  lv_obj_set_size(s_avatar_picker, ui_w(), ui_h());
   lv_obj_set_style_bg_color(s_avatar_picker, lv_color_hex(0x101414), 0);
   lv_obj_set_style_bg_opa(s_avatar_picker, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_avatar_picker, 0, 0);
@@ -2997,7 +3060,7 @@ static void refresh_depart_button(void) {
   if (s_depart_btn && lv_obj_is_valid(s_depart_btn)) {
     lv_obj_set_width(s_depart_btn, LV_SIZE_CONTENT);
     // 남은 시간 라벨과 같이 화면 오른쪽에서 16px. 너비가 바뀌어도 오른쪽 끝이 유지된다.
-    lv_obj_align(s_depart_btn, LV_ALIGN_TOP_RIGHT, -16, 114);
+    lv_obj_align(s_depart_btn, LV_ALIGN_TOP_RIGHT, -16 - s_welcome_dx, 114 + s_welcome_dy);
   }
 }
 
@@ -3303,8 +3366,8 @@ static void switch_hub_page(uint8_t page_idx, bool animated) {
       !s_welcome_page || !lv_obj_is_valid(s_welcome_page)) return;
   if (page_idx > 1) page_idx = 1;
   s_hub_page_idx = page_idx;
-  lv_coord_t welcome_x = page_idx == 0 ? 0 : -320;
-  lv_coord_t hub_x = page_idx == 0 ? 320 : 0;
+  lv_coord_t welcome_x = page_idx == 0 ? 0 : -ui_w();
+  lv_coord_t hub_x = page_idx == 0 ? ui_w() : 0;
   if (animated) {
     animate_homework_page_x(s_welcome_page, welcome_x);
     animate_homework_page_x(s_entry_hub, hub_x);
@@ -3386,10 +3449,11 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
 
     // 두 페이지가 같이 쓰는 상단. 슬라이드와 분리해 항상 같은 자리에 둔다.
     s_hub_topbar = lv_obj_create(s_stage);
-    lv_obj_set_size(s_hub_topbar, 320, 40);
-    lv_obj_set_pos(s_hub_topbar, 0, 0);
+    lv_obj_set_size(s_hub_topbar, ui_is_round() ? 250 : ui_w(), 40);
+    if (ui_is_round()) lv_obj_align(s_hub_topbar, LV_ALIGN_TOP_MID, 0, ui_pad() / 2);
+    else lv_obj_set_pos(s_hub_topbar, 0, 0);
     lv_obj_set_style_bg_color(s_hub_topbar, lv_color_hex(0x0B1112), 0);
-    lv_obj_set_style_bg_opa(s_hub_topbar, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_opa(s_hub_topbar, ui_is_round() ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(s_hub_topbar, 0, 0);
     lv_obj_set_style_radius(s_hub_topbar, 0, 0);
     lv_obj_set_style_pad_all(s_hub_topbar, 0, 0);
@@ -3452,11 +3516,13 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     lv_obj_set_style_img_recolor_opa(bat_img, LV_OPA_COVER, 0);
 
     // --- 2x2 grid buttons ---
-    const lv_coord_t btn_w = 116, btn_h = 90;
-    const lv_coord_t gap_h = 30;
-    const lv_coord_t margin_x = (320 - btn_w * 2 - gap_h) / 2;
-    const lv_coord_t grid_y = 42;
-    const lv_coord_t gap_v = 12;
+    const lv_coord_t btn_w = ui_is_round() ? 138 : 116;
+    const lv_coord_t btn_h = ui_is_round() ? 112 : 90;
+    const lv_coord_t gap_h = ui_is_round() ? 20 : 30;
+    const lv_coord_t gap_v = ui_is_round() ? 16 : 12;
+    const lv_coord_t margin_x = (ui_w() - btn_w * 2 - gap_h) / 2;
+    const lv_coord_t grid_h = btn_h * 2 + gap_v;
+    const lv_coord_t grid_y = ui_is_round() ? (ui_h() - grid_h) / 2 + 10 : 42;
     const lv_coord_t col1_x = margin_x, col2_x = margin_x + btn_w + gap_h;
     const lv_coord_t row1_y = grid_y, row2_y = grid_y + btn_h + gap_v;
 
@@ -3495,8 +3561,8 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     };
 
     s_welcome_page = lv_obj_create(s_stage);
-    lv_obj_set_size(s_welcome_page, 320, 240);
-    lv_obj_set_pos(s_welcome_page, -320, 0);
+    lv_obj_set_size(s_welcome_page, ui_w(), ui_h());
+    lv_obj_set_pos(s_welcome_page, -ui_w(), 0);
     lv_obj_set_style_bg_color(s_welcome_page, lv_color_hex(0x0B1112), 0);
     lv_obj_set_style_bg_opa(s_welcome_page, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(s_welcome_page, 0, 0);
@@ -3508,7 +3574,7 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
 
     s_welcome_avatar = lv_obj_create(s_welcome_page);
     lv_obj_set_size(s_welcome_avatar, kAvatarSide, kAvatarSide);
-    lv_obj_align(s_welcome_avatar, LV_ALIGN_TOP_LEFT, 16, 50);
+    lv_obj_align(s_welcome_avatar, LV_ALIGN_TOP_LEFT, 16 + s_welcome_dx, 50 + s_welcome_dy);
     lv_obj_set_style_radius(s_welcome_avatar, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_clip_corner(s_welcome_avatar, true, 0);
     lv_obj_set_style_bg_color(s_welcome_avatar, lv_color_hex(0x2A2A2A), 0);
@@ -3539,11 +3605,11 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     lv_obj_set_style_text_color(s_welcome_hello, lv_color_hex(0xF2F2F2), 0);
     lv_obj_set_style_text_align(s_welcome_hello, LV_TEXT_ALIGN_RIGHT, 0);
     lv_label_set_long_mode(s_welcome_hello, LV_LABEL_LONG_WRAP);
-    lv_obj_align(s_welcome_hello, LV_ALIGN_TOP_RIGHT, -16, 49);
+    lv_obj_align(s_welcome_hello, LV_ALIGN_TOP_RIGHT, -16 - s_welcome_dx, 49 + s_welcome_dy);
 
     lv_obj_t* arrival_row = lv_obj_create(s_welcome_page);
     lv_obj_set_size(arrival_row, 284, 36);
-    lv_obj_align(arrival_row, LV_ALIGN_TOP_LEFT, 20, 112);
+    lv_obj_align(arrival_row, LV_ALIGN_TOP_LEFT, 20 + s_welcome_dx, 112 + s_welcome_dy);
     lv_obj_set_style_bg_opa(arrival_row, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(arrival_row, 0, 0);
     lv_obj_set_style_pad_all(arrival_row, 0, 0);
@@ -3582,23 +3648,23 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     lv_obj_set_width(s_welcome_counts, 280);
     lv_obj_set_style_text_font(s_welcome_counts, &kakao_kr_16, 0);
     lv_obj_set_style_text_color(s_welcome_counts, lv_color_hex(0x33A373), 0);
-    lv_obj_align(s_welcome_counts, LV_ALIGN_TOP_LEFT, 20, 154);
+    lv_obj_align(s_welcome_counts, LV_ALIGN_TOP_LEFT, 20 + s_welcome_dx, 154 + s_welcome_dy);
 
     s_welcome_plan = lv_label_create(s_welcome_page);
     lv_obj_set_style_text_font(s_welcome_plan, &kakao_kr_16, 0);
     lv_obj_set_style_text_color(s_welcome_plan, lv_color_hex(0x33A373), 0);
-    lv_obj_align(s_welcome_plan, LV_ALIGN_TOP_LEFT, 20, 178);
+    lv_obj_align(s_welcome_plan, LV_ALIGN_TOP_LEFT, 20 + s_welcome_dx, 178 + s_welcome_dy);
 
     s_welcome_remain = lv_label_create(s_welcome_page);
     lv_obj_set_style_text_font(s_welcome_remain, &kakao_kr_16, 0);
     lv_obj_set_style_text_color(s_welcome_remain, lv_color_hex(0x8A8A8A), 0);
     lv_obj_set_style_text_align(s_welcome_remain, LV_TEXT_ALIGN_RIGHT, 0);
     // 하원 버튼 오른쪽 끝(화면 304)과 같은 세로선.
-    lv_obj_align(s_welcome_remain, LV_ALIGN_TOP_RIGHT, -16, 178);
+    lv_obj_align(s_welcome_remain, LV_ALIGN_TOP_RIGHT, -16 - s_welcome_dx, 178 + s_welcome_dy);
 
     s_welcome_bar = lv_bar_create(s_welcome_page);
     lv_obj_set_size(s_welcome_bar, 280, 8);
-    lv_obj_align(s_welcome_bar, LV_ALIGN_TOP_LEFT, 20, 204);
+    lv_obj_align(s_welcome_bar, LV_ALIGN_TOP_LEFT, 20 + s_welcome_dx, 204 + s_welcome_dy);
     lv_obj_set_style_radius(s_welcome_bar, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(s_welcome_bar, lv_color_hex(0x2A2A2A), LV_PART_MAIN);
     lv_obj_set_style_bg_color(s_welcome_bar, lv_color_hex(0x33A373), LV_PART_INDICATOR);
@@ -3683,7 +3749,7 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
   if (s_bottom_sheet && lv_obj_is_valid(s_bottom_sheet)) lv_obj_add_flag(s_bottom_sheet, LV_OBJ_FLAG_HIDDEN);
   if (s_snackbar && lv_obj_is_valid(s_snackbar)) lv_obj_add_flag(s_snackbar, LV_OBJ_FLAG_HIDDEN);
   if (g_bottom_sheet_open) {
-    set_bottom_sheet_position(240);
+    set_bottom_sheet_position(ui_sheet_closed_y());
     g_bottom_sheet_open = false;
   }
   update_hub_battery();
@@ -3849,9 +3915,9 @@ static void pin_cancel_cb(lv_event_t* e) {
   close_pin_page();
 }
 
-static lv_obj_t* pin_make_btn(lv_obj_t* parent, const char* text, lv_coord_t x_ofs, lv_coord_t y, lv_coord_t w, uint32_t bg) {
+static lv_obj_t* pin_make_btn(lv_obj_t* parent, const char* text, lv_coord_t x_ofs, lv_coord_t y, lv_coord_t w, lv_coord_t h, uint32_t bg) {
   lv_obj_t* b = lv_btn_create(parent);
-  lv_obj_set_size(b, w, 34);
+  lv_obj_set_size(b, w, h);
   lv_obj_set_style_radius(b, 8, 0);
   lv_obj_set_style_bg_color(b, lv_color_hex(bg), 0);
   lv_obj_set_style_bg_color(b, lv_color_darken(lv_color_hex(bg), LV_OPA_30), LV_STATE_PRESSED);
@@ -3899,7 +3965,7 @@ static void show_pin_page(const char* student_id, const char* student_name, bool
   s_pin_buf[0] = '\0';
 
   s_pin_page = lv_obj_create(lv_scr_act());
-  lv_obj_set_size(s_pin_page, 320, 240);
+  lv_obj_set_size(s_pin_page, ui_w(), ui_h());
   lv_obj_set_pos(s_pin_page, 0, 0);
   lv_obj_set_style_bg_color(s_pin_page, lv_color_hex(0x0B1112), 0);
   lv_obj_set_style_bg_opa(s_pin_page, LV_OPA_COVER, 0);
@@ -3937,24 +4003,33 @@ static void show_pin_page(const char* student_id, const char* student_name, bool
   if (s_pin_setup_mode) set_pin_hint(u8"새 PIN 4자리를 설정하세요", 0x33A373);
   else lv_label_set_text(s_pin_hint_lbl, "");
 
-  const lv_coord_t bw = 64;
-  const lv_coord_t xo[3] = { -72, 0, 72 };
-  const lv_coord_t y0 = 90;
-  const lv_coord_t dy = 37;
+  const bool round = ui_is_round();
+  const lv_coord_t bw = round ? 88 : 64;
+  const lv_coord_t bh = round ? 52 : 34;
+  const lv_coord_t xo[3] = { round ? (lv_coord_t)-104 : (lv_coord_t)-72, 0, round ? (lv_coord_t)104 : (lv_coord_t)72 };
+  const lv_coord_t dy = round ? 60 : 37;
+  const lv_coord_t y0 = round ? (ui_h() - (dy * 3 + bh)) / 2 + 24 : 90;
+  if (round && s_pin_title_lbl) lv_obj_align(s_pin_title_lbl, LV_ALIGN_TOP_MID, 0, y0 - 78);
+  if (round && s_pin_hint_lbl) lv_obj_align(s_pin_hint_lbl, LV_ALIGN_TOP_MID, 0, y0 - 18);
+  if (round) {
+    for (int i = 0; i < PIN_LEN; i++) {
+      if (s_pin_dots[i]) lv_obj_align(s_pin_dots[i], LV_ALIGN_TOP_MID, (i - 1) * 28 - 14, y0 - 40);
+    }
+  }
   // 숫자 버튼은 PRESSED로 트리거: 작은 버튼에서 터치 미세 떨림으로 CLICKED(press+release 동일 위치)가
   // 간헐적으로 취소되어 입력이 "안 먹는" 현상을 방지한다.
   for (int n = 1; n <= 9; n++) {
     int row = (n - 1) / 3, col = (n - 1) % 3;
     char t[2] = { (char)('0' + n), 0 };
-    lv_obj_t* b = pin_make_btn(s_pin_page, t, xo[col], y0 + row * dy, bw, 0x1C1C1C);
+    lv_obj_t* b = pin_make_btn(s_pin_page, t, xo[col], y0 + row * dy, bw, bh, 0x1C1C1C);
     lv_obj_add_event_cb(b, pin_digit_cb, LV_EVENT_PRESSED, (void*)(intptr_t)n);
   }
   {
-    lv_obj_t* b0 = pin_make_btn(s_pin_page, "0", xo[1], y0 + 3 * dy, bw, 0x1C1C1C);
+    lv_obj_t* b0 = pin_make_btn(s_pin_page, "0", xo[1], y0 + 3 * dy, bw, bh, 0x1C1C1C);
     lv_obj_add_event_cb(b0, pin_digit_cb, LV_EVENT_PRESSED, (void*)(intptr_t)0);
-    lv_obj_t* bc = pin_make_btn(s_pin_page, u8"취소", xo[0], y0 + 3 * dy, bw, 0x323232);
+    lv_obj_t* bc = pin_make_btn(s_pin_page, u8"취소", xo[0], y0 + 3 * dy, bw, bh, 0x323232);
     lv_obj_add_event_cb(bc, pin_cancel_cb, LV_EVENT_PRESSED, nullptr);
-    lv_obj_t* bd = pin_make_btn(s_pin_page, u8"지우기", xo[2], y0 + 3 * dy, bw, 0x323232);
+    lv_obj_t* bd = pin_make_btn(s_pin_page, u8"지우기", xo[2], y0 + 3 * dy, bw, bh, 0x323232);
     lv_obj_add_event_cb(bd, pin_del_cb, LV_EVENT_PRESSED, nullptr);
   }
   fw_mark_ui_stage(22);
@@ -3971,10 +4046,20 @@ static bool s_pending_open_pin_required = false;
 static bool s_pending_open_pin_set = false;
 static bool s_pending_open_scheduled = false;
 static lv_timer_t* s_pending_open_timer = nullptr;
+static uint16_t s_pending_open_wait_ms = 0;
 
 static void open_bind_flow_deferred(lv_timer_t* timer) {
   (void)timer;
   s_pending_open_timer = nullptr;
+  // 학생 카드를 누른 손가락이 아직 닿아 있으면, 그 좌표가 PIN 키로 들어가거나
+  // 화면을 바꾸는 중 입력이 멈춘다. 손을 뗄 때까지 잠시 기다린다.
+  if (M5.Touch.getCount() > 0 && s_pending_open_wait_ms < 800) {
+    s_pending_open_wait_ms += 50;
+    s_pending_open_timer = lv_timer_create(open_bind_flow_deferred, 50, nullptr);
+    lv_timer_set_repeat_count(s_pending_open_timer, 1);
+    return;
+  }
+  s_pending_open_wait_ms = 0;
   s_pending_open_scheduled = false;
   fw_mark_ui_stage(25);
   // PIN 전환은 카드 터치 뒤 80ms 후에 실행되므로, 여기서 입력 장치를 강제로
@@ -3994,6 +4079,7 @@ static void request_bind_flow(const char* sid, const char* name, bool pin_requir
   snprintf(s_pending_open_name, sizeof(s_pending_open_name), "%s", name ? name : "");
   s_pending_open_pin_required = pin_required;
   s_pending_open_pin_set = pin_set;
+  s_pending_open_wait_ms = 0;
   s_pending_open_scheduled = true;
   // 카드 CLICKED 이벤트와 같은 lv_timer_handler() 회차에서 화면을 교체하지 않는다.
   // 목록이 길고 스크롤 이벤트가 남아 있을 때 PIN 객체를 즉시 만들면 이벤트 순회가
@@ -4164,7 +4250,14 @@ static void build_student_list_ui() {
   lv_obj_set_style_bg_color(s_list, lv_color_hex(0x0B1112), 0);
   lv_obj_set_style_border_width(s_list, 0, 0);
   lv_obj_set_style_radius(s_list, 0, 0);
-  lv_obj_set_style_pad_all(s_list, 4, 0);
+  if (ui_is_round()) {
+    lv_obj_set_style_pad_top(s_list, ui_pad(), 0);
+    lv_obj_set_style_pad_bottom(s_list, ui_pad(), 0);
+    lv_obj_set_style_pad_left(s_list, ui_side(), 0);
+    lv_obj_set_style_pad_right(s_list, ui_side(), 0);
+  } else {
+    lv_obj_set_style_pad_all(s_list, 4, 0);
+  }
   if (s_global_font) lv_obj_set_style_text_font(s_list, s_global_font, 0);
   lv_obj_set_flex_flow(s_list, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(s_list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
@@ -4224,7 +4317,7 @@ static void build_homeworks_ui_internal() {
   hw_invalidate_cache();
 
   s_pages = lv_obj_create(s_stage);
-  lv_obj_set_size(s_pages, 320, 240);
+  lv_obj_set_size(s_pages, ui_w(), ui_h());
   lv_obj_set_style_bg_opa(s_pages, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(s_pages, 0, 0);
   lv_obj_set_style_radius(s_pages, 0, 0);
@@ -4241,7 +4334,7 @@ static void build_homeworks_ui_internal() {
   s_info_panel = nullptr;
 
   s_list = create_homework_list_page(s_pages, 0);
-  s_waiting_list = create_homework_list_page(s_pages, 320);
+  s_waiting_list = create_homework_list_page(s_pages, ui_w());
 
   // 메인 페이지 상단 당겨서 새로고침 힌트 (페이지 컨테이너 고정 오버레이)
   {
@@ -4258,7 +4351,7 @@ static void build_homeworks_ui_internal() {
   lv_obj_set_size(s_bottom_handle, 160, 30);
   // 닫힘 상태 정규 위치(시트 240 - 20 = 220)와 일치시켜 첫 표시 때 핸들이 살짝
   // 떠 보이던 간헐 현상을 방지한다.
-  lv_obj_set_pos(s_bottom_handle, 80, 220);
+  lv_obj_set_pos(s_bottom_handle, (ui_w() - 160) / 2, ui_sheet_closed_y() - 20);
   lv_obj_set_style_bg_opa(s_bottom_handle, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(s_bottom_handle, 0, 0);
   lv_obj_set_style_radius(s_bottom_handle, 8, 0);
@@ -4288,12 +4381,12 @@ static void build_homeworks_ui_internal() {
   lv_obj_add_event_cb(s_bottom_handle, bottom_sheet_drag_cb, LV_EVENT_PRESS_LOST, NULL);
 
   s_bottom_sheet = lv_obj_create(s_stage);
-  lv_obj_set_size(s_bottom_sheet, 320, 100);
-  lv_obj_set_pos(s_bottom_sheet, 0, 240);
+  lv_obj_set_size(s_bottom_sheet, ui_sheet_w(), ui_sheet_h());
+  lv_obj_set_pos(s_bottom_sheet, ui_sheet_x(), ui_sheet_closed_y());
   lv_obj_set_style_bg_color(s_bottom_sheet, lv_color_hex(0x1A1A1A), 0);
   lv_obj_set_style_bg_opa(s_bottom_sheet, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_bottom_sheet, 0, 0);
-  lv_obj_set_style_radius(s_bottom_sheet, 0, 0);
+  lv_obj_set_style_radius(s_bottom_sheet, ui_is_round() ? 22 : 0, 0);
   lv_obj_set_style_pad_all(s_bottom_sheet, 20, 0);
   lv_obj_set_flex_flow(s_bottom_sheet, LV_FLEX_FLOW_ROW);
   lv_obj_set_flex_align(s_bottom_sheet, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -6384,7 +6477,7 @@ static void close_homework_child_list_page(bool animated) {
   lv_anim_t a;
   lv_anim_init(&a);
   lv_anim_set_var(&a, target);
-  lv_anim_set_values(&a, 0, 240);
+  lv_anim_set_values(&a, 0, ui_h());
   lv_anim_set_time(&a, 180);
   lv_anim_set_exec_cb(&a, (lv_anim_exec_xcb_t)lv_obj_set_y);
   lv_anim_set_ready_cb(&a, list_page_anim_del_cb);
@@ -6400,8 +6493,8 @@ static void show_homework_child_list_page(int group_idx) {
   HwGroupData& g = s_groups[group_idx];
 
   s_hw_list_screen = lv_obj_create(s_stage);
-  lv_obj_set_size(s_hw_list_screen, 320, 240);
-  lv_obj_set_pos(s_hw_list_screen, 0, 240);
+  lv_obj_set_size(s_hw_list_screen, ui_w(), ui_h());
+  lv_obj_set_pos(s_hw_list_screen, 0, ui_h());
   lv_obj_set_style_bg_color(s_hw_list_screen, lv_color_hex(0x0B1112), 0);
   lv_obj_set_style_bg_opa(s_hw_list_screen, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_hw_list_screen, 0, 0);
@@ -6411,7 +6504,7 @@ static void show_homework_child_list_page(int group_idx) {
   screensaver_attach_activity(s_hw_list_screen);
 
   lv_obj_t* header = lv_obj_create(s_hw_list_screen);
-  lv_obj_set_size(header, 320, 46);
+  lv_obj_set_size(header, ui_col_w(), 46);
   lv_obj_set_style_bg_opa(header, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(header, 0, 0);
   lv_obj_set_style_pad_all(header, 0, 0);
@@ -6527,7 +6620,7 @@ static void show_homework_child_list_page(int group_idx) {
   lv_anim_t a;
   lv_anim_init(&a);
   lv_anim_set_var(&a, s_hw_list_screen);
-  lv_anim_set_values(&a, 240, 0);
+  lv_anim_set_values(&a, ui_h(), 0);
   lv_anim_set_time(&a, 200);
   lv_anim_set_exec_cb(&a, (lv_anim_exec_xcb_t)lv_obj_set_y);
   lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
@@ -6951,8 +7044,9 @@ static void show_test_perform_screen(int group_idx) {
   s_tp_running = hw_server_running_group(g);
 
   s_test_perform_screen = lv_obj_create(s_stage);
-  lv_obj_set_size(s_test_perform_screen, 320, 240);
-  lv_obj_set_pos(s_test_perform_screen, 0, 0);
+  lv_obj_set_size(s_test_perform_screen, ui_col_w(), ui_is_round() ? 240 : ui_h());
+  if (ui_is_round()) lv_obj_align(s_test_perform_screen, LV_ALIGN_CENTER, 0, 0);
+  else lv_obj_set_pos(s_test_perform_screen, 0, 0);
   lv_obj_set_style_bg_color(s_test_perform_screen, lv_color_hex(0x0B1112), 0);
   lv_obj_set_style_bg_opa(s_test_perform_screen, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_test_perform_screen, 0, 0);
@@ -7098,8 +7192,12 @@ static void show_homework_detail_page(int group_idx) {
   s_pause_hold = false;
 
   s_hw_detail_screen = lv_obj_create(s_stage);
-  lv_obj_set_size(s_hw_detail_screen, 320, 240);
+  lv_obj_set_size(s_hw_detail_screen, ui_w(), ui_h());
   lv_obj_set_pos(s_hw_detail_screen, 0, 0);
+  if (ui_is_round()) {
+    lv_obj_set_style_pad_top(s_hw_detail_screen, ui_pad(), 0);
+    lv_obj_set_style_pad_bottom(s_hw_detail_screen, ui_pad() / 2, 0);
+  }
   lv_obj_set_style_bg_color(s_hw_detail_screen, lv_color_hex(0x0B1112), 0);
   lv_obj_set_style_bg_opa(s_hw_detail_screen, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_hw_detail_screen, 0, 0);
@@ -7113,8 +7211,9 @@ static void show_homework_detail_page(int group_idx) {
   screensaver_attach_activity(s_hw_detail_screen);
 
   lv_obj_t* detail_bar = lv_obj_create(s_hw_detail_screen);
-  lv_obj_set_size(detail_bar, 320, 32);
-  lv_obj_set_pos(detail_bar, 0, 0);
+  lv_obj_set_size(detail_bar, ui_col_w(), 32);
+  if (ui_is_round()) lv_obj_align(detail_bar, LV_ALIGN_TOP_MID, 0, ui_pad() / 3);
+  else lv_obj_set_pos(detail_bar, 0, 0);
   lv_obj_add_flag(detail_bar, LV_OBJ_FLAG_FLOATING);
   lv_obj_set_style_bg_color(detail_bar, lv_color_hex(0x0B1112), 0);
   lv_obj_set_style_bg_opa(detail_bar, LV_OPA_COVER, 0);
@@ -7158,7 +7257,7 @@ static void show_homework_detail_page(int group_idx) {
 
   // -- 뒤로가기 헤더 (36px) --
   lv_obj_t* header = lv_obj_create(s_hw_detail_screen);
-  lv_obj_set_size(header, 320, 36);
+  lv_obj_set_size(header, ui_col_w(), 36);
   lv_obj_set_style_bg_opa(header, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(header, 0, 0);
   lv_obj_set_style_pad_all(header, 0, 0);
@@ -7246,7 +7345,7 @@ static void show_homework_detail_page(int group_idx) {
   const lv_coord_t side_margin_left = 19;   // was 15; +4 nudge session right
   const lv_coord_t side_margin_right = -5;  // total block right-edge inset
   lv_obj_t* time_row = lv_obj_create(s_hw_detail_screen);
-  lv_obj_set_size(time_row, 320, time_row_h);
+  lv_obj_set_size(time_row, ui_col_w(), time_row_h);
   lv_obj_set_style_bg_opa(time_row, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(time_row, 0, 0);
   lv_obj_set_style_shadow_width(time_row, 0, 0);
@@ -7330,7 +7429,7 @@ static void show_homework_detail_page(int group_idx) {
                   s_hw_detail_session_slots);
   s_hw_detail_session_lbl = s_hw_detail_session_slots[0]; // back-compat sentinel
 
-  make_time_block(time_row, 0x808080, 320 - side_margin_right - block_w,
+  make_time_block(time_row, 0x808080, ui_col_w() - side_margin_right - block_w,
                   LV_TEXT_ALIGN_RIGHT, s_hw_detail_total_slots);
   s_hw_detail_total_lbl = s_hw_detail_total_slots[0]; // back-compat sentinel
 
@@ -7485,11 +7584,11 @@ static void show_homework_detail_page(int group_idx) {
   // never clip the digits.
 
   // 슬라이드 인 애니메이션
-  lv_obj_set_x(s_hw_detail_screen, 320);
+  lv_obj_set_x(s_hw_detail_screen, ui_w());
   lv_anim_t a;
   lv_anim_init(&a);
   lv_anim_set_var(&a, s_hw_detail_screen);
-  lv_anim_set_values(&a, 320, 0);
+  lv_anim_set_values(&a, ui_w(), 0);
   lv_anim_set_time(&a, 220);
   lv_anim_set_exec_cb(&a, (lv_anim_exec_xcb_t)lv_obj_set_x);
   lv_anim_set_path_cb(&a, lv_anim_path_ease_out);

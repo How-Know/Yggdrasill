@@ -1,0 +1,22 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2026-06-common-20-1",
+  "kind": "graph",
+  "tags": ["exp-log-curve", "points-on-curve"],
+  "canvas": {"width": 67.31, "height": 76.62, "origin": [22.2089, 66.0163], "unit": 1.0},
+  "objects": [
+    {"type": "segment", "from": [-21.8672, 0.0933], "to": [44.4178, 0.0954], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [-0.0552, -9.9196], "to": [-0.0551, 62.9379], "line": "thin", "arrow": "end"},
+    {"type": "shape", "d": "M -21.6249 11.6571 C 4.277 19.2204 24.7663 39.5643 36.6179 63.0112", "line": "main"},
+    {"type": "shape", "d": "M 3.3496 62.8717 C 5.907 37.5417 11.079 11.0733 28.0685 -9.2121", "line": "main"},
+    {"type": "label", "text": "y", "at": [-1.7664, 62.7181], "offset": [0, 0]},
+    {"type": "label", "text": "x", "at": [43.4099, -2.0199], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{O}", "at": [-2.0835, -2.2313], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{P}", "at": [12.038, 27.2201], "offset": [0, 0]},
+    {"type": "label", "text": "y=f(x)", "at": [37.9259, 50.6239], "offset": [0, 0]},
+    {"type": "label", "text": "y=g(x)", "at": [26.309, 7.1831], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"#5": [0.0, -0.085], "#6": [0.085, 0.0], "#8": [0.085, 0.0], "#9": [-0.338, -0.338], "#10": [0.0, 0.254]}
+}

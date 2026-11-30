@@ -1,0 +1,32 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2016-06-ga-20-1",
+  "kind": "graph",
+  "tags": ["curve-and-line", "rational-curve"],
+  "canvas": {"width": 85.94, "height": 50.38, "origin": [10.8897, 37.4167], "unit": 1.0},
+  "objects": [
+    {"type": "point", "id": "v6", "at": [28.0845, 13.9871]},
+    {"type": "segment", "from": [-10.0067, -0.0399], "to": [74.1674, -0.0672], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [-0.0591, -12.374], "to": [-0.0565, 34.7651], "line": "thin", "arrow": "end"},
+    {"type": "shape", "d": "M -8.495 33.2409 C -2.5038 26.5611 -0.8829 19.0428 2.3632 11.342 C 3.1829 9.3973 4.1062 7.4411 5.3323 5.618 C 6.5584 3.795 8.0872 2.1053 9.8131 1.1715 C 13.1959 -0.6587 17.336 0.4152 21.3405 1.5126 C 29.4312 3.7296 36.9686 6.0422 44.9268 7.5657 C 52.885 9.0893 61.2639 9.8238 69.0784 10.6706", "line": "main"},
+    {"type": "segment", "from": [-8.8148, -4.449], "to": "v6", "line": "main"},
+    {"type": "segment", "from": "v6", "to": [69.1431, -6.5238], "line": "main"},
+    {"type": "segment", "from": [-0.0576, 14.0045], "to": "v6", "line": "dashed"},
+    {"type": "segment", "from": "v6", "to": [28.0828, -0.0523], "line": "dashed"},
+    {"type": "segment", "from": [7.011, 3.4581], "to": [6.9516, -0.0454], "line": "dashed"},
+    {"type": "segment", "from": [42.1714, 6.95], "to": [42.1717, -0.0568], "line": "dashed"},
+    {"type": "label", "text": "y", "at": [-1.6863, 34.075], "offset": [0, 0]},
+    {"type": "label", "text": "x", "at": [72.977, -2.2824], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{O}", "at": [-1.8767, -3.0649], "offset": [0, 0]},
+    {"type": "label", "text": "2", "at": [-1.6017, 14.1303], "offset": [0, 0]},
+    {"type": "label", "text": "1", "at": [6.9881, -2.2189], "offset": [0, 0]},
+    {"type": "label", "text": "4", "at": [27.8912, -2.2612], "offset": [0, 0]},
+    {"type": "label", "text": "6", "at": [42.1511, -2.2401], "offset": [0, 0]},
+    {"type": "label", "text": "8", "at": [56.2629, -2.1978], "offset": [0, 0]},
+    {"type": "label", "text": "y=f(x)", "at": [62.6891, 13.8471], "offset": [0, 0]},
+    {"type": "label", "text": "y=g(x)", "at": [37.378, 16.2041], "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"#12": [0.085, 0.0], "#13": [0.0, -0.085], "#15": [0.0, -0.085], "#16": [0.0, -0.085], "#17": [0.085, 0.0], "#18": [0.0, -0.085]}
+}

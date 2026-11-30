@@ -89,6 +89,7 @@
     "dice": {"name": "주사위", "group": "object"},
     "open-box": {"name": "상자", "group": "object"},
     "coin": {"name": "동전", "group": "object"},
+    "folding-chair": {"name": "접이식 의자", "group": "object"},
     "slot-caption": {"name": "자리 표시(화살표와 글)", "group": "composition"}
   },
   "on_hold": {

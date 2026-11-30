@@ -126,6 +126,7 @@ class StudentBasicInfo {
   final List<StudentFlow> flows;
   final bool notificationConsent;
   final bool todoSheetAlimtalkConsent;
+  final bool studentSheetAlimtalkConsent;
 
   StudentBasicInfo({
     required this.studentId,
@@ -137,6 +138,7 @@ class StudentBasicInfo {
     List<StudentFlow>? flows,
     this.notificationConsent = false,
     this.todoSheetAlimtalkConsent = false,
+    this.studentSheetAlimtalkConsent = false,
   }) : flows = flows ?? const <StudentFlow>[];
 
   StudentBasicInfo copyWith({
@@ -149,6 +151,7 @@ class StudentBasicInfo {
     bool clearGroupId = false,
     bool? notificationConsent,
     bool? todoSheetAlimtalkConsent,
+    bool? studentSheetAlimtalkConsent,
   }) {
     return StudentBasicInfo(
       studentId: studentId,
@@ -161,6 +164,8 @@ class StudentBasicInfo {
       notificationConsent: notificationConsent ?? this.notificationConsent,
       todoSheetAlimtalkConsent:
           todoSheetAlimtalkConsent ?? this.todoSheetAlimtalkConsent,
+      studentSheetAlimtalkConsent:
+          studentSheetAlimtalkConsent ?? this.studentSheetAlimtalkConsent,
     );
   }
 
@@ -175,6 +180,8 @@ class StudentBasicInfo {
       notificationConsent: (row['notification_consent'] as int?) == 1,
       todoSheetAlimtalkConsent:
           (row['todo_sheet_alimtalk_consent'] as int?) == 1,
+      studentSheetAlimtalkConsent:
+          (row['student_sheet_alimtalk_consent'] as int?) == 1,
     );
   }
 
@@ -188,6 +195,7 @@ class StudentBasicInfo {
       'flows': StudentFlow.encodeListToJson(flows),
       'notification_consent': notificationConsent ? 1 : 0,
       'todo_sheet_alimtalk_consent': todoSheetAlimtalkConsent ? 1 : 0,
+      'student_sheet_alimtalk_consent': studentSheetAlimtalkConsent ? 1 : 0,
     };
   }
 

@@ -6,6 +6,7 @@ import { type AiContentPart, finalText } from '../_shared/ai/types.ts';
 import { recordAiRun } from '../_shared/ai/usage.ts';
 import {
   cleanSolutionTranscribedText,
+  changesFigureLabel,
   figureMarkerCount,
   foldCommonStemIntoStem,
   isDataFixableSymptom,
@@ -866,6 +867,7 @@ const FIX_INSTRUCTIONS = `당신은 Yggdrasill 수학 문항 검수 엔진의 [�
 
 [1. 본문·선지 수정안 — 원본 이미지가 기준]
 - 원본에 인쇄된 이 문항(세트 머리 제외)을 처음부터 끝까지 다시 적은 전체 개별 발문을 corrected_stem 에 적으세요. 저장된 stem 이 원본과 완전히 같고 V2 렌더링 문법 문제도 없을 때만 null.
+- 조각·도형을 구분하는 표식은 원본의 획을 보존하세요. ☆·◎가 본문 글꼴을 필요로 하면 \\text{☆}·\\text{◎}를 쓰세요. ⋆·⊙는 다른 기호입니다.
 - 입력에 source_corrected=true 인 문항은 인쇄된 원본 자체가 틀려 운영자가 본문을 고친 문항입니다. printed_stem(및 printed_choices)이 고치기 전 글이고 stem·choices 가 운영자가 고친 글입니다. 둘이 서로 다른 부분은 운영자의 글이 기준입니다. 그 부분을 원본 이미지대로 되돌리지 말고(corrected_stem·corrected_choices 에 운영자의 글을 그대로 유지), 원본과 다르다고 지적하지도 마세요. 정답·풀이도 운영자가 고친 본문을 기준으로 구하고, 인쇄된 글과 그림이 모순된다는 이유로 "정답 없음" 같은 제안을 내지 마세요. 정답 값과 풀이에는 인쇄된 원본·교정 사실·"원문은 성립하지 않는다" 같은 말이나 괄호 설명을 적지 말고, 고친 문항의 정답과 풀이만 적으세요. 그 밖의 부분과 그림은 평소대로 원본 이미지와 대조합니다.
 - 마크업과 LaTeX 문법(우리 V2 렌더 엔진 규칙):
   - 수식 구분자: 저장 본문은 "l \\parallel m", "\\angle x", "\\frac{1}{2}" 처럼 $ 없이 LaTeX 명령만 적는 것이 정상 규약입니다. V2 엔진이 자동으로 수식으로 찍으므로 $ 가 없다는 것은 오류가 아닙니다. $ 를 붙이거나 떼는 것만으로는 절대 수정안을 내지 말고, issues 에도 "수식 구분자 누락"을 적지 마세요. 판단은 V2 렌더 화면에서 수식이 실제로 깨져 보이는지로만 합니다.
@@ -1174,6 +1176,13 @@ export async function handleTextbookProblemFix(req: Request, auth: AuthContext, 
     const prev = (it.fix_proposal ?? {}) as Rec;
     const curStem = String(it.stem ?? '');
     const curCommon = String(it.common_stem ?? '').trim();
+    // Inspect the raw fields before the normal and pincette save paths share them.
+    for (const [field, current] of [['corrected_stem', curStem], ['corrected_common_stem', curCommon]]) {
+      if (changesFigureLabel(current, r[field])) {
+        r[field] = null;
+        r.text_matches_original = false;
+      }
+    }
 
     // 규칙(공통 발문 중복) 제안이 아직 적용 전이면 본문 제안은 그대로 두고 그림만 더한다.
     const keepRuleText = prev.reason_code === 'common_stem_duplicate' && !prev.applied_at;

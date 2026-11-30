@@ -1,0 +1,31 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2022-06-geometry-26-1",
+  "kind": "graph",
+  "tags": ["area-between", "ellipse", "quadrilateral-in-circle"],
+  "canvas": {"width": 91.86, "height": 65.41, "origin": [43.4133, 33.3339], "unit": 1.0},
+  "objects": [
+    {"type": "point", "id": "v7", "at": [-22.9302, 14.1069]},
+    {"type": "point", "id": "v8", "at": [29.0132, 9.7619]},
+    {"type": "point", "id": "v9", "at": [22.2251, -14.5357]},
+    {"type": "point", "id": "v10", "at": [-0.0286, -19.2712]},
+    {"type": "segment", "from": [-42.7841, 0.0153], "to": [47.8175, 0.0146], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [-0.0034, -31.4471], "to": [0.0005, 30.8182], "line": "thin", "arrow": "end"},
+    {"type": "ellipse", "center": [-0.0019, 0.036], "line": "main", "a": 33.6005, "b": 19.2925},
+    {"type": "segment", "from": [-10.668, -29.9028], "to": [47.2268, 27.9495], "line": "main"},
+    {"type": "segment", "from": "v7", "to": "v8", "line": "mid"},
+    {"type": "segment", "from": "v8", "to": "v9", "line": "mid"},
+    {"type": "segment", "from": "v9", "to": "v10", "line": "main", "width": 0.19},
+    {"type": "segment", "from": "v10", "to": "v7", "line": "mid"},
+    {"type": "fill", "path": ["v7", "v8", "v9", "v10"], "shade": 0.851},
+    {"type": "label", "text": "y", "at": [-1.6722, 30.0782], "offset": [0.0, -0.085]},
+    {"type": "label", "text": "x", "at": [46.8177, -1.9714], "offset": [0.085, 0.0]},
+    {"type": "label", "text": "\\mathrm{O}", "at": [-2.1165, -2.3942], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{A}", "at": "v8", "offset": [3.059, 0.4857]},
+    {"type": "label", "text": "\\mathrm{B}", "at": "v7", "offset": [-1.4845, 1.7008]},
+    {"type": "label", "text": "\\mathrm{C}", "at": "v10", "offset": [1.9213, -2.4102]},
+    {"type": "label", "text": "\\mathrm{D}", "at": "v9", "offset": [1.4693, -2.1286]}
+  ],
+  "size": {"variant": "large"}
+}

@@ -1,0 +1,32 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2025-06-geometry-29-1",
+  "kind": "graph",
+  "tags": ["conic-with-foci", "curve-and-line", "hyperbola"],
+  "canvas": {"width": 104.99, "height": 70.49, "origin": [51.4163, 45.6746], "unit": 1.0},
+  "objects": [
+    {"type": "point", "id": "v8", "at": [20.8591, 27.7354]},
+    {"type": "point", "id": "v9", "at": [12.4503, 8.2128]},
+    {"type": "segment", "from": [-51.0568, -0.1159], "to": [53.2141, -0.1182], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [0.1816, -24.4557], "to": [0.1808, 43.1571], "line": "thin", "arrow": "end"},
+    {"type": "parametric", "x": "(0.092)+(-11.2587)*sqrt(1+((t-(-0.0263))/(17.7707))^2)", "y": "t", "t": [-24.4558, 41.7185]},
+    {"type": "parametric", "x": "(0.092)+(11.2587)*sqrt(1+((t-(-0.0263))/(17.7707))^2)", "y": "t", "t": [-24.4558, 41.7185]},
+    {"type": "segment", "from": [-35.8908, -24.1937], "to": [51.2954, 33.9891], "line": "main"},
+    {"type": "segment", "from": [-20.5427, 0.0722], "to": "v8", "line": "main"},
+    {"type": "segment", "from": "v8", "to": "v9", "line": "main"},
+    {"type": "segment", "from": "v9", "to": [0.2152, 13.9419], "line": "main"},
+    {"type": "dot", "at": [-20.4946, -0.0], "kind": "filled", "size": 0.7192},
+    {"type": "dot", "at": [20.8542, -0.0], "kind": "filled", "size": 0.7192},
+    {"type": "label", "text": "y", "at": [-1.5249, 42.0972], "offset": [0, 0]},
+    {"type": "label", "text": "x", "at": [51.9226, -2.4406], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{O}", "at": [2.1794, -2.3348], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{F}'", "at": [-20.4946, -3.5964], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{F}", "at": [21.2088, -3.245], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{P}", "at": "v8", "offset": [-1.3649, 2.0843]},
+    {"type": "label", "text": "\\mathrm{Q}", "at": [-1.8424, 15.7429], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{R}", "at": "v9", "offset": [2.3025, -2.0168]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"#13": [0.085, -0.085], "#14": [0.085, 0.0], "#15": [0.0, -0.085], "#16": [0.254, 0.508], "#18": [0.085, 0.0], "#19": [0.0, -0.169], "#20": [0.0, -0.085]}
+}

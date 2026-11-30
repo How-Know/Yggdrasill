@@ -6,6 +6,22 @@ import 'package:yggdrasill_manager/services/textbook_review_solution_image_servi
 
 void main() {
   group('buildAnswerSolutionCardContent', () {
+    test('그림 정답을 포함해도 해설의 작은 도형만 단어 사이에 둔다', () {
+      final card = buildAnswerSolutionCardContent(
+        answer: '', solutionKind: 'textbook', answerImageBucket: 'book', answerImagePath: 'answer.png',
+        solution: '[그림]\n\n색칠되는\n\n[그림]\n\n모양의 넓이',
+        solutionFigures: const [
+          {'path': 'large.png', 'placement': 'below'},
+          {'path': 'icon.png', 'placement': 'inline', 'height_em': 1.4},
+        ],
+      );
+      expect(card.stem, contains('색칠되는 [그림] 모양의'));
+      final items = (card.meta['figure_layout'] as Map)['items'] as List;
+      expect(items[1]['position'], 'below-stem');
+      expect(items[2]['position'], 'inline-text');
+      expect(items[2]['heightEm'], 1.4);
+      expect(solutionInlineHeightEm([480,135,491,160],48,30,260), 1.2);
+    });
     test('해설 [그림] 자리에 해설 그림을 넣고 남는 그림은 끝에 붙인다', () {
       final card = buildAnswerSolutionCardContent(
         answer: '3',

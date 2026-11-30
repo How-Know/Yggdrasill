@@ -1,5 +1,9 @@
 import 'addition_engine.dart';
+import '../natural_calculation.dart';
+import '../natural_subtraction.dart';
 import '../scoring.dart';
+import '../features.dart' show ArithmeticOp;
+import '../natural_product.dart';
 
 /// 표준 시간 대비 실제 시간의 비율. 100보다 크면 기준보다 빠르다. 상한 없음.
 double? efficiencyIndex(List<double> standardOverActual) {
@@ -23,7 +27,7 @@ class AdditionStep {
   final int index;
 }
 
-class CompositeAddition {
+class CompositeAddition implements NaturalCalculation {
   const CompositeAddition({
     required this.operands,
     required this.steps,
@@ -35,14 +39,25 @@ class CompositeAddition {
     required this.seed,
   });
 
+  @override
   final List<BigInt> operands;
   final List<AdditionStep> steps;
   final BigInt sum;
+  @override
   final String display;
+  @override
   final int costMilli;
+  @override
   final int timeMs;
   final int totalCarry;
   final AdditionSeed seed;
+
+  @override
+  BigInt get answer => sum;
+  @override
+  bool get hasRegrouping => hasCarry;
+  @override
+  int cutoffMs({int? targetGrade}) => additionCutoffMs(this, targetGrade: targetGrade);
 
   double get costPoints => costMilli / 1000;
   bool get hasCarry => totalCarry > 0;
@@ -54,14 +69,6 @@ const additionCutoffVersion = 'csat-2027-v0.2';
 int additionCutoffMs(CompositeAddition item, {int? targetGrade}) {
   final basic = item.operands.length == 2 &&
       item.operands.every((n) => n < BigInt.from(10));
-  final percent = switch (basic ? null : targetGrade) {
-    1 => 110,
-    2 => 120,
-    3 => 135,
-    _ => 150,
-  };
-  final extraMs = item.timeMs > 1000 ? item.timeMs - 1000 : 0;
-  final baselineMs = 2000 + ((extraMs * percent + 12500) ~/ 25000) * 250;
   var allowanceMs = 0;
   final ten = BigInt.from(10);
   for (final step in item.steps) {
@@ -69,7 +76,7 @@ int additionCutoffMs(CompositeAddition item, {int? targetGrade}) {
       allowanceMs += step.index == 0 ? 2000 : 3000;
     }
   }
-  return baselineMs + allowanceMs;
+  return trainingCutoffMs(item.timeMs, targetGrade, basic: basic, allowanceMs: allowanceMs);
 }
 
 CompositeAddition analyzeOperands(List<BigInt> operands, {AdditionSeed seed = AdditionSeed.v3}) {
@@ -239,13 +246,13 @@ class TrainingItem {
   final int band;
   final bool hasCarry;
 
-  Map<String, Object?> toJson() => {
+  Map<String, Object?> toJson({bool subtraction = false, String? filterKey}) => {
         'expr': expr,
         'answer': answer,
         'costMilli': costMilli,
         'timeMs': timeMs,
         'band': band,
-        'hasCarry': hasCarry,
+        (filterKey ?? (subtraction ? 'hasBorrow' : 'hasCarry')): hasCarry,
       };
 }
 
@@ -329,25 +336,87 @@ int distributionSeed(TrainingRequest request) {
 TrainingResult generateAdditionSet(TrainingRequest request, {AdditionSeed seed = AdditionSeed.v3}) {
   final clash = request.rule == null ? null : additionRuleClash(request);
   if (clash != null) return _emptyResult(clash);
-  final pool = _pool(request, seed);
-  final approximate = pool.approximate;
+  return _selectTrainingSet(request, _pool(request, (nums) {
+    final item = analyzeOperands(nums, seed: seed);
+    return _passesRule(request, item) ? item : null;
+  }));
+}
+
+TrainingResult generateSubtractionSet(TrainingRequest request) =>
+    _selectTrainingSet(request, _subtractionPool(request), regroupLabel: '받아내림');
+
+List<TrainingItem> subtractionAssessmentPool(TrainingRequest request) {
+  return operationAssessmentPool(request, ArithmeticOp.sub);
+}
+
+NaturalCalculation? parseTrainingCalculation(ArithmeticOp op, String raw) => switch (op) {
+  ArithmeticOp.add => parseAdditionList(raw),
+  ArithmeticOp.sub => parseSubtractionList(raw),
+  _ => parseProduct(raw, op),
+};
+
+TrainingResult generateTrainingSet(TrainingRequest request, ArithmeticOp op) => switch (op) {
+  ArithmeticOp.add => generateAdditionSet(request),
+  ArithmeticOp.sub => generateSubtractionSet(request),
+  _ => _selectTrainingSet(request, _productPool(request, op), regroupLabel: op == ArithmeticOp.div ? '나머지' : '받아올림'),
+};
+
+_Pool _productPool(TrainingRequest r, ArithmeticOp op) {
+  if (r.digits.length != 2 || r.digits.any((d) => d < 1 || d > additionOperandDigitCap)) return const _Pool([], false);
+  final seen = <String>{};
+  return _pool(r, (nums) {
+    final item = analyzeProductOperands(nums, op);
+    if (item == null || op != ArithmeticOp.mul) return item;
+    if (r.carry == CarryFilter.some && !item.hasRegrouping ||
+        r.carry == CarryFilter.none && item.hasRegrouping) {
+      return null;
+    }
+    return seen.add(item.features.fingerprint) ? item : null;
+  }, division: op == ArithmeticOp.div);
+}
+
+List<TrainingItem> operationAssessmentPool(TrainingRequest request, ArithmeticOp op) {
+  if (op == ArithmeticOp.add) {
+    throw ArgumentError('덧셈은 전용 맞춤형 출제기를 사용합니다.');
+  }
+  final pool = op == ArithmeticOp.sub ? _subtractionPool(request) : _productPool(request, op);
+  final (_, bands) = _trainingBands(request, pool);
+  return [for (var i = 0; i < bands.length; i++) if (request.bands[i]) ...bands[i]];
+}
+
+_Pool _subtractionPool(TrainingRequest request) {
+  if (request.digits.length < 2 || request.digits.any((d) => d < 1 || d > additionOperandDigitCap)) {
+    return const _Pool([], false);
+  }
+  return _pool(request, analyzeSubtractionOperands, subtraction: true);
+}
+
+typedef _AnalyzeOperands = NaturalCalculation? Function(List<BigInt>);
+
+(BandCut, List<List<TrainingItem>>) _trainingBands(TrainingRequest request, _Pool pool) {
   final cut = cutFiveBands([for (final item in pool.items) item.costMilli]);
   final banded = List.generate(5, (_) => <TrainingItem>[]);
   for (final item in pool.items) {
     final band = cut.bandOf(item.costMilli);
     banded[band - 1].add(TrainingItem(
       expr: item.display,
-      answer: item.sum.toString(),
+      answer: item is ProductCalculation ? item.answerLabel : item.answer.toString(),
       costMilli: item.costMilli,
       timeMs: item.timeMs,
       band: band,
-      hasCarry: item.hasCarry,
+      hasCarry: item.hasRegrouping,
     ));
   }
   for (final list in banded) {
     list.sort((a, b) => a.expr.compareTo(b.expr));
     _shuffle(list, Lcg(request.seed));
   }
+  return (cut, banded);
+}
+
+TrainingResult _selectTrainingSet(TrainingRequest request, _Pool pool, {String regroupLabel = '받아올림'}) {
+  final (cut, banded) = _trainingBands(request, pool);
+  final approximate = pool.approximate;
   final weights = [
     for (var i = 0; i < 5; i++) request.bands[i] ? request.weights[i] : 0,
   ];
@@ -395,7 +464,7 @@ TrainingResult generateAdditionSet(TrainingRequest request, {AdditionSeed seed =
   );
   if (approximate) note.write(' 탐색 한도 안의 표본이라 구간 경계는 근사입니다.');
   if (request.carry == CarryFilter.mixed && chosen.isNotEmpty) {
-    note.write(' 받아올림 $withCarry개, 없음 $withoutCarry개.');
+    note.write(' $regroupLabel $withCarry개, 없음 $withoutCarry개.');
   }
   return TrainingResult(
     items: chosen,
@@ -438,11 +507,11 @@ void _shuffle(List<TrainingItem> items, Lcg random) {
 
 class _Pool {
   const _Pool(this.items, this.approximate);
-  final List<CompositeAddition> items;
+  final List<NaturalCalculation> items;
   final bool approximate;
 }
 
-_Pool _pool(TrainingRequest request, AdditionSeed seed) {
+_Pool _pool(TrainingRequest request, _AnalyzeOperands analyze, {bool subtraction = false, bool division = false}) {
   final ranges = [for (final d in request.digits) _range(d, request.allowZero)];
   var space = 1;
   for (final range in ranges) {
@@ -450,44 +519,70 @@ _Pool _pool(TrainingRequest request, AdditionSeed seed) {
     if (space > 20000) break;
   }
   if (ranges.isEmpty) return const _Pool([], false);
-  if (space > 20000) return _Pool(_sample(request, seed, ranges), true);
-  return _Pool(_enumerate(request, seed, ranges), false);
+  if (space > 20000) return _Pool(_sample(request, analyze, ranges, subtraction, division), true);
+  return _Pool(_enumerate(request, analyze, ranges), false);
 }
 
-List<CompositeAddition> _sample(TrainingRequest request, AdditionSeed seed, List<(int, int)> ranges) {
+List<NaturalCalculation> _sample(TrainingRequest request, _AnalyzeOperands analyze, List<(int, int)> ranges, bool subtraction, bool division) {
   final random = Lcg(distributionSeed(request));
-  final out = <CompositeAddition>[];
+  final out = <NaturalCalculation>[];
   final seen = <String>{};
+  final minimumTail = List<int>.filled(ranges.length + 1, 0);
+  for (var i = ranges.length - 1; i >= 1; i--) {
+    minimumTail[i] = minimumTail[i + 1] + ranges[i].$1;
+  }
+  if (subtraction && ranges.first.$2 < minimumTail[1]) return out;
   for (var attempt = 0; attempt < 20000 && out.length < 4000; attempt++) {
     final nums = <BigInt>[];
-    for (final range in ranges) {
-      final span = range.$2 - range.$1 + 1;
-      nums.add(BigInt.from(range.$1 + random.nextInt(span)));
+    var remaining = 0;
+    for (var i = 0; i < ranges.length; i++) {
+      var (low, high) = ranges[i];
+      if (subtraction) {
+        if (i == 0 && low < minimumTail[1]) low = minimumTail[1];
+        if (i > 0 && high > remaining - minimumTail[i+1]) high = remaining - minimumTail[i+1];
+      }
+      final value = low + random.nextInt(high - low + 1);
+      remaining = i == 0 ? value : remaining - value;
+      nums.add(BigInt.from(value));
     }
-    final item = analyzeOperands(nums, seed: seed);
+    // Construct exact multiples directly. Random independent large operands
+    // would almost never produce them.
+    if (division && request.carry != CarryFilter.some &&
+        (request.carry == CarryFilter.none || attempt.isEven)) {
+      final divisor = nums.last.toInt();
+      if (divisor == 0) continue;
+      final (min, max) = ranges.first;
+      final low = (min + divisor - 1) ~/ divisor;
+      final high = max ~/ divisor;
+      if (high < low) continue;
+      nums[0] = BigInt.from(divisor * (low + random.nextInt(high - low + 1)));
+    }
+    final item = analyze(nums);
+    if (item == null) continue;
     final ok = switch (request.carry) {
-      CarryFilter.none => !item.hasCarry,
-      CarryFilter.some => item.hasCarry,
+      CarryFilter.none => !item.hasRegrouping,
+      CarryFilter.some => item.hasRegrouping,
       CarryFilter.mixed => true,
     };
-    if (!ok || !_passesRule(request, item) || !seen.add(item.display)) continue;
+    if (!ok || !seen.add(item.display)) continue;
     out.add(item);
   }
   return out;
 }
 
-List<CompositeAddition> _enumerate(TrainingRequest request, AdditionSeed seed, List<(int, int)> ranges) {
-  final out = <CompositeAddition>[];
+List<NaturalCalculation> _enumerate(TrainingRequest request, _AnalyzeOperands analyze, List<(int, int)> ranges) {
+  final out = <NaturalCalculation>[];
   void walk(int index, List<BigInt> acc) {
     if (out.length > 50000) return;
     if (index == ranges.length) {
-      final item = analyzeOperands(acc, seed: seed);
+      final item = analyze(acc);
+      if (item == null) return;
       final ok = switch (request.carry) {
-        CarryFilter.none => !item.hasCarry,
-        CarryFilter.some => item.hasCarry,
+        CarryFilter.none => !item.hasRegrouping,
+        CarryFilter.some => item.hasRegrouping,
         CarryFilter.mixed => true,
       };
-      if (ok && _passesRule(request, item)) out.add(item);
+      if (ok) out.add(item);
       return;
     }
     for (var value = ranges[index].$1; value <= ranges[index].$2; value++) {

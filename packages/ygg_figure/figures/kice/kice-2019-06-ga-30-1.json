@@ -1,0 +1,19 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2019-06-ga-30-1",
+  "kind": "graph",
+  "tags": ["single-function", "trig-curve"],
+  "canvas": {"width": 55.67, "height": 77.68, "origin": [3.8273, 38.9559], "unit": 1.0},
+  "objects": [
+    {"type": "segment", "from": [-2.2036, -0.0143], "to": [51.1468, -0.0072], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [-0.0614, -37.7965], "to": [-0.0614, 37.5647], "line": "thin", "arrow": "end"},
+    {"type": "function", "expr": "2.478*(16*sin(0.4003*(x-(-0.0574)))^3-2*sin(0.4003*(x-(-0.0574))))+(0.004)", "domain": [-2.2036, 49.0592], "samples": 1600},
+    {"type": "label", "text": "x", "at": [49.7064, -2.0418], "offset": [0, 0]},
+    {"type": "label", "text": "y", "at": [-1.8179, 36.4174], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{O}", "at": [2.0527, -2.2534], "offset": [0, 0]},
+    {"type": "label", "text": "y=f(x)", "at": [44.1881, 31.3039], "offset": [0, 0]}
+  ],
+  "size": {"variant": "small"},
+  "label_nudge": {"#4": [0.085, 0.0], "#5": [0.0, -0.085]}
+}

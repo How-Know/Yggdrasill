@@ -63,6 +63,45 @@ void main() {
   });
 
   group('관계', () {
+    test('길이 표시의 베지에 조각은 공통 꼭짓점에서 시작하고 끝난다', () {
+      final scene = buildFigure(_doc([
+        {'type': 'point', 'id': 'A', 'at': [-1, 0]},
+        {'type': 'point', 'id': 'B', 'at': [1, 0]},
+        {
+          'type': 'path',
+          'id': 'guide',
+          'line': 'dashed',
+          'path': [
+            'A',
+            {
+              'controls': [[-1, 1], [1, 1]],
+              'to': 'B',
+            },
+          ],
+        },
+      ]));
+      final guide = scene.items.whereType<PathItem>().single;
+      expect(guide.stroke!.dash, isNotEmpty);
+      expect(guide.path.pts.first.x, 10);
+      expect(guide.path.pts.last.x, 30);
+      expect(guide.path.pts.first.y, guide.path.pts.last.y);
+      expect(guide.path.pts.any((p) => p.y < guide.path.pts.first.y), isTrue);
+    });
+
+    test('벡터의 화살촉을 키워도 끝점은 그대로이고 몸통은 촉 안에서 끝난다', () {
+      List<PathItem> arrow(double scale) => buildFigure(_doc([
+            {'type': 'segment', 'from': [-1, 0], 'to': [1, 0], 'arrow': 'end', 'arrow_size': scale},
+          ])).items.whereType<PathItem>().toList();
+      final small = arrow(1);
+      final large = arrow(1.5);
+      final head = large.singleWhere((p) => p.fill != null);
+      final tip = head.path.pts.map((p) => p.x).reduce(math.max);
+      expect(tip, 30);
+      final shaft = large.singleWhere((p) => p.stroke != null);
+      expect(shaft.path.pts.last.x, lessThan(small.singleWhere((p) => p.stroke != null).path.pts.last.x));
+      expect(shaft.path.pts.last.x, greaterThan(head.path.pts.map((p) => p.x).reduce(math.min)));
+    });
+
     test('교점·중점·수선의 발은 관계대로 정해진다', () {
       final scene = buildFigure(_doc([
         {'id': 'A', 'type': 'point', 'at': [0, 0]},

@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2016-06-ga-17-1",
+  "kind": "graph",
+  "tags": ["curve-and-line", "parabola", "tangent-line"],
+  "canvas": {"width": 70.7, "height": 59.77, "origin": [20.543, 40.825], "unit": 1.0},
+  "objects": [
+    {"type": "segment", "from": [-19.7426, 0.1], "to": [49.0898, 0.1054], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [0.1871, -17.6108], "to": [0.1793, 38.4236], "line": "thin", "arrow": "end"},
+    {"type": "parametric", "x": "(0.187733902409)+(-0.0109161985255)*t+(0.0412856291322)*t^2", "y": "t", "t": [-15.743, 30.6854]},
+    {"type": "segment", "from": [-17.4101, -2.0299], "to": [36.8065, 33.3704], "line": "mid"},
+    {"type": "segment", "from": [-11.5136, 36.0086], "to": [5.8386, -17.354], "line": "mid"},
+    {"type": "segment", "from": [-5.8986, 36.2889], "to": [-5.8985, -17.6108], "line": "thin"},
+    {"type": "segment", "from": [-5.8986, 18.7497], "to": [14.14, 18.7699], "line": "thin"},
+    {"type": "right_angle", "at": [-5.8694, 18.945], "from": [-5.8694, 20.8128], "to": [-4.0019, 18.945], "size": 1.8677},
+    {"type": "label", "text": "y", "at": [-1.5329, 37.354], "offset": [0, 0]},
+    {"type": "label", "text": "x", "at": [48.2496, -1.7801], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{O}", "at": [-1.8508, -1.9706], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{A}", "at": [12.6665, 20.9088], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{B}", "at": [-7.912, 18.6018], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{P}", "at": [-4.4151, 8.4426], "offset": [0, 0]},
+    {"type": "label", "text": "l", "at": [-7.4245, -15.9395], "offset": [0, 0]},
+    {"type": "label", "text": "y^{2}=4x", "at": [42.6868, 27.4835], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"#10": [0.085, -0.085], "#11": [0.0, -0.085], "#12": [0.085, 0.0], "#13": [0.085, -0.085], "#14": [0.085, -0.085], "#15": [0.0, -0.085]}
+}

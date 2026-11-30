@@ -1,0 +1,20 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2020-06-na-20-1",
+  "kind": "illustration",
+  "tags": ["pouch", "ball"],
+  "canvas": {"width": 38.74, "height": 40.43, "origin": [0.0, 40.43], "unit": 1.0},
+  "objects": [
+    {"type": "use", "part": "pouch_hanging_cord", "at": [0.0, 0.0], "stretch": [0.999, 1.0]},
+    {"type": "use", "part": "ball_plain", "at": [14.7753, 21.4784], "stretch": [0.7856, 0.7856], "with": {"n": 1, "pt": 10.3}},
+    {"type": "use", "part": "ball_plain", "at": [11.5319, 7.0392], "stretch": [0.7856, 0.7856], "with": {"n": 2, "pt": 10.3}},
+    {"type": "use", "part": "ball_plain", "at": [30.2713, 7.7611], "stretch": [0.7856, 0.7856], "with": {"n": 3, "pt": 10.3}},
+    {"type": "use", "part": "ball_plain", "at": [32.7939, 15.8832], "stretch": [0.7856, 0.7856], "with": {"n": 4, "pt": 10.3}},
+    {"type": "use", "part": "ball_dark", "at": [7.3876, 14.4393], "stretch": [0.7815, 0.7815], "with": {"n": 4, "pt": 10.3}},
+    {"type": "use", "part": "ball_dark", "at": [21.0818, 14.6198], "stretch": [0.7815, 0.7815], "with": {"n": 5, "pt": 10.3}},
+    {"type": "use", "part": "ball_dark", "at": [20.5412, 4.5123], "stretch": [0.7815, 0.7815], "with": {"n": 6, "pt": 10.3}},
+    {"type": "use", "part": "ball_dark", "at": [25.0459, 23.8248], "stretch": [0.7815, 0.7815], "with": {"n": 3, "pt": 10.3}}
+  ],
+  "library": ["csat-illust"]
+}

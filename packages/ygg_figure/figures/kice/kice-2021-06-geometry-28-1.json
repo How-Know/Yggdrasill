@@ -1,0 +1,19 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2021-06-geometry-28-1",
+  "kind": "plane",
+  "tags": ["two-circles", "ellipse", "conic-with-circle"],
+  "canvas": {"width": 63.85, "height": 52.26, "origin": [0.0, 0.0], "unit": 1.0},
+  "objects": [
+    {"type": "circle", "center": [26.1065, -26.1101], "line": "main", "radius": 24.9895},
+    {"type": "ellipse", "center": [44.4061, -26.1098], "line": "main", "a": 18.3044, "b": 17.0225},
+    {"type": "dot", "at": [26.0993, -26.13], "kind": "filled", "size": 0.513},
+    {"type": "dot", "at": [37.7507, -26.13], "kind": "filled", "size": 0.513},
+    {"type": "dot", "at": [51.0334, -26.13], "kind": "filled", "size": 0.513},
+    {"type": "label", "text": "\\mathrm{F}'", "at": [38.4498, -28.9296], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{F}", "at": [52.8487, -28.9652], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"#6": [-0.085, 0.169]}
+}

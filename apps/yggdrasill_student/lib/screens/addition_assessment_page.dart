@@ -53,7 +53,19 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
   int _lives = 3;
   int _timeouts = 0;
   int _unreadable = 0;
-  int? _lastInkMs;
+  final _remainderKey = GlobalKey<PencilInputPadState>();
+  final _remainderAnswer = StringBuffer();
+  int? _firstInkMs, _remainderInkMs;
+  bool get _needsRemainder =>
+      _calculation is ProductCalculation &&
+      (_calculation as ProductCalculation).needsRemainder;
+  int? get _lastInkMs => !_needsRemainder
+      ? _firstInkMs
+      : _firstInkMs == null || _remainderInkMs == null
+          ? null
+          : math.max(_firstInkMs!, _remainderInkMs!);
+  bool get _answerMissing =>
+      _answer.isEmpty || (_needsRemainder && _remainderAnswer.isEmpty);
   bool _foreground = true;
   bool _itemVisible = false;
   final _reviewItems = <Map<String, Object>>[];
@@ -83,6 +95,26 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
     if (decoded is Map) return Map<String, dynamic>.from(decoded);
     return <String, dynamic>{};
   }
+
+  late final _operationDeck = NaturalAssessmentDeck(
+      TrainingRequest(
+        digits: _operandDigits,
+        carry: _scope.carry,
+        count: _questionLimit,
+        allowZero: true,
+        bands: _scope.bands,
+        weights: List.filled(5, 1),
+        seed: _seed,
+      ),
+      operation: _settings.operation);
+  NaturalCalculation? _calculation;
+  Map<String, SkillEstimate> get _estimates => {
+        for (final entry in _bySkill.entries)
+          entry.key: estimateSkill(SkillEstimateInput(
+              skillId: entry.key,
+              observations: entry.value,
+              nowUtc: DateTime.now().toUtc())),
+      };
 
   bool get _adaptive => _plan['mode'] != 'fixed';
   bool get _byTime => _settings.byTime;
@@ -122,7 +154,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
             costMilli: (row['costMilli'] as num?)?.toInt() ?? 0,
             timeMs: (row['timeMs'] as num?)?.toInt() ?? 0,
             band: (row['band'] as num?)?.toInt() ?? 1,
-            hasCarry: row['hasCarry'] == true,
+            hasCarry: row[_settings.operation.filterKey] == true,
           ),
     ];
   }
@@ -200,7 +232,14 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
       _finish(_byTime ? 'timed_out' : 'completed');
       return;
     }
-    if (_byTime && !_adaptive) {
+    if (_settings.operation != ArithmeticOp.add && (_adaptive || _byTime)) {
+      _current = _operationDeck.next(estimates: _adaptive ? _estimates : null);
+      if (_current == null) {
+        _finish('exhausted');
+        return;
+      }
+      _skill = '';
+    } else if (_byTime && !_adaptive) {
       final item = _nextBalancedItem();
       if (item == null) {
         _finish('exhausted');
@@ -211,13 +250,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
     } else if (_adaptive) {
       final decision = chooseNextAdditionItem(AdaptiveCursor(
         scope: _scope,
-        estimates: {
-          for (final entry in _bySkill.entries)
-            entry.key: estimateSkill(SkillEstimateInput(
-                skillId: entry.key,
-                observations: entry.value,
-                nowUtc: DateTime.now().toUtc())),
-        },
+        estimates: _estimates,
         presented: _presented,
         purposeCounts: _purposes,
         seed: _seed,
@@ -246,13 +279,18 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
     _answer.clear();
     _inkStep = -1;
     _pencilKey.currentState?.clearStrokes();
-    _lastInkMs = null;
-    final parsed = parseAdditionList(_current!.expr);
+    _remainderKey.currentState?.clearStrokes();
+    _remainderAnswer.clear();
+    _firstInkMs = null;
+    _remainderInkMs = null;
+    final parsed =
+        parseTrainingCalculation(_settings.operation, _current!.expr);
+    _calculation = parsed;
     if (parsed == null) {
       _finish('invalid_item');
       return;
     }
-    _cutoffMs = additionCutoffMs(parsed, targetGrade: widget.targetGrade);
+    _cutoffMs = parsed.cutoffMs(targetGrade: widget.targetGrade);
     _itemClock
       ..stop()
       ..reset();
@@ -347,10 +385,17 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
     } else {
       _graded += 1;
       if (correct) _correct += 1;
-      final parsed = parseAdditionList(item.expr);
-      final hits = parsed == null
-          ? const <SkillHit>[]
-          : matchAdditionSkills(parsed).where((hit) => hit.direct).toList();
+      final hits = switch (_calculation) {
+        SubtractionCalculation item => [
+            SkillHit(skillId: item.skill.id, direct: true)
+          ],
+        ProductCalculation item => [
+            SkillHit(skillId: item.skillId, direct: true)
+          ],
+        CompositeAddition item =>
+          matchAdditionSkills(item).where((hit) => hit.direct).toList(),
+        _ => const <SkillHit>[],
+      };
       final targets = hits.isEmpty && _skill.isNotEmpty
           ? [SkillHit(skillId: _skill, direct: true)]
           : hits;
@@ -381,20 +426,26 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
     setState(() => _submitting = true);
     try {
       if (!skip && (!expired || inkMs != null)) {
-        await _pencilKey.currentState?.flushRecognition().timeout(
-              const Duration(seconds: 8),
-              onTimeout: () {},
-            );
-        if (!mounted || _done) return;
-        if (_answer.isEmpty &&
+        if (inkMs != null) {
+          await Future.wait([
+            if (_pencilKey.currentState case final pad?) pad.flushRecognition(),
+            if (_needsRemainder && _remainderKey.currentState != null)
+              _remainderKey.currentState!.flushRecognition(),
+          ]).timeout(const Duration(seconds: 8), onTimeout: () => []);
+          if (!mounted || _done) return;
+        }
+        if (_answerMissing &&
             !expired &&
             !(_byTime && _stopNow) &&
             _itemClock.elapsedMilliseconds < _cutoffMs &&
             !_countdown.isCompleted) {
           TopGlassSnackBar.show(
             context,
-            message:
-                inkMs == null ? '답을 입력해 주세요.' : '필기를 읽지 못했어요. 답을 다시 써 주세요.',
+            message: _needsRemainder && inkMs == null
+                ? '몫과 나머지를 모두 입력해 주세요.'
+                : inkMs == null
+                    ? '답을 입력해 주세요.'
+                    : '필기를 읽지 못했어요. 답을 다시 써 주세요.',
             icon: Icons.edit_outlined,
           );
           return;
@@ -404,9 +455,12 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
           (expired ||
               _countdown.isCompleted ||
               _itemClock.elapsedMilliseconds >= _cutoffMs);
-      final correct = skip || _answer.isEmpty
+      final correct = skip || _answerMissing
           ? null
-          : _answer.toString() == _current!.answer;
+          : _calculation is ProductCalculation
+              ? (_calculation as ProductCalculation)
+                  .accepts(_answer.toString(), _remainderAnswer.toString())
+              : _answer.toString() == _calculation!.answer.toString();
       final outcome = late
           ? 'timeout'
           : skip
@@ -466,7 +520,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
       'skipped': _skipped,
       'activeMs': _session.elapsedMilliseconds,
       'mode': _adaptive ? 'adaptive' : 'fixed',
-      'cutoffVersion': additionCutoffVersion,
+      'cutoffVersion': _settings.operation.cutoffVersion,
       'targetGrade': widget.targetGrade,
       'remainingLives': _lives,
       'timeouts': _timeouts,
@@ -480,7 +534,8 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
       'unmeasured': _labels(['unmeasured', 'insufficient', 'developing']),
     };
     try {
-      await StudentApi.instance.saveAdditionResult(itemId, _runId, result);
+      await StudentApi.instance.saveAdditionResult(itemId, _runId, result,
+          operation: _settings.operation);
       return '';
     } catch (_) {
       return '결과는 이 화면에만 남았습니다. 서버 저장은 되지 않았습니다.';
@@ -489,16 +544,86 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
 
   List<String> _labels(List<String> statuses) {
     final labels = <String>[];
-    for (final skill in additionSkills) {
-      final rows = _bySkill[skill.id];
+    final skills = _settings.operation.isProduct
+        ? productSkillLabels
+        : _settings.isSubtraction
+            ? {for (final s in SubtractionSkill.values) s.id: s.label}
+            : {for (final s in additionSkills) s.id: s.studentLabel};
+    for (final skill in skills.entries) {
+      final rows = _bySkill[skill.key];
       if (rows == null || rows.isEmpty) continue;
       final estimate = estimateSkill(SkillEstimateInput(
-          skillId: skill.id,
+          skillId: skill.key,
           observations: rows,
           nowUtc: DateTime.now().toUtc()));
-      if (statuses.contains(estimate.status)) labels.add(skill.studentLabel);
+      if (statuses.contains(estimate.status)) labels.add(skill.value);
     }
     return labels;
+  }
+
+  Widget _inkPad(int step, {bool remainder = false}) {
+    final buffer = remainder ? _remainderAnswer : _answer;
+    return LayoutBuilder(
+      builder: (context, constraints) => AbsorbPointer(
+          absorbing: _submitting,
+          child: PencilInputPad(
+            key: remainder ? _remainderKey : _pencilKey,
+            height: constraints.maxHeight,
+            showControls: false,
+            showEmptyHint: false,
+            showModelError: true,
+            embedded: true,
+            stylusOnly: true,
+            candidateSelector: (candidates) =>
+                pickPlausibleHandwritingCandidate(
+              candidates,
+              answerKind: 'subjective',
+            ),
+            remoteRecognizer: (png) =>
+                TextbookApi.instance.recognizeHandwriting(
+              imageBase64: base64Encode(png),
+              answerKind: 'subjective',
+            ),
+            allowInkWhilePreparing: true,
+            onStrokeStart: () {
+              if (_position != step || _done) return;
+              setState(() {
+                _inkStep = step;
+                if (remainder) {
+                  _remainderInkMs = null;
+                } else {
+                  _firstInkMs = null;
+                }
+                buffer.clear();
+              });
+            },
+            onInkCommitted: (hasInk) {
+              if (_position != step || _done) return;
+              setState(() {
+                final stamp = hasInk && !(_byTime && _stopNow)
+                    ? _itemClock.elapsedMilliseconds
+                    : null;
+                if (remainder) {
+                  _remainderInkMs = stamp;
+                } else {
+                  _firstInkMs = stamp;
+                }
+                buffer.clear();
+              });
+            },
+            onRecognized: (text, {sourceLatex}) {
+              if (!mounted || _done || _position != step || _inkStep != step) {
+                return;
+              }
+              final cleaned = text.replaceAll(RegExp(r'\s+'), '');
+              setState(() {
+                buffer
+                  ..clear()
+                  ..write(cleaned);
+              });
+            },
+          )),
+    );
   }
 
   @override
@@ -523,7 +648,14 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
               ? const Center(child: CircularProgressIndicator())
               : TwoFingerHorizontalSwipe(
                   onSwipe: (delta) {
-                    if (delta > 0) unawaited(_submit(skip: true));
+                    if (delta <= 0 ||
+                        _pencilKey.currentState?.isWriting == true ||
+                        _remainderKey.currentState?.isWriting == true) {
+                      return;
+                    }
+                    final blank =
+                        _firstInkMs == null && _remainderInkMs == null;
+                    unawaited(_submit(skip: blank));
                   },
                   child: Stack(
                     children: [
@@ -563,68 +695,41 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
                           ),
                           const SizedBox(height: 24),
                           MathLatexView(
-                            latex: item.expr.replaceAll('+', ' + '),
+                            latex: arithmeticLatex(item.expr),
                             fontSize: 40,
                           ),
                         ]),
                       ),
-                      Positioned.fill(
-                        child: LayoutBuilder(
-                          builder: (context, constraints) => AbsorbPointer(
-                              absorbing: _submitting,
-                              child: PencilInputPad(
-                                key: _pencilKey,
-                                height: constraints.maxHeight,
-                                showControls: false,
-                                showEmptyHint: false,
-                                showModelError: true,
-                                embedded: true,
-                                stylusOnly: true,
-                                candidateSelector: (candidates) =>
-                                    pickPlausibleHandwritingCandidate(
-                                  candidates,
-                                  answerKind: 'subjective',
-                                ),
-                                remoteRecognizer: (png) =>
-                                    TextbookApi.instance.recognizeHandwriting(
-                                  imageBase64: base64Encode(png),
-                                  answerKind: 'subjective',
-                                ),
-                                allowInkWhilePreparing: true,
-                                onStrokeStart: () {
-                                  setState(() {
-                                    _inkStep = step;
-                                    _lastInkMs = null;
-                                    _answer.clear();
-                                  });
-                                },
-                                onInkCommitted: (hasInk) {
-                                  setState(() {
-                                    _lastInkMs =
-                                        hasInk && !(_byTime && _stopNow)
-                                            ? _itemClock.elapsedMilliseconds
-                                            : null;
-                                    _answer.clear();
-                                  });
-                                },
-                                onRecognized: (text, {sourceLatex}) {
-                                  if (!mounted ||
-                                      _done ||
-                                      _position != step ||
-                                      _inkStep != step) {
-                                    return;
-                                  }
-                                  final cleaned =
-                                      text.replaceAll(RegExp(r'\s+'), '');
-                                  setState(() {
-                                    _answer
-                                      ..clear()
-                                      ..write(cleaned);
-                                  });
-                                },
-                              )),
-                        ),
-                      ),
+                      if (_needsRemainder)
+                        Positioned.fill(
+                            top: top + 206,
+                            bottom: bottom + 76,
+                            left: 24,
+                            right: 24,
+                            child: Row(children: [
+                              for (final remainder in [false, true]) ...[
+                                if (remainder)
+                                  const VerticalDivider(
+                                      width: 24, thickness: 1),
+                                Expanded(
+                                    child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                      Text(remainder ? '나머지' : '몫',
+                                          textAlign: TextAlign.center,
+                                          style: theme.textTheme.titleSmall
+                                              ?.copyWith(
+                                                  color:
+                                                      const Color(0xFF60706D))),
+                                      Expanded(
+                                          child: _inkPad(step,
+                                              remainder: remainder)),
+                                    ])),
+                              ],
+                            ]))
+                      else
+                        Positioned.fill(child: _inkPad(step)),
                       Positioned(
                         top: top + 8,
                         left: MediaQuery.paddingOf(context).left + 20,
@@ -756,7 +861,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
                               const Icon(Icons.functions_rounded,
                                   size: 18, color: accent),
                               const SizedBox(width: 6),
-                              Text('덧셈 테스트 결과',
+                              Text('${_settings.operation.shortLabel} 테스트 결과',
                                   style: text.labelLarge?.copyWith(
                                       color: accent,
                                       fontWeight: FontWeight.w700)),

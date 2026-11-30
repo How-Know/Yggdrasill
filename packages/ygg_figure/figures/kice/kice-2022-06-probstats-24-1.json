@@ -1,0 +1,23 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2022-06-probstats-24-1",
+  "kind": "illustration",
+  "tags": ["pouch", "number-card"],
+  "canvas": {"width": 81.91, "height": 42.12, "origin": [0.0, 42.12], "unit": 1.0},
+  "objects": [
+    {"type": "use", "part": "pouch_hanging_cord", "at": [0.2401, 5.3088], "stretch": [0.9033, 0.9047]},
+    {"type": "use", "part": "pouch_hanging_cord", "at": [46.6092, 5.3083], "stretch": [0.9038, 0.9046]},
+    {"type": "use", "part": "card_frame", "at": [9.818, 17.4096], "stretch": [0.9327, 0.9257], "with": {"n": 1}},
+    {"type": "use", "part": "card_frame", "at": [17.6724, 17.4096], "stretch": [0.9327, 0.9257], "with": {"n": 2}},
+    {"type": "use", "part": "card_frame", "at": [26.0878, 17.4096], "stretch": [0.9327, 0.9257], "with": {"n": 3}},
+    {"type": "use", "part": "card_frame", "at": [56.3833, 21.06], "stretch": [0.9327, 0.9257], "with": {"n": 1}},
+    {"type": "use", "part": "card_frame", "at": [64.2376, 21.06], "stretch": [0.9327, 0.9257], "with": {"n": 2}},
+    {"type": "use", "part": "card_frame", "at": [72.3725, 21.06], "stretch": [0.9327, 0.9257], "with": {"n": 3}},
+    {"type": "use", "part": "card_frame", "at": [60.3104, 12.3552], "stretch": [0.9327, 0.9257], "with": {"n": 4}},
+    {"type": "use", "part": "card_frame", "at": [68.1648, 12.3552], "stretch": [0.9327, 0.9257], "with": {"n": 5}},
+    {"type": "label", "text": "\\mathrm{A}", "at": [17.6278, 2.4976], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{B}", "at": [63.9432, 2.4764], "offset": [0, 0]}
+  ],
+  "library": ["csat-illust"]
+}

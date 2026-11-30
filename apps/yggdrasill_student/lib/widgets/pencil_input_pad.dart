@@ -358,6 +358,8 @@ class PencilInputPadState extends State<PencilInputPad> {
     return Future<void>.microtask(_recognize);
   }
 
+  bool get isWriting => _activePointer != null;
+
   /// 기기가 실제 압력을 주는 경우 0~1로 정규화, 아니면 -1(정보 없음).
   double _normalizedPressure(PointerEvent event) {
     final range = event.pressureMax - event.pressureMin;

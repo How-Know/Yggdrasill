@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2019-06-ga-13-1",
+  "kind": "graph",
+  "tags": ["conic-with-foci", "conic-focus-triangle", "hyperbola"],
+  "canvas": {"width": 62.23, "height": 80.01, "origin": [30.0421, 57.15], "unit": 1.0},
+  "objects": [
+    {"type": "point", "id": "v6", "at": [-18.7513, 37.424]},
+    {"type": "point", "id": "v7", "at": [18.7043, 37.424]},
+    {"type": "segment", "from": [-28.9691, -0.0843], "to": [31.115, -0.0825], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [-0.0726, -22.1456], "to": [-0.0719, 55.3641], "line": "thin", "arrow": "end"},
+    {"type": "parametric", "x": "(-0.0002)+(-7.6786)*sqrt(1+((t-(0.0))/(16.7661))^2)", "y": "t", "t": [-21.7884, 53.5781]},
+    {"type": "parametric", "x": "(-0.0002)+(7.6786)*sqrt(1+((t-(0.0))/(16.7661))^2)", "y": "t", "t": [-21.7884, 53.5781]},
+    {"type": "segment", "from": [-18.7591, -0.084], "to": "v6", "line": "main"},
+    {"type": "segment", "from": "v6", "to": "v7", "line": "main"},
+    {"type": "segment", "from": "v7", "to": [18.7113, -0.0829], "line": "main"},
+    {"type": "label", "text": "x", "at": [29.9262, -2.1167], "offset": [0, 0]},
+    {"type": "label", "text": "y", "at": [-1.823, 54.3983], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{O}", "at": [-2.14, -2.3707], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{F}'", "at": [-18.5975, -2.8575], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{F}", "at": [18.7442, -2.5612], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{B}", "at": "v6", "offset": [-2.286, -0.5305]},
+    {"type": "label", "text": "\\mathrm{A}", "at": "v7", "offset": [2.4496, -0.5093]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"#10": [0.085, 0.0], "#11": [0.0, -0.085], "#13": [0.423, 0.676], "#14": [0.0, 0.085], "#15": [0.085, 0.0], "#16": [0.085, 0.0]}
+}

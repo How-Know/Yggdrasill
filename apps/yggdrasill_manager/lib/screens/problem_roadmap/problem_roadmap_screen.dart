@@ -1173,7 +1173,7 @@ class _ProblemRoadmapScreenState extends State<ProblemRoadmapScreen> {
       }
       if ((problemUrl ?? '').isEmpty && solUrl.isEmpty && solError.isEmpty) return null;
       // 교재 원본(본문 PDF 문항 영역)을 같이 보내 V2 카드와 직접 대조한다(글자·그림 위치·그림 크기).
-      final original = (problemUrl ?? '').isEmpty ? const <String, dynamic>{} : await _svc.originalImagesJson(scope, it);
+      final original = (problemUrl ?? '').isEmpty ? const <String, dynamic>{} : await _svc.originalImagesJson(scope, it, problemUrl: problemUrl);
       final solutionOriginal = solUrl.isEmpty ? const <String, dynamic>{} : await _svc.solutionOriginalJson(scope, it, answerSolutionUrl: solUrl);
       return {
         'crop_id': it.cropId,

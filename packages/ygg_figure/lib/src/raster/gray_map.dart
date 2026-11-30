@@ -12,7 +12,13 @@ class GrayMap {
   final int height;
   final Uint8List data;
 
-  static GrayMap readPng(String path) => fromImage(img.decodePng(File(path).readAsBytesSync())!);
+  static GrayMap readPng(String path, {int? width, int? height}) {
+    final image = img.decodePng(File(path).readAsBytesSync())!;
+    if (width == null || height == null || image.width == width && image.height == height) {
+      return fromImage(image);
+    }
+    return fromImage(img.copyResize(image, width: width, height: height, interpolation: img.Interpolation.linear));
+  }
 
   static GrayMap fromImage(img.Image image) {
     final out = GrayMap(image.width, image.height);

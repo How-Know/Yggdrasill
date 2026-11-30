@@ -3689,21 +3689,18 @@ function renderTableLatex(
     for (const cellLines of row) {
       if (c >= maxCols) break;
       const multicolumn = parseMulticolumnCell(cellLines);
-      if (multicolumn) {
-        c += Math.min(multicolumn.span, maxCols - c);
-        continue;
-      }
-      const multirow = parseMultirowCell(cellLines);
+      const across = multicolumn ? Math.min(multicolumn.span, maxCols - c) : 1;
+      const multirow = parseMultirowCell(multicolumn ? [multicolumn.body] : cellLines);
       if (multirow) {
         const span = Math.min(multirow.span, rows.length - r);
         if (span >= 2) {
           multirowAt.set(`${r}:${c}`, { span, body: multirow.body });
-          for (let k = 1; k < span; k += 1) covered[r + k][c] = true;
+          for (let k = 1; k < span; k += 1) covered[r + k].fill(true, c, c + across);
         }
       } else if (parseDiagboxCell(cellLines)) {
         diagRows.add(r);
       }
-      c += 1;
+      c += across;
     }
   });
   const rowHeightEm = (rowIndex) => {
@@ -3713,6 +3710,16 @@ function renderTableLatex(
     // 대각선 칸이 든 행은 높게 잡는다. 사람이 그 행의 높이를 정해 두었으면 그 값을 따른다.
     const diagFactor = diagRows.has(rowIndex) && !hasRowScale ? TABLE_DIAG_ROW_HEIGHT_FACTOR : 1.0;
     return (baseCellHeightEm * rowScale * diagFactor).toFixed(2);
+  };
+  const centerSpanningRows = (content, rowIndex, rowSpan, width) => {
+    // 아래 행들까지 합친 높이의 가운데에 놓는다: 이 행의 가운데에서 (아래 행들 높이의 절반)만큼 내린다.
+    //   크기 0 인 상자로 내려 찍으므로 이 행의 높이는 달라지지 않는다.
+    let lowerEm = 0;
+    for (let k = 1; k < rowSpan; k += 1) lowerEm += Number(rowHeightEm(rowIndex + k));
+    const dropEm = (lowerEm / 2).toFixed(2);
+    const rulePt = ((rowSpan - 1) * 0.2).toFixed(1);
+    return `\\setbox0\\hbox{\\parbox[b]{${width}}{\\centering ${content}\\par}}`
+      + `\\raisebox{\\dimexpr-${dropEm}em-${rulePt}pt-0.5\\ht0+0.5\\dp0\\relax}[0pt][0pt]{\\copy0}`;
   };
   // 행 r 과 r+1 사이의 가로선. 세로 병합 칸이 지나가는 열에는 긋지 않는다.
   const ruleBelowRow = (r) => {
@@ -3779,7 +3786,7 @@ function renderTableLatex(
     // Raw tabular headers such as \multicolumn{5}{|c|}{...} must be emitted
     // directly as alignment cells. Measuring or wrapping them in \parbox would
     // place \omit outside tabular alignment and fail with "Misplaced \omit".
-    if (/^\\multicolumn\s*\{/.test(singleRawCell)) {
+    if (/^\\multicolumn\s*\{/.test(singleRawCell) && !parseMultirowCell([parseMulticolumnCell([singleRawCell])?.body || ''])) {
       return `${singleRawCell} \\\\`;
     }
     const cells = [];
@@ -3795,9 +3802,16 @@ function renderTableLatex(
         // "Misplaced \omit". Its body is deliberately excluded from per-column
         // natural-width measurement because it spans multiple width registers.
         const span = Math.min(multicolumn.span, maxCols - columnIndex);
-        cells.push(
-          `\\multicolumn{${span}}{${multicolumn.spec}}{${multicolumn.body}}`,
-        );
+        const vertical = parseMultirowCell([multicolumn.body]);
+        let body = multicolumn.body;
+        if (vertical) {
+          const height = Math.min(vertical.span, rows.length - rowIndex);
+          const widths = Array.from({ length: span }, (_, k) => colWidthVar(columnIndex + k));
+          const width = `\\dimexpr${widths.join('+')}+${2 * (span - 1)}\\tabcolsep\\relax`;
+          const label = renderCellLines([vertical.body]).join('\\par ');
+          body = height > 1 ? centerSpanningRows(label, rowIndex, height, width) : label;
+        }
+        cells.push(`\\multicolumn{${span}}{${multicolumn.spec}}{${body}}`);
         sourceCellIndex += 1;
         columnIndex += span;
         continue;
@@ -3835,16 +3849,7 @@ function renderTableLatex(
         : [];
       const spanDown = multirow ? multirowAt.get(`${rowIndex}:${columnIndex}`) : null;
       let content = renderedCellLines.join('\\par ');
-      if (spanDown && content) {
-        // 아래 행들까지 합친 높이의 가운데에 놓는다: 이 행의 가운데에서 (아래 행들 높이의 절반)만큼 내린다.
-        //   크기 0 인 상자로 내려 찍으므로 이 행의 높이는 달라지지 않는다.
-        let lowerEm = 0;
-        for (let k = 1; k < spanDown.span; k += 1) lowerEm += Number(rowHeightEm(rowIndex + k));
-        const dropEm = (lowerEm / 2).toFixed(2);
-        const rulePt = ((spanDown.span - 1) * 0.2).toFixed(1);
-        content = `\\setbox0\\hbox{\\parbox[b]{${colWidthVar(columnIndex)}}{\\centering ${content}\\par}}`
-          + `\\raisebox{\\dimexpr-${dropEm}em-${rulePt}pt-0.5\\ht0+0.5\\dp0\\relax}[0pt][0pt]{\\copy0}`;
-      }
+      if (spanDown && content) content = centerSpanningRows(content, rowIndex, spanDown.span, colWidthVar(columnIndex));
       // 세로·가로 정가운데 배치 (LaTeX 관용구):
       //   - \parbox[c][h][c]{w} : 외부 baseline c, 고정 높이 h, 내부 수직 정렬 c
       //   - \vspace*{\fill} 위아래 : 남는 세로 공간을 균등 분배 → 한 줄/여러 줄 모두 정확히 중앙
@@ -9185,6 +9190,8 @@ export function explanationFigureSpecs(q) {
       widthEm: Math.max(3, Math.min(24, Number(asset.width_em) || 10)),
       placement,
       ...(placement === 'inline' ? { heightEm: asset.height_em } : {}),
+      ...((placement === 'left' || placement === 'right') && Number.isInteger(asset.side_paragraphs) && asset.side_paragraphs > 0
+        ? { sideParagraphs: asset.side_paragraphs } : {}),
       align: asset.align === 'left' || asset.align === 'right' ? asset.align : 'center',
       row: placement === 'below' && asset.row != null && Number.isFinite(Number(asset.row)) ? Number(asset.row) : null,
     };
@@ -13073,7 +13080,8 @@ function renderQuickAnswerTableLatex(questions, options = {}) {
         // 옆 그림은 앞 풀이 글과 나란히 둔다. 앞 글이 없으면 뒤 글(같은 줄 글이 있으면 그 줄, 없으면 다음 그림 앞까지)과 둔다.
         let textTex = '';
         if (blocks.length > textSince) {
-          textTex = blocks.splice(textSince).join('\\par\\vspace{0.25em}\n');
+          const start = spec.sideParagraphs ? Math.max(textSince, blocks.length - spec.sideParagraphs) : textSince;
+          textTex = blocks.splice(start).join('\\par\\vspace{0.25em}\n');
         } else {
           const line = takeSameLine(k + 1);
           if (line) {

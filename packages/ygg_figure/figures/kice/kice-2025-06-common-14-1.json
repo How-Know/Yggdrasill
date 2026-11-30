@@ -1,0 +1,25 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2025-06-common-14-1",
+  "kind": "plane",
+  "tags": ["triangle-inner-lines"],
+  "canvas": {"width": 78.74, "height": 56.94, "origin": [0.0, 0.0], "unit": 1.0},
+  "objects": [
+    {"type": "point", "id": "v1", "at": [4.3072, -51.4919]},
+    {"type": "point", "id": "v2", "at": [45.2019, -5.2565]},
+    {"type": "point", "id": "v3", "at": [74.4063, -51.4904]},
+    {"type": "segment", "from": "v1", "to": "v2", "line": "main"},
+    {"type": "segment", "from": "v2", "to": "v3", "line": "main"},
+    {"type": "segment", "from": "v3", "to": "v1", "line": "main"},
+    {"type": "segment", "from": "v2", "to": [39.3562, -51.4912], "line": "main"},
+    {"type": "segment", "from": "v2", "to": [62.7203, -51.4907], "line": "main"},
+    {"type": "label", "text": "\\mathrm{A}", "at": "v2", "offset": [0.2707, 2.6722]},
+    {"type": "label", "text": "\\mathrm{B}", "at": "v1", "offset": [-2.5697, -0.4701]},
+    {"type": "label", "text": "\\mathrm{C}", "at": "v3", "offset": [2.5538, -0.4928]},
+    {"type": "label", "text": "\\mathrm{P}", "at": [38.8191, -54.3769], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{Q}", "at": [63.526, -54.5675], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"#9": [0.085, 0.0], "#10": [0.085, -0.085], "#12": [0.085, -0.085], "#13": [0.0, -0.17]}
+}

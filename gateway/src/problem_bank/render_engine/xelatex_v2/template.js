@@ -3689,21 +3689,18 @@ function renderTableLatex(
     for (const cellLines of row) {
       if (c >= maxCols) break;
       const multicolumn = parseMulticolumnCell(cellLines);
-      if (multicolumn) {
-        c += Math.min(multicolumn.span, maxCols - c);
-        continue;
-      }
-      const multirow = parseMultirowCell(cellLines);
+      const across = multicolumn ? Math.min(multicolumn.span, maxCols - c) : 1;
+      const multirow = parseMultirowCell(multicolumn ? [multicolumn.body] : cellLines);
       if (multirow) {
         const span = Math.min(multirow.span, rows.length - r);
         if (span >= 2) {
           multirowAt.set(`${r}:${c}`, { span, body: multirow.body });
-          for (let k = 1; k < span; k += 1) covered[r + k][c] = true;
+          for (let k = 1; k < span; k += 1) covered[r + k].fill(true, c, c + across);
         }
       } else if (parseDiagboxCell(cellLines)) {
         diagRows.add(r);
       }
-      c += 1;
+      c += across;
     }
   });
   const rowHeightEm = (rowIndex) => {
@@ -3713,6 +3710,16 @@ function renderTableLatex(
     // 대각선 칸이 든 행은 높게 잡는다. 사람이 그 행의 높이를 정해 두었으면 그 값을 따른다.
     const diagFactor = diagRows.has(rowIndex) && !hasRowScale ? TABLE_DIAG_ROW_HEIGHT_FACTOR : 1.0;
     return (baseCellHeightEm * rowScale * diagFactor).toFixed(2);
+  };
+  const centerSpanningRows = (content, rowIndex, rowSpan, width) => {
+    // 아래 행들까지 합친 높이의 가운데에 놓는다: 이 행의 가운데에서 (아래 행들 높이의 절반)만큼 내린다.
+    //   크기 0 인 상자로 내려 찍으므로 이 행의 높이는 달라지지 않는다.
+    let lowerEm = 0;
+    for (let k = 1; k < rowSpan; k += 1) lowerEm += Number(rowHeightEm(rowIndex + k));
+    const dropEm = (lowerEm / 2).toFixed(2);
+    const rulePt = ((rowSpan - 1) * 0.2).toFixed(1);
+    return `\\setbox0\\hbox{\\parbox[b]{${width}}{\\centering ${content}\\par}}`
+      + `\\raisebox{\\dimexpr-${dropEm}em-${rulePt}pt-0.5\\ht0+0.5\\dp0\\relax}[0pt][0pt]{\\copy0}`;
   };
   // 행 r 과 r+1 사이의 가로선. 세로 병합 칸이 지나가는 열에는 긋지 않는다.
   const ruleBelowRow = (r) => {
@@ -3779,7 +3786,7 @@ function renderTableLatex(
     // Raw tabular headers such as \multicolumn{5}{|c|}{...} must be emitted
     // directly as alignment cells. Measuring or wrapping them in \parbox would
     // place \omit outside tabular alignment and fail with "Misplaced \omit".
-    if (/^\\multicolumn\s*\{/.test(singleRawCell)) {
+    if (/^\\multicolumn\s*\{/.test(singleRawCell) && !parseMultirowCell([parseMulticolumnCell([singleRawCell])?.body || ''])) {
       return `${singleRawCell} \\\\`;
     }
     const cells = [];
@@ -3795,9 +3802,16 @@ function renderTableLatex(
         // "Misplaced \omit". Its body is deliberately excluded from per-column
         // natural-width measurement because it spans multiple width registers.
         const span = Math.min(multicolumn.span, maxCols - columnIndex);
-        cells.push(
-          `\\multicolumn{${span}}{${multicolumn.spec}}{${multicolumn.body}}`,
-        );
+        const vertical = parseMultirowCell([multicolumn.body]);
+        let body = multicolumn.body;
+        if (vertical) {
+          const height = Math.min(vertical.span, rows.length - rowIndex);
+          const widths = Array.from({ length: span }, (_, k) => colWidthVar(columnIndex + k));
+          const width = `\\dimexpr${widths.join('+')}+${2 * (span - 1)}\\tabcolsep\\relax`;
+          const label = renderCellLines([vertical.body]).join('\\par ');
+          body = height > 1 ? centerSpanningRows(label, rowIndex, height, width) : label;
+        }
+        cells.push(`\\multicolumn{${span}}{${multicolumn.spec}}{${body}}`);
         sourceCellIndex += 1;
         columnIndex += span;
         continue;
@@ -3835,16 +3849,7 @@ function renderTableLatex(
         : [];
       const spanDown = multirow ? multirowAt.get(`${rowIndex}:${columnIndex}`) : null;
       let content = renderedCellLines.join('\\par ');
-      if (spanDown && content) {
-        // 아래 행들까지 합친 높이의 가운데에 놓는다: 이 행의 가운데에서 (아래 행들 높이의 절반)만큼 내린다.
-        //   크기 0 인 상자로 내려 찍으므로 이 행의 높이는 달라지지 않는다.
-        let lowerEm = 0;
-        for (let k = 1; k < spanDown.span; k += 1) lowerEm += Number(rowHeightEm(rowIndex + k));
-        const dropEm = (lowerEm / 2).toFixed(2);
-        const rulePt = ((spanDown.span - 1) * 0.2).toFixed(1);
-        content = `\\setbox0\\hbox{\\parbox[b]{${colWidthVar(columnIndex)}}{\\centering ${content}\\par}}`
-          + `\\raisebox{\\dimexpr-${dropEm}em-${rulePt}pt-0.5\\ht0+0.5\\dp0\\relax}[0pt][0pt]{\\copy0}`;
-      }
+      if (spanDown && content) content = centerSpanningRows(content, rowIndex, spanDown.span, colWidthVar(columnIndex));
       // 세로·가로 정가운데 배치 (LaTeX 관용구):
       //   - \parbox[c][h][c]{w} : 외부 baseline c, 고정 높이 h, 내부 수직 정렬 c
       //   - \vspace*{\fill} 위아래 : 남는 세로 공간을 균등 분배 → 한 줄/여러 줄 모두 정확히 중앙
@@ -6997,15 +7002,7 @@ function renderOneQuestion(question, {
     return /\u0000YGGINLFIG(\d+)\u0000/g;
   }
   function renderInlineTextFigureLatex(i) {
-    const p = figurePaths[i];
-    if (!p) return '';
-    const normalized = String(p).replace(/\\/g, '/');
-    const layout = layoutForIndex(i) || {};
-    const heightRaw = Number.isFinite(layout.heightEm) ? Number(layout.heightEm) : 1.6;
-    const heightEm = Math.max(0.35, Math.min(8, heightRaw));
-    const include = `\\includegraphics[height=${heightEm.toFixed(2)}em]{${normalized}}`;
-    // 좌우 thin space 로 글자와의 최소 간격 확보.
-    return `\\,\\raisebox{\\dimexpr-0.5\\height+0.5ex\\relax}{${include}}\\,`;
+    return inlineTextFigureTex(figurePaths[i], layoutForIndex(i)?.heightEm);
   }
   function isInlineTextFigureIndex(i) {
     const layout = layoutForIndex(i) || {};
@@ -9136,13 +9133,30 @@ export function explanationMarkdownTablesToArray(text) {
  * 해설 전사본의 [그림] 표시를 해설 그림 자리 표시(@@YGGEXPLFIG<n>@@ 문단)로 바꾼다.
  * 그림이 표시보다 많으면 남은 그림을 해설 끝에 붙이고, 그림 없는 표시는 지운다. 그림이 없으면 본문을 그대로 둔다.
  */
-export function placeExplanationFigureTokens(text, figureCount) {
+export function placeExplanationFigureTokens(text, figureCount, specs = []) {
   const source = String(text || '');
   const count = Math.max(0, Number(figureCount) || 0);
   if (count === 0) return source;
   let used = 0;
-  let out = source.replace(EXPLANATION_FIGURE_MARKER_RE, (marker, offset) => {
-    if (used >= count) return '';
+  let out = '';
+  let last = 0;
+  let previousInline = false;
+  for (const match of source.matchAll(EXPLANATION_FIGURE_MARKER_RE)) {
+    const [marker] = match;
+    const offset = match.index;
+    const inline = used < count && specs[used]?.placement === 'inline';
+    let before = source.slice(last, offset);
+    if (previousInline) before = before.replace(/^\s*\n\s*/, ' ');
+    if (inline) before = before.replace(/\s*\n\s*$/, ' ');
+    out += before;
+    last = offset + marker.length;
+    previousInline = inline;
+    if (used >= count) continue;
+    if (inline) {
+      // 그림 파일은 글과 수식을 조판한 뒤 해당 글자의 자리에 넣는다.
+      out += String.fromCharCode(EXPLANATION_INLINE_CODE + used++);
+      continue;
+    }
     // 표시 바로 뒤 같은 줄에 글이 있으면 그 문단 앞에 SAME 표시를 남긴다(왼쪽 그림·가로 묶음 설명이 그 줄만 가져간다).
     const lineEnd = source.indexOf('\n', offset + marker.length);
     const rest = source.slice(offset + marker.length, lineEnd < 0 ? source.length : lineEnd);
@@ -9151,8 +9165,10 @@ export function placeExplanationFigureTokens(text, figureCount) {
       : '';
     const token = `\n\n@@YGGEXPLFIG${used}@@\n\n${same}`;
     used += 1;
-    return token;
-  });
+    out += token;
+  }
+  const tail = source.slice(last);
+  out += previousInline ? tail.replace(/^\s*\n\s*/, ' ') : tail;
   for (; used < count; used += 1) out += `\n\n@@YGGEXPLFIG${used}@@`;
   return out;
 }
@@ -9168,23 +9184,58 @@ export function explanationFigureSpecs(q) {
     const path = String(info?.path || '').replace(/\\/g, '/');
     if (!path) return null;
     const asset = assets.find((a) => Number(a?.figure_index) === Number(info?.figureIndex)) || {};
-    const placement = asset.placement === 'right' || asset.placement === 'left' ? asset.placement : 'below';
+    const placement = ['left', 'right', 'inline'].includes(asset.placement) ? asset.placement : 'below';
     return {
       path,
       widthEm: Math.max(3, Math.min(24, Number(asset.width_em) || 10)),
       placement,
+      ...(placement === 'inline' ? { heightEm: asset.height_em } : {}),
+      ...((placement === 'left' || placement === 'right') && Number.isInteger(asset.side_paragraphs) && asset.side_paragraphs > 0
+        ? { sideParagraphs: asset.side_paragraphs } : {}),
       align: asset.align === 'left' || asset.align === 'right' ? asset.align : 'center',
       row: placement === 'below' && asset.row != null && Number.isFinite(Number(asset.row)) ? Number(asset.row) : null,
+      ...(Number.isInteger(asset.source_margin_permille) && asset.source_margin_permille >= 0 && asset.source_margin_permille <= 1000
+        ? { marginPermille: asset.source_margin_permille } : {}),
     };
   }).filter(Boolean);
 }
 
+const EXPLANATION_INLINE_CODE = 0xe100;
+
+function inlineTextFigureTex(path, height) {
+  if (!path) return '';
+  const normalized = String(path).replace(/\\/g, '/');
+  const heightEm = Math.max(0.35, Math.min(8, Number.isFinite(height) ? height : 1.6));
+  const include = `\\includegraphics[height=${heightEm.toFixed(2)}em]{${normalized}}`;
+  return `\\,\\raisebox{\\dimexpr-0.5\\height+0.5ex\\relax}{${include}}\\,`;
+}
+
 /** 해설 그림마다 \includegraphics 블록(정렬은 align, 기본 가운데). */
-export function explanationFigureIncludes(q) {
-  return explanationFigureSpecs(q).map((f) => {
+export function explanationFigureIncludes(q, measure = false) {
+  const infos = (q?.explanation_figure_local_infos || []).filter((info) => String(info?.path || '').trim());
+  return explanationFigureSpecs(q).map((f, i) => {
     // 해설 본문은 번호 너비만큼 \leftskip 이 걸려 있다. \centering 은 \leftskip 을 지워 그림이 번호 자리까지 포함한
     // 폭의 가운데(글보다 왼쪽)에 놓이므로, \leftskip 을 둔 채 양쪽 \hfill 로 풀이 글 폭의 가운데에 놓는다.
-    const include = `\\includegraphics[width=${f.widthEm.toFixed(2)}em,max width=\\dimexpr\\linewidth-\\leftskip\\relax,keepaspectratio]{${f.path}}`;
+    let include = `\\includegraphics[width=${f.widthEm.toFixed(2)}em,max width=\\dimexpr\\linewidth-\\leftskip\\relax,keepaspectratio]{${f.path}}`;
+    const id = Number(infos[i]?.figureIndex);
+    const width = '\\dimexpr\\linewidth-\\leftskip\\relax';
+    let frame = '';
+    if (measure && f.placement === 'below' && f.row === null && Number.isSafeInteger(id) && id > 0) {
+      const mark = (edge) => '\\pdfsavepos\\write16{YGGFIG:' + id + ':' + edge + ':\\number\\pdflastxpos}';
+      frame = '\\rlap{\\hbox to ' + width + '{' + mark('s') + '\\hfill' + mark('e') + '}}';
+      include = mark('l') + include + mark('r');
+    }
+    if (f.placement === 'below' && f.row === null && f.marginPermille !== undefined) {
+      const left = (f.marginPermille / 1000).toFixed(3);
+      const right = ((1000 - f.marginPermille) / 1000).toFixed(3);
+      return '{\\noindent' + frame + '\\hbox to ' + width + '{\\hskip0pt plus ' + left + 'fil\\relax'
+        + include + '\\hskip0pt plus ' + right + 'fil\\relax}\\par}';
+    }
+    if (frame) {
+      const left = f.align === 'left' ? '' : '\\hfill';
+      const right = f.align === 'center' ? '\\hfill\\null' : '';
+      return '{\\noindent' + frame + left + include + right + '\\par}';
+    }
     if (f.align === 'left') return `{\\noindent${include}\\par}`;
     if (f.align === 'right') return `{\\noindent\\hfill${include}\\par}`;
     return `{\\noindent\\hfill${include}\\hfill\\null\\par}`;
@@ -12990,8 +13041,8 @@ function renderQuickAnswerTableLatex(questions, options = {}) {
   }
   function explanationBody(q, text) {
     const specs = explanationFigureSpecs(q);
-    const figures = explanationFigureIncludes(q);
-    const items = String(placeExplanationFigureTokens(explanationMarkdownTablesToArray(text), figures.length) || '')
+    const figures = explanationFigureIncludes(q, options.explanationCardOnly === true);
+    const items = String(placeExplanationFigureTokens(explanationMarkdownTablesToArray(text), figures.length, specs) || '')
       .replace(/\r\n/g, '\n')
       .replace(/\[문단(?::[^\]]*)?\]/g, '\n\n')
       .split(/\n{2,}/)
@@ -13014,12 +13065,17 @@ function renderQuickAnswerTableLatex(questions, options = {}) {
       return flat(line);
     };
     const equations = Array.isArray(q?.equations) ? q.equations : [];
+    const resolveInline = (tex) => tex.replace(/[\ue100-\ue1ff]/g, (token) => {
+        const f = specs[token.charCodeAt(0) - EXPLANATION_INLINE_CODE];
+        return f?.placement === 'inline' ? inlineTextFigureTex(f.path, f.heightEm) : token;
+    });
+    const paragraphTex = (raw) => resolveInline(renderExplanationParagraph(raw, equations));
     const blocks = [];
     let textSince = 0;
     for (let k = 0; k < items.length; k += 1) {
       const item = items[k];
       if (item.fig == null) {
-        const tex = renderExplanationParagraph(flat(item.raw), equations);
+        const tex = paragraphTex(flat(item.raw));
         if (tex) blocks.push(tex);
         continue;
       }
@@ -13038,7 +13094,7 @@ function renderQuickAnswerTableLatex(questions, options = {}) {
           const f = specs[i + m];
           cells.push({
             include: `\\includegraphics[width=${f.widthEm.toFixed(2)}em,keepaspectratio]{${f.path}}`,
-            captionTex: caption ? smartTexLine(caption, equations) : '',
+            captionTex: caption ? resolveInline(smartTexLine(caption, equations)) : '',
           });
         }
         blocks.push(figureRowTex(cells));
@@ -13046,16 +13102,17 @@ function renderQuickAnswerTableLatex(questions, options = {}) {
         // 옆 그림은 앞 풀이 글과 나란히 둔다. 앞 글이 없으면 뒤 글(같은 줄 글이 있으면 그 줄, 없으면 다음 그림 앞까지)과 둔다.
         let textTex = '';
         if (blocks.length > textSince) {
-          textTex = blocks.splice(textSince).join('\\par\\vspace{0.25em}\n');
+          const start = spec.sideParagraphs ? Math.max(textSince, blocks.length - spec.sideParagraphs) : textSince;
+          textTex = blocks.splice(start).join('\\par\\vspace{0.25em}\n');
         } else {
           const line = takeSameLine(k + 1);
           if (line) {
-            textTex = renderExplanationParagraph(line, equations);
+            textTex = paragraphTex(line);
           } else {
             const after = [];
             while (items[k + 1] && items[k + 1].fig == null) {
               k += 1;
-              const tex = renderExplanationParagraph(flat(items[k].raw), equations);
+              const tex = paragraphTex(flat(items[k].raw));
               if (tex) after.push(tex);
             }
             textTex = after.join('\\par\\vspace{0.25em}\n');

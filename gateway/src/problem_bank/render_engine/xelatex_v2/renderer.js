@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import sharp from 'sharp';
+import { readFigureBounds } from './figure_bounds.js';
 import { checkXeLatexInstallation, getXeLatexBinary } from './check_installation.js';
 import { resolveSchoolBranding } from '../school_branding.js';
 import {
@@ -1379,6 +1380,8 @@ export async function renderPdfWithXeLatex({
     const pageCount = countPdfPages(pdfPath);
 
     return {
+      ...(renderConfig?.explanationCardOnly && questions.length === 1
+        ? { figureBounds: readFigureBounds(fs.readFileSync(path.join(workDir, 'document.log'), 'utf8')) } : {}),
       bytes,
       pageCount,
       profile,

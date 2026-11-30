@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2025-06-calculus-27-1",
+  "kind": "plane",
+  "tags": ["semicircle", "theta-limit"],
+  "canvas": {"width": 76.62, "height": 42.33, "origin": [0.0, 0.0], "unit": 1.0},
+  "objects": [
+    {"type": "point", "id": "center", "at": [38.4108, -34.811]},
+    {"type": "arc", "id": "rim", "center": "center", "radius": "radius", "angles": [0, 180], "line": "main"},
+    {"type": "on", "id": "v1", "of": "rim", "angle": 180},
+    {"type": "on", "id": "v2", "of": "rim", "angle": 0},
+    {"type": "on", "id": "v3", "of": "rim", "angle": "chordAngle"},
+    {"type": "on", "id": "v4", "of": "rim", "angle": "180-chordAngle"},
+    {"type": "polygon", "points": ["v1", "v2", "v3", "v4"], "fill": 0.851, "line": "main"},
+    {"type": "angle", "at": "v1", "from": "v2", "to": "v4", "radius": 2.98, "width": 0.12},
+    {"type": "arc", "through3": ["v1", [38.4419, -39.8489], "v2"], "from": "v1", "to": "v2", "dir": "short", "line": "dashed", "width": 0.12},
+    {"type": "label", "text": "2", "at": [38.4419, -39.9386], "offset": [0, 0], "bg": true},
+    {"type": "label", "text": "\\mathrm{A}", "at": "v1", "offset": [-2.2456, -0.0961]},
+    {"type": "label", "text": "\\mathrm{B}", "at": "v2", "offset": [2.2536, -0.1164]},
+    {"type": "label", "text": "\\mathrm{P}", "at": "v4", "offset": [-2.2148, 0.7319]},
+    {"type": "label", "text": "\\mathrm{Q}", "at": "v3", "offset": [2.6451, 0.3722]},
+    {"type": "label", "text": "\\theta", "at": "v1", "offset": [4.1712, 3.1027]},
+    {"type": "label", "text": "f(\\theta)", "at": [38.0476, -24.4515], "offset": [0.508, -0.085]}
+  ],
+  "size": {"variant": "medium"},
+  "params": {"radius": 34.2013, "chordAngle": 36.87}
+}

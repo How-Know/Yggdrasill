@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:ygg_arithmetic/ygg_arithmetic.dart' show ArithmeticOp;
 
 import 'package:flutter/material.dart';
 import 'package:yggdrasill_ui/yggdrasill_ui.dart';
@@ -67,6 +68,7 @@ class _AttendanceScoreSectionState extends State<_AttendanceScoreSection> {
   StudentDesiredLevelInfo _desired = const StudentDesiredLevelInfo();
   bool _savingDesired = false;
   AdditionProfile? _additionProfile;
+  ArithmeticOp _profileOperation = ArithmeticOp.add;
   bool _additionFailed = false;
   int _additionRequest = 0;
 
@@ -165,7 +167,7 @@ class _AttendanceScoreSectionState extends State<_AttendanceScoreSection> {
   Future<void> _loadAddition() async {
     final request = ++_additionRequest;
     try {
-      final result = await StudentApi.instance.additionProfile();
+      final result = await StudentApi.instance.additionProfile(operation: _profileOperation);
       if (!mounted || request != _additionRequest) return;
       setState(() {
         _additionProfile = result;
@@ -180,6 +182,16 @@ class _AttendanceScoreSectionState extends State<_AttendanceScoreSection> {
 
   Widget _additionCard() => StudentAdditionProfileCard(
       profile: _additionProfile,
+      operation: _profileOperation,
+      onSelectOperation: (value) {
+        if (value == _profileOperation) return;
+        setState(() {
+          _profileOperation = value;
+          _additionFailed = false;
+          _additionProfile = null;
+        });
+        _onAdditionSaved();
+      },
       failed: _additionFailed,
       onRetry: _onAdditionSaved,
       targetGrade: _desired.levelCode);

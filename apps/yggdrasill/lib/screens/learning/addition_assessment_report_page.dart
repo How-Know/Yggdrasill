@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:ygg_arithmetic/ygg_arithmetic.dart' show AdditionAssessmentSettings;
 
 import '../../widgets/dialog_tokens.dart';
 
@@ -14,7 +15,7 @@ String? additionGroupResultSummary(Iterable<String?> contents) {
   var hasReview = true;
   var hasTimeouts = true;
   for (final content in contents) {
-    if (content == null || !content.contains('natural_addition_assessment_v4')) {
+    if (content == null) {
       continue;
     }
     final Object? plan;
@@ -23,7 +24,7 @@ String? additionGroupResultSummary(Iterable<String?> contents) {
     } on FormatException {
       continue;
     }
-    if (plan is! Map || plan['kind'] != 'natural_addition_assessment_v4') {
+    if (plan is! Map || !AdditionAssessmentSettings.supportsKind(plan['kind'])) {
       continue;
     }
     final result = plan['result'];

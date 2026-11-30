@@ -1,0 +1,22 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2026-06-geometry-30-1",
+  "kind": "plane",
+  "tags": ["circle-and-chords"],
+  "canvas": {"width": 79.37, "height": 41.06, "origin": [0.0, 0.0], "unit": 1.0},
+  "objects": [
+    {"type": "point", "id": "B", "at": [3.4232, -28.628]},
+    {"type": "point", "id": "A", "at": [39.6431, -12.4178]},
+    {"type": "point", "id": "C", "at": ["2*A.x-B.x", "B.y"]},
+    {"type": "circle", "diameter": ["A", "B"], "line": "main"},
+    {"type": "segment", "from": "B", "to": "A", "line": "main"},
+    {"type": "segment", "from": "A", "to": "C", "line": "main"},
+    {"type": "segment", "from": "C", "to": "B", "line": "main"},
+    {"type": "label", "text": "\\mathrm{A}", "at": "A", "offset": [1.7968, 2.1316]},
+    {"type": "label", "text": "\\mathrm{B}", "at": "B", "offset": [-1.6895, -1.2781]},
+    {"type": "label", "text": "\\mathrm{C}", "at": "C", "offset": [1.6785, -1.2997]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"#8": [0.085, -0.085], "#9": [0.085, -0.085]}
+}

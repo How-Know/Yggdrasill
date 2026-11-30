@@ -22,6 +22,7 @@
 //          겹친 글자를 "label_overlaps" 에 적는다.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
@@ -400,13 +401,18 @@ _Ref _reference(String? id) {
         (f) => f['id'] == id,
         orElse: () => throw FigureError('원본 목록에 없는 id 입니다: $id'),
       );
-  return (
-    id: id,
-    map: GrayMap.readPng(p.join(root, 'reference', 'images', '$id.png')),
-    ppi: (entry['ppi'] as num).toDouble(),
-    widthMm: (entry['width_mm'] as num).toDouble(),
-    heightMm: (entry['height_mm'] as num).toDouble(),
+  final ppi = (entry['ppi'] as num).toDouble();
+  final widthMm = (entry['width_mm'] as num).toDouble();
+  final heightMm = (entry['height_mm'] as num).toDouble();
+  // PDF에 배치된 이미지의 가로·세로 픽셀 간격이 다를 수 있다. 원본 PNG는 보존하고
+  // 비교할 때만 엔진과 같은 인쇄 좌표계에서 읽는다.
+  final embedded = entry['source'] == 'pdf_image';
+  final map = GrayMap.readPng(
+    p.join(root, 'reference', 'images', '$id.png'),
+    width: embedded ? math.max(1, (widthMm * ppi / 25.4).round()) : null,
+    height: embedded ? math.max(1, (heightMm * ppi / 25.4).round()) : null,
   );
+  return (id: id, map: map, ppi: ppi, widthMm: widthMm, heightMm: heightMm);
 }
 
 double _r3(double v) => (v * 1000).round() / 1000;

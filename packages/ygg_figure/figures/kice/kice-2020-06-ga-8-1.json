@@ -1,0 +1,19 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2020-06-ga-8-1",
+  "kind": "plane",
+  "tags": ["round-table", "points-on-circle"],
+  "canvas": {"width": 44.45, "height": 43.6, "origin": [0.0, 0.0], "unit": 1.0},
+  "objects": [
+    {"type": "circle", "center": [22.1936, -22.7215], "line": "main", "radius": 12.7803},
+    {"type": "circle", "center": [22.1933, -3.7251], "line": "main", "radius": 3.2963, "width": 0.19},
+    {"type": "circle", "center": [7.3642, -10.879], "line": "main", "radius": 3.2961, "width": 0.19},
+    {"type": "circle", "center": [3.696, -26.9421], "line": "main", "radius": 3.2965, "width": 0.19},
+    {"type": "circle", "center": [13.9639, -39.8345], "line": "main", "radius": 3.297, "width": 0.19},
+    {"type": "circle", "center": [30.4313, -39.8347], "line": "main", "radius": 3.297, "width": 0.19},
+    {"type": "circle", "center": [40.7001, -26.9434], "line": "main", "radius": 3.2954, "width": 0.19},
+    {"type": "circle", "center": [37.0236, -10.8804], "line": "main", "radius": 3.2956, "width": 0.19}
+  ],
+  "size": {"variant": "small"}
+}

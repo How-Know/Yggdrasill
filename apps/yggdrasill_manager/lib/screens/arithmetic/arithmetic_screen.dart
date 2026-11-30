@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:ygg_arithmetic/ygg_arithmetic.dart' show ArithmeticOp, TrainingOperation;
 
 import '../../services/arithmetic_model_repository.dart';
 import '../../services/arithmetic_primitive_service.dart';
 import 'model_lab/arithmetic_model_lab.dart';
 import 'model_lab/natural_addition_lab.dart';
+import 'model_lab/natural_subtraction_lab.dart';
 import '../../theme/manager_shell_colors.dart';
 import '../think/think_style.dart';
 
@@ -75,6 +77,7 @@ class _ArithmeticScreenState extends State<ArithmeticScreen> {
   bool _saving = false;
   String? _notice;
   bool _additionModel = false;
+  ArithmeticOp? _operationModel;
 
   @override
   void initState() {
@@ -1032,6 +1035,7 @@ class _ArithmeticScreenState extends State<ArithmeticScreen> {
   }
 
   Widget _embeddedBody(int changedCount) {
+    if (_operationModel case final op?) return NaturalSubtractionLab(operation: op, onClose: () => setState(() => _operationModel = null));
     if (_additionModel) {
       return NaturalAdditionLab(onClose: () => setState(() => _additionModel = false));
     }
@@ -1184,6 +1188,11 @@ class _ArithmeticScreenState extends State<ArithmeticScreen> {
           onTap: () => setState(() => _additionModel = true),
           child: const Text('자연수 덧셈 모델', style: TextStyle(color: kThinkText, fontSize: 13, fontWeight: FontWeight.w700)),
         ),
+      for (final op in [ArithmeticOp.sub, ArithmeticOp.mul, ArithmeticOp.div])
+        if (open && category == op.naturalLabel)
+          _outlineRow(key: ValueKey(op == ArithmeticOp.sub ? 'natural-subtraction-model' : 'natural-${op.name}-model'), height: 36, indent: 28,
+            selected: _operationModel == op, onTap: () => setState(() => _operationModel = op),
+            child: Text('${op.naturalLabel} 모델', style: const TextStyle(color: kThinkText, fontSize: 13, fontWeight: FontWeight.w700))),
       if (open && category != '자연수 덧셈')
         for (final item in items) _primitiveTreeRow(item),
     ];

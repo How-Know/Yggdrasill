@@ -35,7 +35,7 @@ class AcademyDbService {
         mem ? inMemoryDatabasePath : await _resolveLocalDbPath();
     return await openDatabaseWithLog(
       path,
-      version: 59,
+      version: 60,
       onConfigure: (db) async {
         // 잠금 최소화를 위한 설정은 유지
         await db.execute('PRAGMA journal_mode=WAL');
@@ -114,6 +114,7 @@ class AcademyDbService {
             flows TEXT,
             notification_consent INTEGER DEFAULT 0,
             todo_sheet_alimtalk_consent INTEGER DEFAULT 0,
+            student_sheet_alimtalk_consent INTEGER DEFAULT 0,
             FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE CASCADE
           )
         ''');
@@ -2009,6 +2010,22 @@ class AcademyDbService {
           } catch (e) {
             print(
                 '[DB][마이그레이션] v59 student_basic_info.todo_sheet_alimtalk_consent 추가 실패: $e');
+          }
+        }
+        if (oldVersion < 60) {
+          try {
+            final cols =
+                await db.rawQuery("PRAGMA table_info(student_basic_info)");
+            final has = cols
+                .any((c) => c['name'] == 'student_sheet_alimtalk_consent');
+            if (!has) {
+              await db.execute(
+                "ALTER TABLE student_basic_info ADD COLUMN student_sheet_alimtalk_consent INTEGER DEFAULT 0",
+              );
+            }
+          } catch (e) {
+            print(
+                '[DB][마이그레이션] v60 student_basic_info.student_sheet_alimtalk_consent 추가 실패: $e');
           }
         }
       },

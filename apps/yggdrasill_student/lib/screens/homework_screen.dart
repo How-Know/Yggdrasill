@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:ygg_arithmetic/ygg_arithmetic.dart' show AdditionAssessmentSettings;
+import 'package:ygg_arithmetic/ygg_arithmetic.dart' show AdditionAssessmentSettings, ArithmeticOp;
 import 'package:yggdrasill_ui/yggdrasill_ui.dart';
 
 import '../services/homework_session.dart';
@@ -3107,6 +3107,7 @@ class _HomeworkDetailListTile extends StatelessWidget {
             radius: _coverRadius,
             isPrint: item.isPrintSource,
             additionCover: assessment != null,
+                operation: assessment?.operation ?? ArithmeticOp.add,
             coverRef: hasNetworkCover ? coverRef : null,
             showEqualizer: false,
             badge: null,
@@ -3235,6 +3236,7 @@ class _GroupCard extends StatelessWidget {
                 radius: _coverRadius,
                 isPrint: group.isPrintSource,
                 additionCover: assessment != null,
+                operation: assessment?.operation ?? ArithmeticOp.add,
                 coverRef: hasNetworkCover ? coverRef : null,
                 showEqualizer: showEqualizer,
                 badge: coverBadge,
@@ -3328,6 +3330,7 @@ class _HomeworkCoverThumb extends StatelessWidget {
     required this.isPrint,
     required this.coverRef,
     this.additionCover = false,
+    this.operation = ArithmeticOp.add,
     this.showEqualizer = false,
     this.badge,
     this.bookLabel = '',
@@ -3338,6 +3341,7 @@ class _HomeworkCoverThumb extends StatelessWidget {
   final double radius;
   final bool isPrint;
   final bool additionCover;
+  final ArithmeticOp operation;
   final String? coverRef;
   final bool showEqualizer;
   final _CoverBadge? badge;
@@ -3354,7 +3358,7 @@ class _HomeworkCoverThumb extends StatelessWidget {
     final hasCoverImage = (coverRef ?? '').trim().isNotEmpty;
     final hasMeta = !additionCover && !hasCoverImage && (book.isNotEmpty || course.isNotEmpty);
     Widget cover = additionCover
-        ? const AdditionTrainingCover()
+        ? AdditionTrainingCover(operation: operation)
         : coverRef == null
         ? ColoredBox(
             color: fallback,

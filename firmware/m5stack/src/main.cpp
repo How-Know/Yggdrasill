@@ -246,16 +246,47 @@ static void initLvgl() {
   // Ensure color order matches LVGL buffer (RGB565)
   M5.Display.setColorDepth(16);
   M5.Display.setSwapBytes(true);
-  // Allocate 2 draw buffers (320x40 lines)
+#ifdef CFG_BOARD_STOPWATCH
+  M5.Display.fillScreen(TFT_BLACK);
+  // CST820 기본 보정은 가로세로 233이다. 실제 유리는 466이라
+  // 가운데를 누르면 화면 가장자리로 들어간다.
+  if (auto* touch = M5.Display.touch()) {
+    auto tcfg = touch->config();
+    Serial.printf("[TOUCH] range x %u-%u y %u-%u\n",
+                  tcfg.x_min, tcfg.x_max, tcfg.y_min, tcfg.y_max);
+    if (tcfg.x_max < 400 || tcfg.y_max < 400) {
+      tcfg.x_min = 0;
+      tcfg.y_min = 0;
+      tcfg.x_max = 466;
+      tcfg.y_max = 466;
+      touch->config(tcfg);
+      if (auto* panel = M5.Display.getPanel()) panel->setTouch(touch);
+    }
+  }
+  Serial.printf("[LCD] panel %dx%d round\n", M5.Display.width(), M5.Display.height());
+#endif
+#ifdef CFG_BOARD_STOPWATCH
+  const int hor = M5.Display.width() > 0 ? M5.Display.width() : 480;
+  const int ver = M5.Display.height() > 0 ? M5.Display.height() : 480;
+  const int ver_lines = 24;
+  const uint32_t buf_caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
+#else
   const int hor = 320;
+  const int ver = 240;
   const int ver_lines = 40;
-  g_lv_buf1 = (lv_color_t*)heap_caps_malloc(sizeof(lv_color_t) * hor * ver_lines, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-  g_lv_buf2 = (lv_color_t*)heap_caps_malloc(sizeof(lv_color_t) * hor * ver_lines, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  const uint32_t buf_caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+#endif
+  g_lv_buf1 = (lv_color_t*)heap_caps_malloc(sizeof(lv_color_t) * hor * ver_lines, buf_caps);
+  g_lv_buf2 = (lv_color_t*)heap_caps_malloc(sizeof(lv_color_t) * hor * ver_lines, buf_caps);
+  if (!g_lv_buf1 || !g_lv_buf2) {
+    g_lv_buf1 = (lv_color_t*)heap_caps_malloc(sizeof(lv_color_t) * hor * ver_lines, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    g_lv_buf2 = (lv_color_t*)heap_caps_malloc(sizeof(lv_color_t) * hor * ver_lines, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  }
   lv_disp_draw_buf_init(&g_lv_draw_buf, g_lv_buf1, g_lv_buf2, hor * ver_lines);
 
   lv_disp_drv_init(&g_lv_disp_drv);
-  g_lv_disp_drv.hor_res = 320;
-  g_lv_disp_drv.ver_res = 240;
+  g_lv_disp_drv.hor_res = hor;
+  g_lv_disp_drv.ver_res = ver;
   g_lv_disp_drv.flush_cb = lvgl_flush_cb;
   g_lv_disp_drv.draw_buf = &g_lv_draw_buf;
   lv_disp_drv_register(&g_lv_disp_drv);
@@ -1050,7 +1081,11 @@ static const int LOW_BAT_UNBIND_LEVEL = 1;
 // Core2는 USB가 VBUS, 어댑터 단자가 ACIN이다. 둘 중 하나라도 있으면 해제하지 않는다.
 static bool external_power_present() {
   if (M5.Power.isCharging() == m5::Power_Class::is_charging) return true;
+#if !defined(CFG_BOARD_STOPWATCH)
   return M5.Power.Axp192.isVBUS() || M5.Power.Axp192.isACIN();
+#else
+  return false;
+#endif
 }
 
 static void handle_low_battery_unbind(uint32_t nowTick) {
@@ -1314,7 +1349,11 @@ void fw_publish_list_today() {
 }
 
 void setup() {
-  auto cfg = M5.config(); M5.begin(cfg);
+  auto cfg = M5.config();
+#ifdef CFG_BOARD_STOPWATCH
+  cfg.fallback_board = m5::board_t::board_M5StopWatch;
+#endif
+  M5.begin(cfg);
   M5.Display.setTextSize(2);
   Serial.begin(115200);
   Serial.printf("[FW] version=%s\n", FIRMWARE_VERSION);

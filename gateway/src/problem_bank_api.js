@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 import { URL, fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
+import { attachFigureBounds } from './problem_bank/render_engine/xelatex_v2/figure_bounds.js';
 import {
   renderPdfWithXeLatex,
   renderAnswerWithXeLatex,
@@ -7482,12 +7483,13 @@ async function renderCustomPreviewThumbnail(res, req) {
         .toBuffer();
       const sourceHash = createHash("sha256")
         .update(JSON.stringify({ academyId, question }))
+        .update(rendered.figureBounds?.length ? JSON.stringify(rendered.figureBounds) : "")
         .digest("hex")
         .slice(0, 20);
       const storagePath = `${academyId}/batch-preview/${EXPORT_RENDER_CONFIG_VERSION_V2}/custom/${qid}_${sourceHash}.png`;
       const { error: upErr } = await supa.storage
         .from(BATCH_THUMB_BUCKET)
-        .upload(storagePath, cropped, {
+        .upload(storagePath, attachFigureBounds(cropped, rendered.figureBounds), {
           contentType: "image/png",
           upsert: true,
         });

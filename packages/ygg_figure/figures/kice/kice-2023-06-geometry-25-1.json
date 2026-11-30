@@ -1,0 +1,25 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2023-06-geometry-25-1",
+  "kind": "plane",
+  "tags": ["plain-polygon"],
+  "canvas": {"width": 37.68, "height": 38.74, "origin": [3.921, 34.6516], "unit": 30.0471},
+  "objects": [
+    {"type": "point", "id": "A", "at": [0, "side"]},
+    {"type": "point", "id": "D", "at": ["side", "side"]},
+    {"type": "point", "id": "C", "at": ["side", 0]},
+    {"type": "point", "id": "B", "at": [0, 0]},
+    {"type": "segment", "from": "A", "to": "D", "line": "main"},
+    {"type": "segment", "from": "D", "to": "C", "line": "main"},
+    {"type": "segment", "from": "C", "to": "B", "line": "main"},
+    {"type": "segment", "from": "B", "to": "A", "line": "main"},
+    {"type": "label", "text": "\\mathrm{A}", "at": "A", "offset": [-1.9713, 1.9973]},
+    {"type": "label", "text": "\\mathrm{B}", "at": "B", "offset": [-2.0137, -1.6062]},
+    {"type": "label", "text": "\\mathrm{C}", "at": "C", "offset": [1.7388, -1.6274]},
+    {"type": "label", "text": "\\mathrm{D}", "at": "D", "offset": [1.7812, 1.9761]}
+  ],
+  "size": {"variant": "small"},
+  "label_nudge": {"#9": [0.085, -0.085], "#10": [0.085, 0.0], "#12": [0.085, -0.085]},
+  "params": {"side": 1}
+}

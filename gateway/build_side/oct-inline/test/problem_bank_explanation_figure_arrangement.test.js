@@ -36,6 +36,15 @@ function explanationTex(explanation, assets) {
   });
 }
 
+test('오른쪽 해설 그림이 지정한 풀이 문단들하고만 나란히 놓인다', () => {
+  const tex = explanationTex('출제의도\n\n앞 조건\n\n첫 계산\n\n둘째 계산\n\n[그림]\n\n결론',
+    [{ placement: 'right', side_paragraphs: 2 }]);
+  const fig = tex.indexOf('f1.png');
+  const start = tex.lastIndexOf('\\begin{minipage}[t]{\\dimexpr', fig);
+  assert.ok(start > tex.indexOf('앞 조건') && tex.indexOf('첫 계산') > start);
+  assert.ok(tex.indexOf('둘째 계산') < fig && tex.indexOf('결론') > fig);
+});
+
 test('단독 그림 뒤 문장 속 도형 두 개는 각 표시에서 본문과 같은 기준선으로 찍는다', () => {
   const tex = explanationTex('[그림]\n\n색칠되는\n\n[그림]\n\n모양의 넓이는 $a_n$이고 [그림] 모양은 남는다.',
     [{}, { placement: 'inline', height_em: 1.4 }, { placement: 'inline', height_em: 1.2 }]);

@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2020-06-ga-16-1",
+  "kind": "graph",
+  "tags": ["curve-and-line", "exp-log-curve"],
+  "canvas": {"width": 74.72, "height": 68.37, "origin": [25.9233, 60.129], "unit": 1.0},
+  "objects": [
+    {"type": "segment", "from": [-13.7241, 0.2292], "to": [48.4918, 0.2371], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [0.095, -7.3254], "to": [0.1037, 57.9924], "line": "thin", "arrow": "end"},
+    {"type": "shape", "d": "M -12.1999 20.448 C 0.4019 29.535 9.6829 42.5718 16.3991 56.497", "line": "main"},
+    {"type": "shape", "d": "M -12.3844 9.3458 C 11.5085 15.6331 28.786 34.7964 38.7872 56.6495", "line": "main"},
+    {"type": "segment", "from": [-11.2842, 40.8274], "to": [47.2718, 40.8275], "line": "thin"},
+    {"type": "segment", "from": [7.3262, 56.4663], "to": [7.3251, -2.747], "line": "thin"},
+    {"type": "label", "text": "y", "at": [-1.617, 57.0347], "offset": [0, 0]},
+    {"type": "label", "text": "x", "at": [47.3345, -1.7982], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{O}", "at": [-1.7654, -1.9678], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{Q}", "at": [5.2913, 43.1318], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{R}", "at": [28.2413, 43.0259], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{P}", "at": [5.6939, 19.5012], "offset": [0, 0]},
+    {"type": "label", "text": "x=k", "at": [7.0145, -4.5783], "offset": [0, 0]},
+    {"type": "label", "text": "y\\!=\\!e^{\\frac{x}{2}\\!+\\!3t}", "at": [-19.2137, 20.1447], "offset": [0, 0]},
+    {"type": "label", "text": "y=e^{\\frac{x}{2}}", "at": [-16.7739, 9.4619], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"#7": [0.0, -0.085], "#8": [0.085, -0.085], "#10": [0.0, -0.17], "#11": [0.0, -0.085], "#12": [0.085, 0.0], "#13": [-0.085, 0.085], "#14": [0.58, 0.97], "#15": [-0.8, 0.0]},
+  "snap_skip": ["#14", "#15"]
+}

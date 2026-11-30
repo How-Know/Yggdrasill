@@ -1,0 +1,30 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2026-06-geometry-28-1",
+  "kind": "graph",
+  "tags": ["conic-focus-triangle", "ellipse"],
+  "canvas": {"width": 99.27, "height": 65.41, "origin": [48.7064, 34.2451], "unit": 1.0},
+  "objects": [
+    {"type": "segment", "from": [-48.4166, -0.0], "to": [49.8552, -0.0], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [-0.0, -30.6047], "to": [-0.0, 32.1444], "line": "thin", "arrow": "end"},
+    {"type": "ellipse", "id": "rim", "center": [0, 0], "a": "a", "b": "b"},
+    {"type": "point", "id": "F", "at": ["sqrt(a^2-b^2)", 0]},
+    {"type": "point", "id": "Fp", "at": ["-F.x", 0]},
+    {"type": "line", "id": "chord", "through": ["F", ["F.x+1", 2.236]], "draw": false},
+    {"type": "intersect", "id": "v6", "of": ["chord", "rim"], "pick": 0},
+    {"type": "intersect", "id": "P", "of": ["chord", "rim"], "pick": 1},
+    {"type": "segment", "from": "Fp", "to": "F", "line": "main"},
+    {"type": "segment", "from": "Fp", "to": "v6", "line": "main"},
+    {"type": "segment", "from": "v6", "to": "P", "line": "main"},
+    {"type": "label", "text": "y", "at": [-1.5847, 31.104], "offset": [0.085, 0.0]},
+    {"type": "label", "text": "x", "at": [48.9609, -1.9399], "offset": [0.085, 0.0]},
+    {"type": "label", "text": "\\mathrm{O}", "at": [-1.8599, 2.4659], "offset": [0.0, -0.085]},
+    {"type": "label", "text": "\\mathrm{F}'", "at": [-32.2967, -2.7254], "offset": [-0.085, 0.508]},
+    {"type": "label", "text": "\\mathrm{F}", "at": [32.6559, -2.5118], "offset": [0.0, 0.0]},
+    {"type": "label", "text": "\\mathrm{P}", "at": [36.6368, 11.0023], "offset": [0.085, 0.0]},
+    {"type": "label", "text": "\\mathrm{Q}", "at": "v6", "offset": [1.0812, -2.3057]}
+  ],
+  "size": {"variant": "large"},
+  "params": {"a": 38.39, "b": 22.12}
+}

@@ -1,0 +1,32 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2017-06-na-7-1",
+  "kind": "plane",
+  "tags": ["rectangular-grid"],
+  "canvas": {"width": 67.52, "height": 41.95, "origin": [0.0, 0.0], "unit": 1.0},
+  "objects": [
+    {"type": "point", "id": "v1", "at": [4.6361, -3.2233]},
+    {"type": "point", "id": "v2", "at": [63.1381, -3.2233]},
+    {"type": "point", "id": "v3", "at": [63.1385, -38.5544]},
+    {"type": "point", "id": "v4", "at": [4.6356, -38.5544]},
+    {"type": "segment", "from": "v1", "to": "v2", "line": "thin"},
+    {"type": "segment", "from": "v2", "to": "v3", "line": "thin"},
+    {"type": "segment", "from": "v3", "to": "v4", "line": "thin"},
+    {"type": "segment", "from": "v4", "to": "v1", "line": "thin"},
+    {"type": "segment", "from": [16.3629, -3.2233], "to": [16.3625, -38.5544], "line": "mid"},
+    {"type": "segment", "from": [28.0421, -3.2233], "to": [28.0443, -38.5544], "line": "thin"},
+    {"type": "segment", "from": [39.7304, -3.2233], "to": [39.7299, -38.5544], "line": "thin"},
+    {"type": "segment", "from": [51.4576, -3.2233], "to": [51.457, -38.5544], "line": "mid"},
+    {"type": "segment", "from": [4.6247, -14.9973], "to": [63.1266, -14.9982], "line": "mid"},
+    {"type": "segment", "from": [4.6247, -26.7798], "to": [63.1266, -26.7797], "line": "mid"},
+    {"type": "dot", "at": [4.6247, -38.4542], "kind": "filled", "size": 0.6268},
+    {"type": "dot", "at": [27.9792, -14.9156], "kind": "filled", "size": 0.6268},
+    {"type": "dot", "at": [63.1266, -3.2628], "kind": "filled", "size": 0.6268},
+    {"type": "label", "text": "\\mathrm{A}", "at": "v4", "offset": [-2.4132, -0.579]},
+    {"type": "label", "text": "\\mathrm{P}", "at": [30.1829, -12.6533], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{B}", "at": "v2", "offset": [2.3288, 0.172]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"#18": [0.085, 0.254], "#19": [0.085, 0.085], "#20": [0.085, 0.0]}
+}

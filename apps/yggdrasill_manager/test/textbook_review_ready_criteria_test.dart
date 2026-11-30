@@ -5,6 +5,15 @@ import 'package:yggdrasill_manager/services/textbook_review_image_details.dart';
 import 'package:yggdrasill_manager/services/textbook_problem_review_service.dart';
 
 void main() {
+  test('예전 AI 수정안의 도형 기호 치환만 차단한다', () {
+    const text = '조각 중 ○, ☆, ◎가 있다. 단, ◎가 그려진 조각은 같다.';
+    expect(changesFigureLabel(text, text.replaceAll('◎', r'\odot')), isTrue);
+    expect(changesFigureLabel(text, '조건. ${text.replaceAll('☆', '⋆')}'), isTrue);
+    expect(changesFigureLabel('☆, ⋆가 있다.', '⋆, ☆가 있다.'), isTrue);
+    expect(changesFigureLabel(text, text.replaceAll('☆', r'$\text{☆}$').replaceAll('◎', r'$\text{◎}$')), isFalse);
+    expect(changesFigureLabel(r'☆ 모양과 a \star b', r'☆ 모양과 a \star b = c'), isFalse);
+    expect(changesFigureLabel('☆가 하나 있다', r'전혀 다른 수식 a \star b'), isFalse);
+  });
   TextbookProblemReviewItem item({
     Map<String, dynamic> renderChecks = const {},
     List<Map<String, dynamic>> findings = const [],
@@ -105,6 +114,25 @@ void main() {
     expect(item(renderChecks: {...checks, 'problem_ok': false}).renderBlocksReady, isTrue);
     expect(item(renderChecks: checks, hasSolutionRef: true, findings: [{'error_type':'solution_logic'}]).readyBlockers, contains('해설 논리 오류'));
     expect(item(renderChecks: {...failed, 'checked_answer_solution': false}).canAcceptRenderFinding, isFalse);
+  });
+
+  test('확대 영역 경계에 걸친 부등호에서 등호 획의 유무가 양쪽 타일에 보인다', () {
+    final ink = img.ColorRgb8(0, 0, 0);
+    List<img.Image> tiles(bool underline) {
+      final page = img.Image(width: 200, height: 70);
+      img.fill(page, color: img.ColorRgb8(255, 255, 255));
+      img.drawLine(page, x1: 94, y1: 20, x2: 106, y2: 28, color: ink, thickness: 2);
+      img.drawLine(page, x1: 106, y1: 28, x2: 94, y2: 36, color: ink, thickness: 2);
+      if (underline) img.drawLine(page, x1: 94, y1: 42, x2: 106, y2: 42, color: ink, thickness: 2);
+      return formulaReadingWindows(img.encodePng(page)).map((s) => img.decodeJpg(base64Decode(s))!).toList();
+    }
+    final ge = tiles(true), gt = tiles(false);
+    expect(ge.length, 2);
+    for (var i = 0; i < ge.length; i++) {
+      final x = (100 - i * 76) * 2;
+      expect(ge[i].getPixel(x, 84).r, lessThan(90));
+      expect(gt[i].getPixel(x, 84).r, greaterThan(210));
+    }
   });
 
   test('긴 해설의 확대 구간이 위·아래 끝과 경계 양쪽을 포함한다', () {

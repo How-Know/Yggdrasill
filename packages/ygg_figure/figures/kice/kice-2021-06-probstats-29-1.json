@@ -1,0 +1,16 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2021-06-probstats-29-1",
+  "kind": "illustration",
+  "tags": ["folding-chair", "round-table"],
+  "canvas": {"width": 69.98, "height": 62.41, "origin": [0.0, 62.41], "unit": 1.0},
+  "objects": [
+    {"type": "use", "part": "padded_chair_lighting", "at": [0, 0]},
+    {"type": "use", "part": "padded_folding_chair_rear_left", "at": [23.1365, 50.3252]},
+    {"type": "use", "part": "padded_folding_chair_rear_right", "at": [46.9069, 50.5365]},
+    {"type": "use", "part": "padded_folding_chair_left_pair", "at": [18.2979, 25.0147]},
+    {"type": "use", "part": "padded_folding_chair_right_pair", "at": [51.6398, 26.0711]}
+  ],
+  "library": ["csat-illust"]
+}

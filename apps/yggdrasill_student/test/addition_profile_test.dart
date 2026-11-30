@@ -35,6 +35,30 @@ AdditionProfile sampleProfile() => AdditionProfile([
     ]);
 
 void main() {
+  test('나눗셈 기록은 같은 자릿수의 몫과 나머지 유형을 구분한다', () {
+    final record = run({'itemOutcomes': [
+      {'expression':'56÷7','outcome':'correct'},
+      {'expression':'29÷4','outcome':'wrong'},
+    ]}, version: divisionCutoffVersion);
+    final profile = AdditionProfile([record], operation: ArithmeticOp.div);
+    expect(record.byType.length, 2);
+    expect(profile.example?.display, '29÷4');
+    expect(profile.latest, (correct: 0, total: 1));
+    expect(profile.historyLabel, contains('나머지'));
+  });
+  test('뺄셈 프로필은 자릿수가 같아도 가까운 수와 받아내림 기록을 분리한다', () {
+    final record = run({
+      'itemOutcomes': [
+        {'expression': '63-59', 'outcome': 'correct'},
+        {'expression': '52-38', 'outcome': 'timeout'},
+      ]
+    }, version: subtractionCutoffVersion);
+    final profile = AdditionProfile([record], subtraction: true);
+    expect(record.byType.length, 2);
+    expect(profile.example?.display, '52-38');
+    expect(profile.historyLabel, '받아내림 한 번');
+    expect(profile.latest, (correct: 0, total: 1));
+  });
   test('과거 시간 초과 정답의 중복을 제거하고 유형이 누락된 응시는 전체로만 계산한다', () {
     final mixed = run({
       'answered': 2,
@@ -79,7 +103,8 @@ void main() {
     expect(profile.example?.display, '19+18+51');
   });
 
-  testWidgets('0/1과 0/3의 접힌 카드 높이는 출석과 같고 펼치면 기록과 연습만 표시한다', (tester) async {
+  testWidgets('0/1과 0/3 기록도 펼치면 요약과 회차별 기록, 다음 연습, 유형별 현황을 보여준다',
+      (tester) async {
     final profile = AdditionProfile([
       for (final (day, total) in [(29, 1), (28, 3)])
         run({
@@ -100,13 +125,14 @@ void main() {
     final cards = find.byType(StudentAttendanceScoreCard);
     expect(
         tester.getSize(cards.first).height, tester.getSize(cards.last).height);
-    expect(find.text('0.0'), findsOneWidget);
-    expect(find.byIcon(Icons.expand_more), findsNothing);
+    expect(find.text('0'), findsOneWidget);
+    expect(find.byIcon(Icons.expand_more), findsOneWidget);
     await tester.tap(find.text('나의 연산'));
     await tester.pumpAndSettle();
-    expect(find.text('3문제 연습'), findsOneWidget);
-    expect(find.text('최근 시간 내 정답'), findsOneWidget);
-    expect(find.text('유형별 현황'), findsNothing);
+    expect(find.text('시간 제한 없이 먼저 풀어봐요.'), findsOneWidget);
+    expect(find.text('이 유형 3문제 연습'), findsOneWidget);
+    expect(find.text('시간 안에 맞힌 문제'), findsOneWidget);
+    expect(find.text('유형별 현황'), findsOneWidget);
     expect(find.textContaining('11.29', findRichText: true), findsOneWidget);
     expect(find.textContaining('11.28', findRichText: true), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -145,8 +171,17 @@ void main() {
         expect(practice.dy, greaterThan(history.dy));
       } else {
         expect(practice.dx, greaterThan(history.dx));
+        final practiceRight = [
+          find.text('두 자리 수 세 개 더하기'),
+          find.byType(MathLatexView),
+          find.text('이 식의 목표 시간 10.75초'),
+          find.widgetWithText(TextButton, '이 유형 3문제 연습'),
+        ]
+            .map((item) => tester.getTopRight(item).dx)
+            .reduce((a, b) => a > b ? a : b);
+        expect(cardRight - practiceRight, closeTo(16, 1));
       }
-      expect(find.text('목표 시간 10.75초'), findsOneWidget);
+      expect(find.text('이 식의 목표 시간 10.75초'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('나의 연산'));
       await tester.pumpAndSettle();
@@ -154,14 +189,15 @@ void main() {
     }
   });
 
-  testWidgets('추천 연습 세 문항을 풀고 돌아와도 같은 카드가 펼쳐져 있다', (tester) async {
+  for (final (operation, first) in [(ArithmeticOp.add, '2+3'), (ArithmeticOp.mul, '7×8'), (ArithmeticOp.div, '29÷4')]) {
+    testWidgets('${operation.shortLabel} 추천 연습 세 문항을 풀고 같은 카드로 돌아온다', (tester) async {
     final profile = AdditionProfile([
       run({
         'itemOutcomes': [
-          {'expression': '2+3', 'outcome': 'wrong'}
+          {'expression': first, 'outcome': 'wrong'}
         ]
-      })
-    ]);
+      }, version: operation.cutoffVersion)
+    ], operation: operation);
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(
             body: ListView(children: [
@@ -170,7 +206,7 @@ void main() {
     ]))));
     await tester.tap(find.text('나의 연산'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('3문제 연습'));
+    await tester.tap(find.text('이 유형 3문제 연습'));
     await tester.pump();
     for (var i = 0; i < 100 && find.byType(TextField).evaluate().isEmpty; i++) {
       await tester.runAsync(
@@ -183,14 +219,17 @@ void main() {
       final expression =
           tester.widget<MathLatexView>(find.byType(MathLatexView)).latex;
       expressions.add(expression);
+      final model = parseTrainingCalculation(operation, expression.replaceAll(r'\times','×').replaceAll(r'\div','÷'))!;
       if (i == 0) {
-        await tester.enterText(find.byType(TextField), '999');
+        await tester.enterText(find.byType(TextField).first, '999');
         await tester.tap(find.text('확인'));
         await tester.pump();
-        expect(find.text('합을 다시 확인해 보세요.'), findsOneWidget);
+        expect(find.text(operation == ArithmeticOp.add ? '합을 다시 확인해 보세요.' : '답을 다시 확인해 보세요.'), findsOneWidget);
       }
-      await tester.enterText(find.byType(TextField),
-          parseAdditionList(expression)!.sum.toString());
+      await tester.enterText(find.byType(TextField).first, model.answer.toString());
+      if (model is ProductCalculation && model.needsRemainder) {
+        await tester.enterText(find.byType(TextField).last, model.remainder.toString());
+      }
       await tester.tap(find.text('확인'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(i == 2 ? '연습 마치기' : '다음 문제'));
@@ -199,4 +238,5 @@ void main() {
     expect(expressions.length, 3);
     expect(find.text('다음 연습'), findsOneWidget);
   });
+  }
 }

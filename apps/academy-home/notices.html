@@ -35,17 +35,134 @@
       line-height: 1.1;
       text-align: center;
     }
-    .lead {
-      margin: 8px 0 0;
-      color: #6e6e73;
+    .closure-toggle {
+      margin-top: 28px;
+      width: 200px;
+      height: 44px;
+      border: 0;
+      border-radius: 980px;
+      background: #e5e5ea;
+      color: #1d1d1f;
+      font: inherit;
       font-size: 17px;
-      letter-spacing: -0.016em;
-      line-height: 1.4;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      transition: background 0.4s cubic-bezier(0.16, 1, 0.3, 1), color 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .closure-toggle:hover { background: #d1d1d6; }
+    .closure-toggle[aria-expanded="true"] {
+      background: #1d1d1f;
+      color: #fff;
+    }
+    .closure-toggle[aria-expanded="true"]:hover { background: #1d1d1f; }
+    .closure-toggle:focus-visible {
+      outline: 2px solid #33a373;
+      outline-offset: 3px;
+    }
+    .fold {
+      width: min(420px, 100%);
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.62s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .fold.is-open { grid-template-rows: 1fr; }
+    .fold-inner {
+      overflow: hidden;
+      min-height: 0;
+    }
+    .cal {
+      padding-top: 28px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.06s, transform 0.62s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .fold.is-open .cal {
+      opacity: 1;
+      transform: none;
+    }
+    .cal-head {
+      display: grid;
+      grid-template-columns: 44px 1fr 44px;
+      align-items: center;
+    }
+    .cal-month {
+      margin: 0;
+      text-align: center;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+    }
+    .cal-nav {
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border: 0;
+      border-radius: 22px;
+      background: transparent;
+      color: #1d1d1f;
+      cursor: pointer;
+    }
+    .cal-nav svg {
+      width: 22px;
+      height: 22px;
+      display: block;
+      margin: 0 auto;
+    }
+    .cal-nav:hover { background: #f3f3f6; }
+    .cal-nav:focus-visible {
+      outline: 2px solid #33a373;
+      outline-offset: 2px;
+    }
+    .cal-week,
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      font-variant-numeric: tabular-nums;
+    }
+    .cal-week { margin-top: 4px; }
+    .cal-week span {
+      text-align: center;
+      color: #86868b;
+      font-size: 12px;
+      letter-spacing: -0.01em;
+      line-height: 28px;
+    }
+    .day {
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+      line-height: 1;
+    }
+    .day.is-today .mark { box-shadow: inset 0 0 0 1.5px #1d1d1f; }
+    .day.is-closure .mark {
+      box-shadow: inset 0 0 0 1.5px #ff3b30;
+    }
+    .cal-notes {
+      margin: 14px 0 2px;
       text-align: center;
     }
+    .cal-notes p {
+      margin: 0;
+      color: #6e6e73;
+      font-size: 13px;
+      letter-spacing: -0.01em;
+      line-height: 1.5;
+    }
+    .cal-notes p + p { margin-top: 2px; }
     .list {
       width: min(420px, 100%);
-      margin-top: 36px;
+      margin-top: 28px;
     }
     .item {
       padding: 22px 0;
@@ -80,6 +197,7 @@
       font-size: 13px;
       letter-spacing: -0.01em;
     }
+    .group:first-child { margin-top: 12px; }
     .empty, .error {
       margin: 36px 0 0;
       color: #6e6e73;
@@ -94,6 +212,12 @@
       font-size: 12px;
       letter-spacing: -0.01em;
       text-align: center;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .fold,
+      .cal,
+      .closure-toggle { transition: none; }
+      .cal { opacity: 1; transform: none; }
     }
   </style>
   <link rel="stylesheet" href="/chrome.css">
@@ -142,7 +266,31 @@
   <main class="with-fab">
     <a href="/"><img class="logo" src="logo.png" alt="정현수학교습소"></a>
     <h1>공지</h1>
-    <p class="lead">휴강 안내</p>
+    <button class="closure-toggle" type="button" id="closure-toggle" aria-expanded="false" aria-controls="closure-fold">휴강</button>
+    <div class="fold" id="closure-fold">
+      <div class="fold-inner">
+        <section class="cal" id="cal" aria-label="휴강 달력">
+          <div class="cal-head">
+            <button class="cal-nav" type="button" id="cal-prev" aria-label="이전 달">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14.5 6.5 8.5 12l6 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <p class="cal-month" id="cal-month"></p>
+            <button class="cal-nav" type="button" id="cal-next" aria-label="다음 달">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9.5 6.5 15.5 12l-6 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+          <div class="cal-week" aria-hidden="true">
+            <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+          </div>
+          <div class="cal-grid" id="cal-grid" aria-hidden="true"></div>
+          <div class="cal-notes" id="cal-notes"></div>
+        </section>
+      </div>
+    </div>
     <div class="list" id="list" hidden></div>
     <p class="empty" id="empty" hidden>올라온 공지가 없습니다.</p>
     <p class="error" id="error" hidden>공지를 불러오지 못했습니다.</p>
@@ -175,11 +323,151 @@
     const list = document.querySelector('#list');
     const empty = document.querySelector('#empty');
     const error = document.querySelector('#error');
+    const toggle = document.querySelector('#closure-toggle');
+    const fold = document.querySelector('#closure-fold');
+    const monthLabel = document.querySelector('#cal-month');
+    const grid = document.querySelector('#cal-grid');
+    const notes = document.querySelector('#cal-notes');
+    let notices = [];
+    let view = null;
+
+    function seoulTodayIso() {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Seoul',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date());
+    }
+
+    function pad(value) {
+      return String(value).padStart(2, '0');
+    }
+
+    function isoOf(year, month, day) {
+      return year + '-' + pad(month) + '-' + pad(day);
+    }
+
+    function seoulNoon(year, month, day) {
+      return new Date(Date.UTC(year, month - 1, day, 3, 0, 0));
+    }
+
+    function weekdayIndex(year, month, day) {
+      const name = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Seoul',
+        weekday: 'short',
+      }).format(seoulNoon(year, month, day));
+      return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(name);
+    }
+
+    function daysInMonth(year, month) {
+      return new Date(Date.UTC(year, month, 0)).getUTCDate();
+    }
+
+    function shortLabel(iso) {
+      const parts = String(iso).split('-').map(Number);
+      if (parts.length !== 3 || parts.some((part) => Number.isNaN(part))) return iso;
+      const index = weekdayIndex(parts[0], parts[1], parts[2]);
+      const weekday = index >= 0 ? weekdays[index] : '';
+      return parts[1] + '월 ' + parts[2] + '일' + (weekday ? ' ' + weekday + '요일' : '');
+    }
+
+    function openMonth(todayIso) {
+      const dated = notices
+        .map((notice) => String(notice.date || ''))
+        .filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))
+        .sort();
+      const upcoming = dated.find((date) => date >= todayIso);
+      const chosen = upcoming || dated[dated.length - 1] || todayIso;
+      const [year, month] = chosen.split('-').map(Number);
+      return { year, month };
+    }
+
+    function renderCalendar() {
+      if (!view) return;
+      const todayIso = seoulTodayIso();
+      monthLabel.textContent = view.year + '년 ' + view.month + '월';
+      grid.replaceChildren();
+      const leadBlanks = weekdayIndex(view.year, view.month, 1);
+      for (let i = 0; i < leadBlanks; i += 1) {
+        const blank = document.createElement('span');
+        blank.className = 'day';
+        grid.appendChild(blank);
+      }
+      const count = daysInMonth(view.year, view.month);
+      for (let day = 1; day <= count; day += 1) {
+        const iso = isoOf(view.year, view.month, day);
+        const matched = notices.filter((notice) => String(notice.date) === iso);
+        const cell = document.createElement('span');
+        cell.className = 'day';
+        if (iso === todayIso) cell.classList.add('is-today');
+        if (matched.length) {
+          cell.classList.add('is-closure');
+          if (matched.every((notice) => notice.upcoming === false)) cell.classList.add('is-past');
+        }
+        const mark = document.createElement('span');
+        mark.className = 'mark';
+        mark.textContent = String(day);
+        cell.appendChild(mark);
+        grid.appendChild(cell);
+      }
+
+      const inMonth = notices
+        .filter((notice) => String(notice.date || '').startsWith(view.year + '-' + pad(view.month)))
+        .slice()
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      notes.replaceChildren();
+      if (!inMonth.length) {
+        const line = document.createElement('p');
+        line.textContent = '이 달의 휴강은 없습니다.';
+        notes.appendChild(line);
+        return;
+      }
+      inMonth.forEach((notice) => {
+        const line = document.createElement('p');
+        line.textContent = shortLabel(notice.date) + ' · ' + heading(notice.audience);
+        notes.appendChild(line);
+      });
+    }
+
+    function setOpen(open) {
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      fold.classList.toggle('is-open', open);
+      fold.inert = !open;
+      fold.setAttribute('aria-hidden', open ? 'false' : 'true');
+      if (open) renderCalendar();
+    }
+
+    toggle.addEventListener('click', () => {
+      setOpen(toggle.getAttribute('aria-expanded') !== 'true');
+    });
+    document.querySelector('#cal-prev').addEventListener('click', () => {
+      view.month -= 1;
+      if (view.month < 1) {
+        view.month = 12;
+        view.year -= 1;
+      }
+      renderCalendar();
+    });
+    document.querySelector('#cal-next').addEventListener('click', () => {
+      view.month += 1;
+      if (view.month > 12) {
+        view.month = 1;
+        view.year += 1;
+      }
+      renderCalendar();
+    });
+    fold.inert = true;
+    fold.setAttribute('aria-hidden', 'true');
+    view = openMonth(seoulTodayIso());
+    renderCalendar();
 
     fetch('/api/notices')
       .then((response) => response.json().then((body) => ({ ok: response.ok, body })))
       .then(({ ok, body }) => {
-        const notices = Array.isArray(body.notices) ? body.notices : [];
+        notices = Array.isArray(body.notices) ? body.notices : [];
+        view = openMonth(seoulTodayIso());
+        renderCalendar();
         if (!ok) {
           error.hidden = false;
           return;

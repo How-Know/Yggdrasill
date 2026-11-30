@@ -5,10 +5,14 @@ import 'package:ygg_arithmetic/ygg_arithmetic.dart';
 typedef AdditionTally = ({int correct, int total});
 
 class AdditionProfileRun {
-  AdditionProfileRun.fromRow(Map<String, dynamic> row)
+  AdditionProfileRun.fromRow(Map<String, dynamic> row,
+      {ArithmeticOp? operation})
       : date = DateTime.parse(row['finished_at'] as String).toLocal() {
     final result = row['result'] as Map;
     version = result['cutoffVersion'] as String?;
+    this.operation = operation ??
+        ArithmeticOp.values.firstWhere((op) => op.cutoffVersion == version,
+            orElse: () => ArithmeticOp.add);
     grade = (result['targetGrade'] as num?)?.toInt() ?? 4;
     for (final (key, status) in [
       ('strengths', '안정적'),
@@ -53,11 +57,12 @@ class AdditionProfileRun {
 
   final DateTime date;
   late final String? version;
+  late final ArithmeticOp operation;
   late final int grade;
   AdditionTally overall = (correct: 0, total: 0);
   final byType = <String, AdditionTally>{};
   final skills = <String, String>{};
-  final examples = <String, CompositeAddition>{};
+  final examples = <String, NaturalCalculation>{};
   static int _count(Object? value) =>
       value is num && value > 0 ? value.toInt() : 0;
 
@@ -68,7 +73,7 @@ class AdditionProfileRun {
     final success = outcome == 'correct' ? 1 : 0;
     overall = (correct: overall.correct + success, total: overall.total + 1);
     if (expression is! String) return;
-    final item = parseAdditionList(expression);
+    final item = parseTrainingCalculation(operation, expression);
     if (item == null) return;
     final type = additionProfileType(item);
     final prior = byType[type] ?? (correct: 0, total: 0);
@@ -77,10 +82,19 @@ class AdditionProfileRun {
   }
 }
 
-String additionProfileType(CompositeAddition item) =>
-    item.operands.map((n) => n.toString().length).join('+');
+String additionProfileType(NaturalCalculation item) {
+  final shape = item.operands.map((n) => n.toString().length);
+  if (item is ProductCalculation) {
+    return '${shape.join('x')}:${item.skillId}:${item.needsRemainder}';
+  }
+  return item is SubtractionCalculation
+      ? '${shape.join('-')}:${item.skill.id}'
+      : shape.join('+');
+}
 
-String additionProfileTypeLabel(CompositeAddition item) {
+String additionProfileTypeLabel(NaturalCalculation item) {
+  if (item is ProductCalculation) return item.skillLabel;
+  if (item is SubtractionCalculation) return item.skill.label;
   final digits = item.operands.map((n) => n.toString().length).toSet();
   const names = {1: '한', 2: '두', 3: '세', 4: '네'};
   final arity = item.operands.length;
@@ -92,7 +106,10 @@ String additionProfileTypeLabel(CompositeAddition item) {
 }
 
 class AdditionProfile {
-  AdditionProfile(this.runs) {
+  AdditionProfile(this.runs,
+      {bool subtraction = false, ArithmeticOp? operation})
+      : operation =
+            operation ?? (subtraction ? ArithmeticOp.sub : ArithmeticOp.add) {
     if (runs.isEmpty) return;
     final latest = runs.first;
     // Prefer a frequently missed shape. On ties, use the more observed shape.
@@ -123,14 +140,17 @@ class AdditionProfile {
   }
   final List<AdditionProfileRun> runs;
   String? focusType;
-  CompositeAddition? example;
+  final ArithmeticOp operation;
+  NaturalCalculation? example;
+  String get operationLabel => operation.naturalLabel;
   final history = <({DateTime date, AdditionTally tally})>[];
   final skills = <String, String>{};
   String get historyLabel => focusType != null && example != null
       ? additionProfileTypeLabel(example!)
-      : '자연수 덧셈';
+      : operationLabel;
   String get summaryLabel {
-    if (focusType == null) return '자연수 덧셈';
+    if (focusType == null) return operationLabel;
+    if (operation != ArithmeticOp.add) return historyLabel;
     return switch (example?.operands.length) {
       2 => '두 수 덧셈',
       3 => '세 수 덧셈',

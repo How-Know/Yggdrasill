@@ -12,6 +12,6 @@
 
 운영에 반영하려면 마이그레이션 `supabase/migrations/20261126040000_arithmetic_model.sql`을 적용한 뒤, 모델 칸의 설정에서 사유를 적고 발행한다. 발행은 정책 버전만 추가한다. `arithmetic_primitives`의 비용과 `est_seconds`, 이미 저장된 문항 난이도는 그대로다.
 
-자연수 덧셈 훈련만 학습 앱에서 측정한다. 홈 → 과제 추가 → 연산 → 교재 선택의 자동 생성으로 과제를 만들고, 그 과제 카드를 누르면 풀이·채점·시간이 과제 내용에 남는다. 다른 연산의 시도 기록 테이블은 아직 없다. 보정 칸의 학생 수는 가상 입력이다. 교육과정 규칙은 [CURRICULUM_INTEGRATION.md](CURRICULUM_INTEGRATION.md).
+자연수 사칙연산 테스트는 학습앱에서 출제하고 학생앱에서 응시한다. 내 정보의 나의 연산에서 연산별 시간 내 정답 기록과 복습 문항을 확인한다. 뺄셈 기준은 [자연수 뺄셈 모델](NATURAL_SUBTRACTION_MODEL.md), 곱셈·나눗셈 기준은 [자연수 곱셈·나눗셈 모델](NATURAL_MULTIPLICATION_DIVISION_MODEL.md)에 있다. 보정 칸의 학생 수는 가상 입력이다. 교육과정 규칙은 [CURRICULUM_INTEGRATION.md](CURRICULUM_INTEGRATION.md).
 
 자세한 식은 [MODEL_SPEC.md](MODEL_SPEC.md), 테이블은 [DATA_DICTIONARY.md](DATA_DICTIONARY.md), 조작은 [ADMIN_GUIDE.md](ADMIN_GUIDE.md), 남은 일은 [ROADMAP.md](ROADMAP.md).

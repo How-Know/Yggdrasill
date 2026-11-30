@@ -5,6 +5,33 @@ import 'package:mneme_flutter/screens/learning/addition_training_panel.dart';
 import 'package:mneme_flutter/services/homework_store.dart';
 
 void main() {
+  testWidgets('곱셈과 나눗셈은 각각 두 수의 출제 범위와 과제 종류를 전달한다', (tester) async {
+    final key = GlobalKey<AdditionTrainingPanelState>();
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: AdditionTrainingPanel(key: key, onClose: () {}, onApply: (_, __, ___) {}),
+    ))));
+    for (final (label, kind) in [('곱셈', 'multiplication'), ('나눗셈', 'division')]) {
+      await tester.tap(find.text('자연수 $label'));
+      await tester.pump();
+      final plan = key.currentState!.takeApplyPayload()!;
+      expect(plan.title, contains(label));
+      expect(plan.content, contains('"kind":"natural_${kind}_assessment_v1"'));
+      expect(plan.content, contains('"digits":[2,1]'));
+    }
+    expect(find.text('나머지'), findsOneWidget);
+  });
+  testWidgets('자연수 뺄셈 선택이 과제 식별자와 출제 범위에 반영된다', (tester) async {
+    final key = GlobalKey<AdditionTrainingPanelState>();
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: AdditionTrainingPanel(key: key, onClose: () {}, onApply: (_, __, ___) {}),
+    ))));
+    await tester.tap(find.text('자연수 뺄셈'));
+    await tester.pump();
+    final plan = key.currentState!.takeApplyPayload()!;
+    expect(plan.title, contains('자연수 뺄셈'));
+    expect(plan.content, contains('"kind":"natural_subtraction_assessment_v1"'));
+    expect(find.text('받아내림'), findsOneWidget);
+  });
   testWidgets('30문항 균등은 구간마다 6개이고 1자리 미리보기가 식을 만든다', (tester) async {
     tester.view.physicalSize = const Size(900, 1600);
     tester.view.devicePixelRatio = 1;

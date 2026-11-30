@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:ygg_arithmetic/ygg_arithmetic.dart' show AdditionAssessmentSettings;
 import 'package:flutter/services.dart';
 import 'package:mneme_flutter/utils/ime_aware_text_editing_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -5411,7 +5412,7 @@ class HomeworkQuickAddProxyDialogState
   }
 
   bool get _additionAppLocked => _draftGroupItems.any(
-        (item) => item.content.contains('natural_addition_assessment_v4'),
+        (item) => AdditionAssessmentSettings.tryRead(item.content) != null,
       );
 
   Widget _buildHomeworkTypeDropdown() {
@@ -5873,7 +5874,7 @@ class HomeworkQuickAddProxyDialogState
         ImeAwareTextEditingController(text: source.content);
     final linkedDraftKey = (source.linkedBookKey ?? '').trim();
     final isNaesinDraft = linkedDraftKey.startsWith(_kNaesinDraftLinkPrefix);
-    final isAdditionDraft = source.content.contains('natural_addition_assessment_v4');
+    final isAdditionDraft = AdditionAssessmentSettings.tryRead(source.content) != null;
     final isLinkedTextbookDraft = linkedDraftKey.isNotEmpty && !isNaesinDraft;
     var type = source.type;
     try {
@@ -6090,7 +6091,7 @@ class HomeworkQuickAddProxyDialogState
           _parsePositiveIntText(recommendedController.text);
       final memo = memoController.text.trim();
       final content = contentController.text.trim();
-      final additionDraft = isAdditionDraft || content.contains('natural_addition_assessment_v4');
+      final additionDraft = isAdditionDraft || AdditionAssessmentSettings.tryRead(content) != null;
       final resolvedType = additionDraft
           ? '앱'
           : isLinkedTextbookDraft
@@ -9605,7 +9606,7 @@ class HomeworkQuickAddProxyDialogState
   }
 
   Future<bool> _publishAndApplyAddition(String title, String content, int count) async {
-    if (content.contains('"kind":"natural_addition_assessment_v4"')) {
+    if (AdditionAssessmentSettings.tryRead(content) != null) {
       return _applyAdditionSet(title, content, count);
     }
     String? presetId;
@@ -9669,13 +9670,13 @@ class HomeworkQuickAddProxyDialogState
         if (lines.isNotEmpty) return lines.join('\n');
       }
     } catch (_) {}
-    return '자연수 덧셈';
+    return AdditionAssessmentSettings.tryRead(content)?.operationLabel ?? '자연수 덧셈';
   }
 
   int? _additionTimeLimitMinutes(String content) {
     try {
       final decoded = jsonDecode(content);
-      if (decoded is! Map || decoded['kind'] != 'natural_addition_assessment_v4') return null;
+      if (decoded is! Map || !AdditionAssessmentSettings.supportsKind(decoded['kind'])) return null;
       if (decoded['stop'] != 'time') return null;
       final seconds = (decoded['timeLimitSec'] as num?)?.toInt() ?? 0;
       if (seconds <= 0) return null;
@@ -9696,7 +9697,7 @@ class HomeworkQuickAddProxyDialogState
           ),
           const Expanded(
             child: Text(
-              '자연수 덧셈',
+              '연산 테스트',
               style: TextStyle(color: UtilityGlassDialogTokens.iconColor, fontSize: 16, fontWeight: FontWeight.w800),
             ),
           ),

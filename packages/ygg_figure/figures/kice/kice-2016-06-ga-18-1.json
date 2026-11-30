@@ -1,0 +1,32 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2016-06-ga-18-1",
+  "kind": "graph",
+  "tags": ["conic-with-foci", "hyperbola", "conic-with-circle"],
+  "canvas": {"width": 70.48, "height": 54.82, "origin": [35.7294, 28.6337], "unit": 1.0},
+  "objects": [
+    {"type": "segment", "from": [-34.9953, -0.0227], "to": [33.7717, -0.0255], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [-0.0858, -25.6969], "to": [-0.0856, 26.6758], "line": "thin", "arrow": "end"},
+    {"type": "parametric", "x": "(-0.0178)+(-12.8542)*sqrt(1+((t-(0.0211))/(9.6771))^2)", "y": "t", "t": [-21.7811, 22.0259]},
+    {"type": "parametric", "x": "(-0.0178)+(12.8542)*sqrt(1+((t-(0.0211))/(9.6771))^2)", "y": "t", "t": [-21.7811, 22.0259]},
+    {"type": "circle", "center": [-18.0265, 9.3918], "line": "main", "radius": 9.6071},
+    {"type": "segment", "from": [-17.9498, 9.2819], "to": [-16.1128, -0.0433], "line": "thin"},
+    {"type": "segment", "from": [-9.0354, 12.7639], "to": [15.9403, -0.0248], "line": "thin"},
+    {"type": "dot", "at": [-17.8647, 9.2998], "kind": "filled", "size": 0.6118},
+    {"type": "dot", "at": [-15.9069, -0.0], "kind": "filled", "size": 0.6118},
+    {"type": "dot", "at": [-9.0547, 12.7261], "kind": "filled", "size": 0.6118},
+    {"type": "dot", "at": [15.9069, -0.0], "kind": "filled", "size": 0.6118},
+    {"type": "label", "text": "y", "at": [-1.8033, 25.2419], "offset": [0, 0]},
+    {"type": "label", "text": "x", "at": [32.8434, -1.9138], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{O}", "at": [-2.1211, -2.2741], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{P}", "at": [-15.9586, 11.5475], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{Q}", "at": [-7.2069, 14.2185], "offset": [0, 0]},
+    {"type": "label", "text": "C", "at": [-20.6417, 20.9597], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{F}'", "at": [-15.4175, -2.6921], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{F}", "at": [15.9333, -2.5285], "offset": [0, 0]},
+    {"type": "label", "text": "\\frac{x^2}{16}-\\frac{y^2}{9}=1", "at": [17.8647, 20.3128], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"#13": [0.085, 0.0], "#15": [0.085, -0.085], "#16": [0.0, -0.085], "#17": [0.085, 0.0], "#18": [-0.254, 0.254]}
+}

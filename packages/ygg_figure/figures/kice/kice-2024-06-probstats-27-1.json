@@ -1,0 +1,16 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2024-06-probstats-27-1",
+  "kind": "illustration",
+  "tags": ["folding-chair", "round-table"],
+  "canvas": {"width": 71.12, "height": 63.67, "origin": [0.0, 63.67], "unit": 1.0},
+  "objects": [
+    {"type": "use", "part": "armrest_chair_lighting", "at": [0, 0]},
+    {"type": "use", "part": "armrest_folding_chair_rear_left", "at": [23.7208, 48.6115]},
+    {"type": "use", "part": "armrest_folding_chair_rear_right", "at": [44.0166, 48.6751]},
+    {"type": "use", "part": "armrest_folding_chair_left_pair", "at": [18.7314, 27.5083]},
+    {"type": "use", "part": "armrest_folding_chair_right_pair", "at": [51.9869, 27.6356]}
+  ],
+  "library": ["csat-illust"]
+}

@@ -1,0 +1,29 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2022-06-common-10-1",
+  "kind": "plane",
+  "tags": ["circle-and-chords", "triangle-in-circle"],
+  "canvas": {"width": 54.19, "height": 51.65, "origin": [0.0, 0.0], "unit": 1.0},
+  "objects": [
+    {"type": "point", "id": "v2", "at": [44.2263, -43.1887]},
+    {"type": "point", "id": "v3", "at": [7.7098, -43.1935]},
+    {"type": "point", "id": "v4", "at": [50.3806, -19.5855]},
+    {"type": "circle", "center": [25.8999, -25.8097], "line": "main", "radius": 25.2089},
+    {"type": "segment", "from": [4.477, -12.5833], "to": "v2", "line": "main"},
+    {"type": "segment", "from": "v2", "to": "v3", "line": "mid"},
+    {"type": "segment", "from": "v3", "to": "v4", "line": "main", "width": 0.19},
+    {"type": "segment", "from": "v4", "to": "v2", "line": "mid"},
+    {"type": "segment", "from": [17.445, -36.8453], "to": [18.7494, -38.5988], "line": "thin"},
+    {"type": "segment", "from": [18.0134, -36.3187], "to": [19.1563, -38.1726], "line": "thin"},
+    {"type": "segment", "from": [39.0468, -24.8148], "to": [40.1195, -26.7125], "line": "thin"},
+    {"type": "segment", "from": [39.506, -24.3561], "to": [40.5566, -26.2676], "line": "thin"},
+    {"type": "label", "text": "\\mathrm{A}", "at": "v3", "offset": [-1.1375, -1.7783]},
+    {"type": "label", "text": "\\mathrm{B}", "at": "v2", "offset": [1.7377, -1.8043]},
+    {"type": "label", "text": "\\mathrm{C}", "at": "v4", "offset": [2.0073, 0.9459]},
+    {"type": "label", "text": "\\mathrm{D}", "at": [2.5865, -10.8414], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{M}", "at": [29.2787, -28.1074], "offset": [0, 0]}
+  ],
+  "size": {"variant": "small"},
+  "label_nudge": {"#13": [0.085, 0.0], "#14": [0.085, -0.085], "#16": [0.085, -0.085], "#17": [0.085, -0.17]}
+}

@@ -1,0 +1,30 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2016-06-na-5-1",
+  "kind": "mapping",
+  "tags": ["mapping-arrows"],
+  "canvas": {"width": 45.51, "height": 40.85, "origin": [0.0, 0.0], "unit": 1.0},
+  "objects": [
+    {"type": "ellipse", "center": [9.2042, -22.6054], "line": "main", "a": 8.6696, "b": 17.6457, "angles": [104.0, 436.0]},
+    {"type": "ellipse", "center": [36.2118, -22.6055], "line": "main", "a": 8.6688, "b": 17.6498, "angles": [104.0, 436.0]},
+    {"type": "segment", "from": [14.0171, -5.2414], "to": [31.3109, -5.2491], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [11.0024, -10.906], "to": [34.4799, -27.3272], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [10.9933, -19.3045], "to": [34.6344, -35.8603], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [11.0242, -27.4245], "to": [34.6632, -10.8658], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [11.0324, -35.8249], "to": [34.6722, -19.2673], "line": "thin", "arrow": "end"},
+    {"type": "label", "text": "X", "at": [9.233, -5.0322], "offset": [0, 0]},
+    {"type": "label", "text": "X", "at": [36.108, -5.0322], "offset": [0, 0]},
+    {"type": "label", "text": "f", "at": [22.6071, -2.8967], "offset": [0, 0]},
+    {"type": "label", "text": "1", "at": [9.2753, -10.6565], "offset": [0, 0]},
+    {"type": "label", "text": "2", "at": [9.233, -19.0084], "offset": [0, 0]},
+    {"type": "label", "text": "3", "at": [9.2753, -27.4448], "offset": [0, 0]},
+    {"type": "label", "text": "4", "at": [9.2753, -35.86], "offset": [0, 0]},
+    {"type": "label", "text": "1", "at": [36.1502, -10.6565], "offset": [0, 0]},
+    {"type": "label", "text": "2", "at": [36.108, -19.0084], "offset": [0, 0]},
+    {"type": "label", "text": "3", "at": [36.1502, -27.4448], "offset": [0, 0]},
+    {"type": "label", "text": "4", "at": [36.1502, -35.86], "offset": [0, 0]}
+  ],
+  "size": {"variant": "small"},
+  "label_nudge": {"#8": [0.0, -0.085], "#9": [0.0, -0.085], "#12": [0.0, -0.085], "#13": [0.0, -0.085], "#16": [0.0, -0.085], "#17": [0.0, -0.085]}
+}

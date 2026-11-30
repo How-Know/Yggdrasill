@@ -1,0 +1,33 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2021-06-geometry-27-1",
+  "kind": "graph",
+  "tags": ["conic-with-foci", "area-between", "hyperbola"],
+  "canvas": {"width": 81.78, "height": 63.47, "origin": [40.4655, 30.3183], "unit": 1.0},
+  "objects": [
+    {"type": "segment", "from": [-39.6166, -0.0262], "to": [40.1826, -0.0263], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [0.0629, -32.8684], "to": [0.055, 27.7681], "line": "thin", "arrow": "end"},
+    {"type": "parametric", "x": "(0.0229)+(-20.9176)*sqrt(1+((t-(-0.0208))/(15.2224))^2)", "y": "t", "t": [-22.3845, 22.1012]},
+    {"type": "parametric", "x": "(0.0229)+(20.9176)*sqrt(1+((t-(-0.0208))/(15.2224))^2)", "y": "t", "t": [-22.3845, 22.1012]},
+    {"type": "point", "id": "O", "at": [0.0702, -0.041]},
+    {"type": "point", "id": "Q", "at": [18.1741, -0.041]},
+    {"type": "point", "id": "S", "at": [24.1245, -0.041]},
+    {"type": "point", "id": "R", "at": [0.0702, -26.0686]},
+    {"type": "point", "id": "P", "at": [24.1245, 8.5304]},
+    {"type": "point", "id": "L", "at": [-3.1534, -30.755]},
+    {"type": "point", "id": "U", "at": [34.9537, 24.2968]},
+    {"type": "fill", "path": ["O", "Q", "R"], "shade": 0.835},
+    {"type": "fill", "path": ["R", "P", "S"], "shade": 0.69},
+    {"type": "segment", "from": "L", "to": "U", "width": 0.2527},
+    {"type": "polyline", "points": ["R", "S", "P"], "width": 0.1438},
+    {"type": "label", "text": "y", "at": [-1.8801, 26.5549], "offset": [0.0, -0.085]},
+    {"type": "label", "text": "x", "at": [39.1579, -2.0722], "offset": [0.085, -0.085]},
+    {"type": "label", "text": "\\mathrm{O}", "at": [-2.0704, -2.4527], "offset": [0.0, 0.0]},
+    {"type": "label", "text": "\\mathrm{P}", "at": [23.2163, 10.6768], "offset": [0.085, 0.0]},
+    {"type": "label", "text": "\\mathrm{Q}", "at": [16.4506, 2.6215], "offset": [0.0, -0.169]},
+    {"type": "label", "text": "\\mathrm{R}", "at": [2.1159, -27.8027], "offset": [0.0, -0.085]},
+    {"type": "label", "text": "\\mathrm{S}", "at": [24.1359, -0.0134], "offset": [1.0894, -2.5243]}
+  ],
+  "size": {"variant": "large"}
+}

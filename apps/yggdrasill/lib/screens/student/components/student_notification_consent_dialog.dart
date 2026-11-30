@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../../models/student.dart';
 import '../../../models/education_level.dart';
 import '../../../models/student_payment_info.dart';
 import '../../../services/data_manager.dart';
 import '../../../services/tenant_service.dart';
 import '../../../widgets/dialog_tokens.dart';
+import '../../../widgets/utility_glass_dialog_shell.dart';
 
 /// 학생 알림 동의 다이얼로그. 전체 학생 리스트를 학년별로 표시하고,
 /// 연락처 여부(본인/부모) + 알림 동의 체크박스를 노출한다.
@@ -27,6 +27,7 @@ class _StudentNotificationConsentDialogState
   final Set<String> _agreedStudentIds = {};
   final Set<String> _latenessAgreedStudentIds = {};
   final Set<String> _todoSheetAgreedStudentIds = {};
+  final Set<String> _studentSheetAgreedStudentIds = {};
   final List<DateTime> _pauseDates = [];
   String? _expandedGradeKey;
   bool _initialized = false;
@@ -255,7 +256,15 @@ class _StudentNotificationConsentDialogState
       if (s.basicInfo.todoSheetAlimtalkConsent) {
         _todoSheetAgreedStudentIds.add(s.student.id);
       }
+      if (s.basicInfo.studentSheetAlimtalkConsent && _hasOwnPhone(s)) {
+        _studentSheetAgreedStudentIds.add(s.student.id);
+      }
     }
+  }
+
+  bool _hasOwnPhone(StudentWithInfo info) {
+    return (info.student.phoneNumber ?? '').trim().isNotEmpty ||
+        (info.basicInfo.phoneNumber ?? '').trim().isNotEmpty;
   }
 
   Future<void> _toggleConsent(StudentWithInfo info, bool value) async {
@@ -357,6 +366,33 @@ class _StudentNotificationConsentDialogState
     }
   }
 
+  Future<void> _toggleStudentSheetConsent(
+      StudentWithInfo info, bool value) async {
+    if (!_hasOwnPhone(info)) return;
+    setState(() {
+      if (value) {
+        _studentSheetAgreedStudentIds.add(info.student.id);
+      } else {
+        _studentSheetAgreedStudentIds.remove(info.student.id);
+      }
+    });
+    final updated =
+        info.basicInfo.copyWith(studentSheetAlimtalkConsent: value);
+    try {
+      await DataManager.instance
+          .updateStudentBasicInfo(info.student.id, updated);
+    } catch (_) {
+      setState(() {
+        if (value) {
+          _studentSheetAgreedStudentIds.remove(info.student.id);
+        } else {
+          _studentSheetAgreedStudentIds.add(info.student.id);
+        }
+      });
+      _showSnack('학생 알림장 동의 저장에 실패했습니다.');
+    }
+  }
+
   Future<void> _toggleGradeAll(
       List<StudentWithInfo> students, bool value) async {
     setState(() {
@@ -402,143 +438,115 @@ class _StudentNotificationConsentDialogState
 
   @override
   Widget build(BuildContext context) {
-    final maxListHeight = MediaQuery.of(context).size.height * 0.8;
-    return Theme(
-      data: Theme.of(context).copyWith(
-        splashFactory: NoSplash.splashFactory,
-        highlightColor: Colors.transparent,
-      ),
-      child: Dialog(
-        backgroundColor: kDlgBg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-                child: Row(
-                  children: [
-                    const Icon(Symbols.notifications,
-                        color: Colors.white70, size: 28),
-                    const SizedBox(width: 12),
-                    const Text(
-                      '알림 동의',
-                      style: TextStyle(
-                        color: Color(0xFFEAF2F2),
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
+    final dlg = YggDialogColors.of(context);
+    final media = MediaQuery.sizeOf(context);
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
+      child: SizedBox(
+        width: 760,
+        height: media.height * 0.78,
+        child: UtilityGlassDialogShell(
+      title: '알림 동의',
+      icon: Symbols.notifications,
+      maxWidth: 760,
+      maxHeight: media.height * 0.78,
+      child: Column(
+        children: [
+          _buildPauseDateSection(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              '학생 칸은 본인 연락처가 있는 학생만 켤 수 있습니다.',
+              style: TextStyle(
+                color: dlg.hint,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
               ),
-              const Divider(height: 1, color: Color(0xFF223131)),
-              _buildPauseDateSection(),
-              const Divider(height: 1, color: Color(0xFF223131)),
-              ValueListenableBuilder<List<StudentWithInfo>>(
-                valueListenable: DataManager.instance.studentsNotifier,
-                builder: (context, students, _) {
-                  _initFromStudents(students);
-                  final grouped = _groupStudentsByGrade(students);
-                  if (grouped.isEmpty) {
-                    return const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(
-                        child: Text(
-                          '등록된 학생이 없습니다.',
-                          style: TextStyle(
-                            color: Color(0xFF9FB3B3),
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    );
-                  }
-                  final scale = 1.0;
-                  final entries = grouped.entries.toList();
-                  return ConstrainedBox(
-                    constraints:
-                        BoxConstraints(maxHeight: maxListHeight * 0.72),
-                    child: SingleChildScrollView(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (final entry in entries)
-                              _buildGradeSection(
-                                entry.key,
-                                entry.value,
-                                scale: scale,
-                              ),
-                          ],
-                        ),
+            ),
+          ),
+          Expanded(
+            child: ValueListenableBuilder<List<StudentWithInfo>>(
+              valueListenable: DataManager.instance.studentsNotifier,
+              builder: (context, students, _) {
+                _initFromStudents(students);
+                final grouped = _groupStudentsByGrade(students);
+                if (grouped.isEmpty) {
+                  return Center(
+                    child: Text(
+                      '등록된 학생이 없습니다.',
+                      style: TextStyle(
+                        color: dlg.textSub,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   );
-                },
-              ),
-              const Divider(height: 1, color: Color(0xFF223131)),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    style: TextButton.styleFrom(
-                      foregroundColor: Colors.white70,
-                      overlayColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                    child: const Text('닫기'),
-                  ),
-                ),
-              ),
-            ],
+                }
+                final entries = grouped.entries.toList();
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                  children: [
+                    for (final entry in entries)
+                      _buildGradeSection(entry.key, entry.value),
+                  ],
+                );
+              },
+            ),
           ),
+        ],
+      ),
         ),
       ),
     );
   }
 
   Widget _buildPauseDateSection() {
+    final dlg = YggDialogColors.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-      child: Column(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: dlg.cardBg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: dlg.cardBorder),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.event_busy, color: Colors.white70, size: 22),
+              Icon(Icons.event_busy, color: dlg.textSub, size: 18),
               const SizedBox(width: 8),
-              const Text(
-                '알림톡 발송 중지 날짜',
-                style: TextStyle(
-                  color: Color(0xFFEAF2F2),
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
+              Expanded(
+                child: Text(
+                  '발송 중지 날짜',
+                  style: TextStyle(
+                    color: dlg.text,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
-              const Spacer(),
               TextButton.icon(
                 onPressed: _pauseDatesLoading ? null : _addPauseDate,
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('날짜 추가'),
                 style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF8EDBD0),
+                  foregroundColor: kDlgAccent,
                   overlayColor: Colors.transparent,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          const Text(
-            '선택한 날짜에는 등하원/지각/보강 알림톡을 보내지 않고, 지난 날짜 알림은 다음날 발송하지 않습니다.',
+          const SizedBox(height: 4),
+          Text(
+            '고른 날짜에는 등원, 하원, 지각, 보강 알림을 보내지 않습니다.',
             style: TextStyle(
-              color: Color(0xFF9FB3B3),
+              color: dlg.textSub,
               fontSize: 12,
               fontWeight: FontWeight.w500,
             ),
@@ -562,8 +570,8 @@ class _StudentNotificationConsentDialogState
                 Expanded(
                   child: Text(
                     _pauseDatesError!,
-                    style: const TextStyle(
-                      color: Color(0xFFFFA6A6),
+                    style: TextStyle(
+                      color: dlg.text,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -572,7 +580,7 @@ class _StudentNotificationConsentDialogState
                 TextButton(
                   onPressed: _loadPauseDates,
                   style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFF8EDBD0),
+                    foregroundColor: kDlgAccent,
                     overlayColor: Colors.transparent,
                   ),
                   child: const Text('다시 시도'),
@@ -580,10 +588,10 @@ class _StudentNotificationConsentDialogState
               ],
             )
           else if (_pauseDates.isEmpty)
-            const Text(
+            Text(
               '등록된 중지 날짜가 없습니다.',
               style: TextStyle(
-                color: Colors.white54,
+                color: dlg.hint,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -598,26 +606,27 @@ class _StudentNotificationConsentDialogState
                     label: Text(_dateLabel(date)),
                     onDeleted: () => _deletePauseDate(date),
                     deleteIcon: const Icon(Icons.close, size: 16),
-                    backgroundColor: const Color(0xFF132323),
-                    side: const BorderSide(color: Color(0xFF2C4A4A)),
-                    labelStyle: const TextStyle(
-                      color: Color(0xFFEAF2F2),
+                    backgroundColor: dlg.fieldBg,
+                    side: BorderSide(color: dlg.border),
+                    labelStyle: TextStyle(
+                      color: dlg.text,
                       fontWeight: FontWeight.w700,
                     ),
-                    deleteIconColor: Colors.white60,
+                    deleteIconColor: dlg.textSub,
                   ),
               ],
             ),
         ],
+          ),
+        ),
       ),
     );
   }
 
   Widget _buildGradeSection(
     String gradeKey,
-    List<StudentWithInfo> students, {
-    required double scale,
-  }) {
+    List<StudentWithInfo> students,
+  ) {
     final isExpanded = _expandedGradeKey == gradeKey;
     final String levelName = students.isEmpty
         ? gradeKey
@@ -631,6 +640,11 @@ class _StudentNotificationConsentDialogState
     final allTodoSheetAgreed = students.isNotEmpty &&
         students.every(
             (s) => _todoSheetAgreedStudentIds.contains(s.student.id));
+    final withPhone = students.where(_hasOwnPhone).toList();
+    final allStudentSheetAgreed = withPhone.isNotEmpty &&
+        withPhone.every(
+            (s) => _studentSheetAgreedStudentIds.contains(s.student.id));
+    final dlg = YggDialogColors.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
@@ -647,10 +661,10 @@ class _StudentNotificationConsentDialogState
                   children: [
                     Text(
                       gradeLabel,
-                      style: const TextStyle(
-                        color: Color(0xFFEAF2F2),
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
+                      style: TextStyle(
+                        color: dlg.text,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -658,8 +672,8 @@ class _StudentNotificationConsentDialogState
                     Text(
                       '${students.length}명',
                       style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 14 * scale,
+                        color: dlg.textSub,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -687,6 +701,19 @@ class _StudentNotificationConsentDialogState
                         }
                       },
                     ),
+                    const SizedBox(width: 8),
+                    _buildHeaderCheckbox(
+                      label: '학생',
+                      value: allStudentSheetAgreed,
+                      onChanged: withPhone.isEmpty
+                          ? null
+                          : (_) async {
+                              final next = !allStudentSheetAgreed;
+                              for (final student in withPhone) {
+                                await _toggleStudentSheetConsent(student, next);
+                              }
+                            },
+                    ),
                     const SizedBox(width: 6),
                     Icon(
                       isExpanded ? Icons.expand_less : Icons.expand_more,
@@ -699,11 +726,7 @@ class _StudentNotificationConsentDialogState
             ),
           ),
           if (isExpanded) ...[
-            const Divider(
-              height: 1,
-              thickness: 1,
-              color: Color(0xFF223131),
-            ),
+            Divider(height: 1, thickness: 1, color: dlg.divider),
             const SizedBox(height: 6),
             for (final info in students) _buildStudentRow(info),
             const SizedBox(height: 6),
@@ -716,15 +739,16 @@ class _StudentNotificationConsentDialogState
   Widget _buildHeaderCheckbox({
     required String label,
     required bool value,
-    required ValueChanged<bool?> onChanged,
+    required ValueChanged<bool?>? onChanged,
   }) {
+    final dlg = YggDialogColors.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           label,
-          style: const TextStyle(
-            color: Colors.white60,
+          style: TextStyle(
+            color: onChanged == null ? dlg.hint : dlg.textSub,
             fontSize: 11,
             fontWeight: FontWeight.w700,
           ),
@@ -761,6 +785,9 @@ class _StudentNotificationConsentDialogState
     final agreed = _agreedStudentIds.contains(student.id);
     final latenessAgreed = _latenessAgreedStudentIds.contains(student.id);
     final todoSheetAgreed = _todoSheetAgreedStudentIds.contains(student.id);
+    final studentSheetAgreed =
+        _studentSheetAgreedStudentIds.contains(student.id);
+    final dlg = YggDialogColors.of(context);
 
     return SizedBox(
       height: _allStudentsListRowHeight,
@@ -788,17 +815,17 @@ class _StudentNotificationConsentDialogState
                   children: [
                     TextSpan(
                       text: student.name,
-                      style: const TextStyle(
-                        color: Color(0xFFEAF2F2),
-                        fontSize: 19,
-                        fontWeight: FontWeight.w500,
+                      style: TextStyle(
+                        color: dlg.text,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     TextSpan(
                       text: '  $schoolText',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 13,
+                      style: TextStyle(
+                        color: dlg.textSub,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -810,9 +837,9 @@ class _StudentNotificationConsentDialogState
             ),
             const SizedBox(width: 8),
             Text(
-              '연락처 본인 : ${hasSelf ? 'O' : 'X'}, 부모님 : ${hasParent ? 'O' : 'X'}',
-              style: const TextStyle(
-                color: Colors.white54,
+              '본인 ${hasSelf ? '있음' : '없음'} · 부모 ${hasParent ? '있음' : '없음'}',
+              style: TextStyle(
+                color: dlg.hint,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -839,6 +866,15 @@ class _StudentNotificationConsentDialogState
               onChanged: (value) =>
                   _toggleTodoSheetConsent(info, value ?? false),
             ),
+            const SizedBox(width: 6),
+            _buildStudentCheckbox(
+              label: '학생',
+              value: hasSelf && studentSheetAgreed,
+              enabled: hasSelf,
+              onChanged: hasSelf
+                  ? (value) => _toggleStudentSheetConsent(info, value ?? false)
+                  : null,
+            ),
           ],
         ),
       ),
@@ -848,35 +884,40 @@ class _StudentNotificationConsentDialogState
   Widget _buildStudentCheckbox({
     required String label,
     required bool value,
-    required ValueChanged<bool?> onChanged,
+    required ValueChanged<bool?>? onChanged,
+    bool enabled = true,
   }) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            color: Colors.white54,
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
+    final dlg = YggDialogColors.of(context);
+    return Opacity(
+      opacity: enabled ? 1 : 0.38,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: dlg.textSub,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
-        SizedBox(
-          width: 34,
-          height: 30,
-          child: Checkbox(
-            value: value,
-            onChanged: onChanged,
-            activeColor: const Color(0xFF1B6B63),
-            fillColor: WidgetStateProperty.resolveWith((states) {
-              if (states.contains(WidgetState.selected)) {
-                return const Color(0xFF1B6B63);
-              }
-              return Colors.white24;
-            }),
+          SizedBox(
+            width: 34,
+            height: 30,
+            child: Checkbox(
+              value: value,
+              onChanged: enabled ? onChanged : null,
+              activeColor: kDlgAccent,
+              fillColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.selected)) {
+                  return kDlgAccent;
+                }
+                return dlg.border;
+              }),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

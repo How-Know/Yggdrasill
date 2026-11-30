@@ -511,7 +511,7 @@ class TextbookReviewPipeline {
         if (solUrl.isEmpty) solError = _solutionCardErrors[it.cropId] ?? '';
       }
       if (problemUrl.isEmpty && solUrl.isEmpty && solError.isEmpty) return null;
-      final original = problemUrl.isEmpty ? const <String, dynamic>{} : await service.originalImagesJson(scope, it);
+      final original = problemUrl.isEmpty ? const <String, dynamic>{} : await service.originalImagesJson(scope, it, problemUrl: problemUrl);
       final solutionOriginal = solUrl.isEmpty ? const <String, dynamic>{} : await service.solutionOriginalJson(scope, it, answerSolutionUrl: solUrl);
       return {
         'crop_id': it.cropId,

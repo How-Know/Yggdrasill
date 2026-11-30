@@ -1,0 +1,32 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2024-06-geometry-27-1",
+  "kind": "graph",
+  "tags": ["two-conics", "parabola", "ellipse"],
+  "canvas": {"width": 52.28, "height": 79.59, "origin": [0.0, 0.0], "unit": 1.0},
+  "objects": [
+    {"type": "point", "id": "v4", "at": [48.1286, -19.0809]},
+    {"type": "point", "id": "v5", "at": [48.1281, -60.4977]},
+    {"type": "ellipse", "center": [26.1689, -39.788], "line": "main", "a": 21.9887, "b": 20.7635},
+    {"type": "parametric", "x": "(45.5369883516)+(1.33865400199)*t+(0.0168305182702)*t^2", "y": "t", "t": [-78.8794, -0.7106], "line": "main"},
+    {"type": "segment", "from": [4.1969, -0.7106], "to": [4.197, -78.8794], "line": "main"},
+    {"type": "segment", "from": [4.1969, -19.0813], "to": "v4", "line": "main"},
+    {"type": "segment", "from": "v4", "to": "v5", "line": "main"},
+    {"type": "segment", "from": "v5", "to": [4.197, -60.4962], "line": "main"},
+    {"type": "dot", "at": [18.8493, -39.795], "kind": "filled", "size": 0.711},
+    {"type": "dot", "at": [33.7864, -39.795], "kind": "filled", "size": 0.711},
+    {"type": "label", "text": "\\mathrm{A}", "at": [1.988, -17.5927], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{B}", "at": [2.0726, -61.9762], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{C}", "at": "v5", "offset": [2.1851, -1.4996]},
+    {"type": "label", "text": "\\mathrm{D}", "at": "v4", "offset": [2.2057, 1.4671]},
+    {"type": "label", "text": "\\mathrm{P}", "at": [2.1572, -39.9007], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{Q}", "at": [25.1037, -63.0546], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{R}", "at": [50.292, -39.9007], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{S}", "at": [25.1883, -16.62], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{F}'", "at": [16.3597, -42.6375], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{F}", "at": [33.8805, -42.6284], "offset": [0, 0]}
+  ],
+  "size": {"variant": "small"},
+  "label_nudge": {"#11": [0.085, 0.0], "#12": [0.085, 0.0], "#14": [0.085, -0.085], "#15": [0.085, 0.0], "#16": [0.0, -0.169], "#17": [0.085, -0.085], "#18": [0.085, -0.085], "#19": [0.508, 0.338]}
+}

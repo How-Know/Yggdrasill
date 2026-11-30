@@ -1,0 +1,18 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2025-06-probstats-26-1",
+  "kind": "illustration",
+  "tags": ["number-card"],
+  "canvas": {"width": 81.07, "height": 25.61, "origin": [0.0, 25.61], "unit": 1.0},
+  "objects": [
+    {"type": "use", "part": "wave_border_card_shadow", "at": [5.5246, 11.5562], "stretch": [1.0051, 1.0001], "rotate": 16.1892, "with": {"n": 1}},
+    {"type": "use", "part": "wave_border_card_shadow", "at": [17.865, 19.2392], "stretch": [1.0, 1.0], "with": {"n": 2}},
+    {"type": "use", "part": "wave_border_card_shadow", "at": [27.7501, 6.9845], "stretch": [1.0047, 1.0035], "rotate": -13.3392, "with": {"n": 3}},
+    {"type": "use", "part": "wave_border_card_shadow", "at": [39.9847, 12.6992], "stretch": [1.005, 1.0011], "rotate": 19.1955, "with": {"n": 4}},
+    {"type": "use", "part": "wave_border_card_shadow", "at": [52.6637, 19.853], "stretch": [1.0043, 1.0035], "rotate": -2.4896, "with": {"n": 5}},
+    {"type": "use", "part": "wave_border_card_shadow", "at": [61.5116, 6.7094], "stretch": [1.0047, 1.0034], "rotate": -33.5729, "with": {"n": 6}},
+    {"type": "use", "part": "wave_border_card_shadow", "at": [75.3972, 10.9636], "stretch": [1.0055, 1.0001], "rotate": 17.354, "with": {"n": 7}}
+  ],
+  "library": ["csat-illust"]
+}

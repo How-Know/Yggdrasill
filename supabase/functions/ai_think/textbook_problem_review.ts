@@ -90,6 +90,95 @@ export function solutionDetailParts(cropId: string, label: string, raw: unknown)
   return parts;
 }
 
+// Overlapping left/right tiles, in reading order independently for each edition.
+export function formulaPairParts(cropId: string, label: string, original: unknown, card: unknown): AiContentPart[] {
+  if (![original, card].every((tiles) => Array.isArray(tiles) && [2, 4].includes(tiles.length))) return [];
+  const tiles = (name: string, value: unknown) => solutionDetailParts(cropId, name, value).map((part, i) => {
+    if (part.type !== 'text') return part;
+    const n = Math.floor(i / 2);
+    const row = (value as unknown[]).length === 2 ? '' : n < 2 ? '위 ' : '아래 ';
+    return { type: 'text' as const, text: '[' + cropId + ' · ' + label + ' ' + name + ' 확대 · ' + row + (n % 2 ? '오른쪽]' : '왼쪽]') };
+  });
+  const a = tiles('원본', original), b = tiles('학생 카드', card);
+  if (!a.length || !b.length) return [];
+  return [{ type: 'text', text: '아래는 방금 본 두 이미지에서 잘라 확대했습니다. 각 자료에서 같은 식을 독립적으로 읽고 양옆 항과 연산기호의 획을 대조하세요. 줄바꿈과 확대 칸 경계는 서로 다를 수 있습니다. 기호가 다르면 원본·카드 각각에서 읽은 식을 지적에 적으세요.' }, ...a, ...b];
+}
+
+// A row contains measured pairs of horizontal strokes, with an operand strip for each pair.
+export function equalityParts(cropId: string, label: string, raw: unknown): AiContentPart[] {
+  if (!raw || typeof raw !== 'object') return [];
+  const pair = raw as Rec;
+  const parts: AiContentPart[] = [];
+  let length = 0, sheets = 0;
+  for (const [key, name] of [['original', '원본'], ['student', '학생 카드']]) {
+    const s = pair[key] as Rec | undefined;
+    if (!s || typeof s.width !== 'number' || typeof s.height !== 'number' || !Number.isSafeInteger(s.width) ||
+      !Number.isSafeInteger(s.height) || s.width <= 0 || s.height <= 0 ||
+      s.width * s.height > 2500000 || !Array.isArray(s.rows) || s.rows.length > 3) return [];
+    const rows: AiContentPart[] = [];
+    for (const [i, row] of s.rows.entries()) {
+      if (!row || !Array.isArray(row.boxes) || !row.boxes.length || row.boxes.length > 8 ||
+        typeof row.jpeg !== 'string' || row.jpeg.length > 450000 || (length += row.jpeg.length) > 2100000) return [];
+      let lastX = -1;
+      for (const box of row.boxes) {
+        if (!Array.isArray(box) || box.length !== 4 || !box.every(Number.isSafeInteger)) return [];
+        const [l,t,r,b] = box;
+        if (!(l > lastX && l >= 0 && t >= 0 && r > l && b > t && r <= s.width && b <= s.height)) return [];
+        lastX = l;
+      }
+      const url = imageDataUrl(row.jpeg, 'image/jpeg');
+      if (!url) return [];
+      rows.push({ type:'text', text:'[' + cropId + ' · ' + label + ' · ' + name + ' · ' + (i+1) +
+        '번째 측정 줄] 두 평행 획으로 이루어진 후보 ' + row.boxes.length +
+        '개. 원래 줄에서 왼쪽부터 차례로 잘라 아래로 쌓았습니다. 원래 PNG에서 각각의 경계 [왼쪽,위,오른쪽,아래] = ' + JSON.stringify(row.boxes) },
+        { type:'image',url,detail:'high' });
+      sheets++;
+    }
+    if (!rows.length) rows.push({ type:'text',text:'[' + cropId + ' · ' + label + ' · ' + name + '] 측정한 두 획 후보가 없습니다. 전체 이미지에서 직접 확인하세요.' });
+    parts.push(...rows);
+  }
+  if (!sheets) return [];
+  return [{type:'text',text:'두 자료에서 실제 인쇄된 수평 획을 찾아 주변 항과 같이 잘랐습니다. 파란 눈금은 각 확대 줄에서 실측한 두 획의 가로 위치를 가리킵니다. 눈금은 이미지 바깥 여백에 있습니다. 원본과 카드에서 좌우 항이 같은 부분을 짝지어 해당 위치의 두 획을 직접 읽으세요. 그 항 사이에 두 획이 보이면 등호가 있는 식입니다. 다른 위치의 등호 개수만 같거나 다른 것은 이 항 사이에 등호가 있는지 판정할 근거가 되지 않습니다.'}, ...parts];
+}
+
+export function changesFigureLabel(source: unknown, proposal: unknown): boolean {
+  if (typeof source !== 'string' || typeof proposal !== 'string' || !/[☆◎]/u.test(source)) return false;
+  const clean = (s: string) => s.replace(/\\text\s*\{([^{}]*)\}/gu, '$1')
+    .replace(/\\star(?![a-zA-Z])/gu, '⋆').replace(/\\odot(?![a-zA-Z])/gu, '⊙').replace(/[\s$]/gu, '');
+  const a = clean(source), b = clean(proposal);
+  const anchors = (s: string) => s.replace(/⋆/gu, '☆').replace(/⊙/gu, '◎');
+  const before = anchors(a), after = anchors(b);
+  return [['☆', '⋆'], ['◎', '⊙']].some(([label, op]) => {
+    if (before === after) {
+      for (let i = a.indexOf(label); i >= 0; i = a.indexOf(label, i + 1)) {
+        if (b[i] === op) return true;
+      }
+      return false;
+    }
+    if (a.split(label).length <= b.split(label).length || b.split(op).length <= a.split(op).length) return false;
+    for (let i = a.indexOf(label); i >= 0; i = a.indexOf(label, i + 1)) {
+      const left = before.slice(Math.max(0,i-8),i), right = before.slice(i+1,i+9);
+      for (let j = b.indexOf(op); j >= 0; j = b.indexOf(op,j+1)) {
+        if ((left.length >= 4 && after.slice(0,j).endsWith(left)) ||
+          (right.length >= 4 && after.slice(j+1).startsWith(right))) return true;
+      }
+    }
+    return false;
+  });
+}
+
+export function figureComparison(raw: unknown) {
+  if (!Array.isArray(raw) || raw.length > 64) return [];
+  const rows = raw.filter((r) => Array.isArray(r) && r.length === 5 && r.every(Number.isSafeInteger));
+  const valid = (l: number, r: number) => l >= 0 && l < r && r <= 1000;
+  const position = (l: number, r: number) => ({
+    left: l, right: r, center: (l + r) / 2,
+    left_share_of_free_space: l + 1000 > r ? Math.round(1000 * l / (l + 1000 - r)) : null,
+  });
+  return rows.filter(([id,l,r,x,y]) => id > 0 && rows.filter((row) => row[0] === id).length === 1 && valid(l,r) && valid(x,y))
+    .map(([id,l,r,x,y]) => ({ figure_index: id, original: position(l,r), student: position(x,y) }));
+}
+
 export function sameOwnerReviewedIssue(previous: Rec, next: Rec): boolean {
   const receipt = previous.owner_review as Rec | undefined;
   if (!receipt || !next.card_signature || receipt.card_signature !== next.card_signature ||
@@ -932,6 +1021,7 @@ const BLIND_SOLVE_INSTRUCTIONS = `당신은 Yggdrasill 수학 문항 검수 엔�
    - "figure": 도형·그래프 자산이 없거나 잘림(텍스트·LaTeX 문제가 아님).
    - 이상이 없으면 "none".
 4-2. 데이터 수정 제안(proposed_stem, proposed_common_stem, proposed_choices, fix_reason) — issue_kind 가 "data"일 때만:
+   - 원본이 조각을 구분하는 표식으로 ☆·◎를 쓰면 그 글리프를 유지하세요. 수식 안에서 글꼴 처리가 필요하면 \\text{☆}, \\text{◎}를 사용하세요. ⋆·⊙는 모양이 다른 연산자입니다.
    - 화면에 같은 지시문이 두 번 보이면(공통 지시문이 stem_raw 에도 들어 있는 경우) issue_kind 는 "data" 이고, proposed_stem 은 stem_raw 에서 공통 지시문 부분을 뺀 개별 문항 본문만 적으세요.
    - 세트 문항의 공통 발문(common_stem)이 비어 있거나, 지시문 문장이 빠졌거나, 세트 첫 문항의 숫자·식(예: "36", "36=2^2×3^2")이 잘못 들어 있으면 세트 머리 원본 이미지(또는 문항 원본)에서 읽은 원래 공통 지시문 전체를 proposed_common_stem 에 적으세요. 고칠 것이 없거나 세트 문항이 아니면 null.
    - proposed_stem: stem_raw(개별 발문 원문, 공통 지시문 제외)를 최소한으로 고친 전체 본문. 마크업([문단], [박스시작]/[박스끝], [표시작]/[표끝], [공백:n], box{~~}, 수식은 $ 생략 가능)은 엔진 표준 문법을 따르고, $ 를 붙이거나 떼는 것만으로는 제안하지 말며, 수식 안의 한글 라벨은 \\text{(가)} 로 감싸며, 대괄호 빈칸은 [[공백:n]]([ [[공백:n]] ] 금지)으로 적으세요. 원본 이미지가 있으면 그것을 기준으로 맞추세요(빠진 글자는 원본에서 읽어 채우고, 원본에 없는 엉뚱한 숫자·문단은 뺍니다). 고칠 것이 없으면 null.
@@ -1570,6 +1660,8 @@ export async function handleTextbookProblemReview(
     const keepHeld = prev.quality_status === 'held';
 
     const curStemStr = String(it.stem ?? '');
+    if (changesFigureLabel(curStemStr, b.proposed_stem)) b.proposed_stem = null;
+    if (changesFigureLabel(it.common_stem, b.proposed_common_stem)) b.proposed_common_stem = null;
     const sanitizedCurStem = sanitizeProblemMarkup(curStemStr);
     const hasSyntaxFix = sanitizedCurStem !== curStemStr;
     const dataFixable = hasSyntaxFix || isDataFixableSymptom(issueTitle, issueDetail, null, curStemStr, it.common_stem);
@@ -2225,6 +2317,9 @@ export async function handleTextbookProblemRenderCheck(
         ? r.answer_solution_url
         : null,
       cardSignature: typeof r.card_signature === 'string' && /^[0-9a-f]{64}$/.test(r.card_signature) ? r.card_signature : null,
+      formula: { po: r.problem_original_formula, pc: r.problem_card_formula, so: r.solution_original_formula, sc: r.solution_card_formula },
+      equality: { problem:r.problem_equality, solution:r.solution_equality },
+      bounds: figureComparison(r.solution_figure_bounds),
       cardDetails: r.solution_card_details,
       originalDetails: r.solution_original_details,
       solutionKind: r.solution_kind === 'ai' ? 'ai' : 'textbook',
@@ -2246,6 +2341,9 @@ export async function handleTextbookProblemRenderCheck(
       problemUrl: string | null;
       answerSolutionUrl: string | null;
       cardSignature: string | null;
+      formula: { po: unknown; pc: unknown; so: unknown; sc: unknown };
+      equality: { problem:unknown; solution:unknown };
+      bounds: ReturnType<typeof figureComparison>;
       cardDetails: unknown;
       originalDetails: unknown;
       solutionKind: string;
@@ -2351,7 +2449,10 @@ export async function handleTextbookProblemRenderCheck(
       }),
     }),
   }];
+  const evidenceByCrop = new Map<string, { problem_formula_tiles: number; solution_formula_tiles: number; measured_figures: number; problem_equality_sheets: number; solution_equality_sheets: number }>();
   for (const x of aiTargets) {
+    const evidence = { problem_formula_tiles: 0, solution_formula_tiles: 0, measured_figures: 0, problem_equality_sheets: 0, solution_equality_sheets: 0 };
+    evidenceByCrop.set(x.cropId, evidence);
     if (x.problemUrl) {
       parts.push({ type: 'text', text: `[crop_id=${x.cropId} · 문항 카드(V2)]` });
       parts.push({ type: 'image', url: x.problemUrl, detail: 'high' });
@@ -2359,6 +2460,13 @@ export async function handleTextbookProblemRenderCheck(
     if (x.originalUrl) {
       parts.push({ type: 'text', text: `[crop_id=${x.cropId} · 교재 원본 이미지(본문 PDF 문항 영역)]` });
       parts.push({ type: 'image', url: x.originalUrl, detail: 'high' });
+    }
+    if (x.originalUrl && x.problemUrl) {
+      const zoom = formulaPairParts(x.cropId, '문항', x.formula.po, x.formula.pc);
+      evidence.problem_formula_tiles = zoom.filter((p) => p.type === 'image').length;
+      const equal = equalityParts(x.cropId, '문항', x.equality.problem);
+      evidence.problem_equality_sheets = equal.filter((p) => p.type === 'image').length;
+      parts.push(...zoom, ...equal);
     }
     if (x.setHeaderUrl) {
       parts.push({ type: 'text', text: `[crop_id=${x.cropId} · 세트 머리(공통 지시문) 원본 이미지]` });
@@ -2373,6 +2481,15 @@ export async function handleTextbookProblemRenderCheck(
       if (x.solutionOriginalUrl) {
         parts.push({ type: 'text', text: `[crop_id=${x.cropId} · 원본 해설 이미지(해설 PDF 풀이 영역)]` });
         parts.push({ type: 'image', url: x.solutionOriginalUrl, detail: 'high' });
+        const zoom = formulaPairParts(x.cropId, '해설', x.formula.so, x.formula.sc);
+        evidence.solution_formula_tiles = zoom.filter((p) => p.type === 'image').length;
+        const equal = equalityParts(x.cropId, '해설', x.equality.solution);
+        evidence.solution_equality_sheets = equal.filter((p) => p.type === 'image').length;
+        parts.push(...zoom, ...equal);
+        if (x.hasSolutionFigures && x.bounds.length) {
+          evidence.measured_figures = x.bounds.length;
+          parts.push({ type: 'text', text: '[' + x.cropId + '] 아래 독립 그림의 가로 실측값(0~1000). 원본은 PDF 해설 단 전체를 기준으로 잰 그림 경계이고 학생 카드는 조판이 끝난 해설 단 전체에서 잰 경계입니다. 가로 정렬은 짧은 직전 글줄이나 확대본 가장자리가 아니라 이 단을 기준으로 비교하세요. 그림 폭이 달라질 수 있으므로 양쪽의 남는 여백 중 왼쪽 몫도 함께 보세요. 그림 내용·크기·순서 및 어느 문단에 붙었는지는 두 전체 이미지를 대조해 별도로 판정하세요. ' + JSON.stringify(x.bounds) });
+        }
         const details = [...solutionDetailParts(x.cropId, '학생 해설 카드', x.cardDetails),
           ...solutionDetailParts(x.cropId, '원본 해설', x.originalDetails)];
         if (details.length) {
@@ -2407,7 +2524,7 @@ export async function handleTextbookProblemRenderCheck(
       feature: 'textbook_problem_render_check',
       provider: provider.name,
       model,
-      promptVersion: TEXTBOOK_REVIEW_PROMPT_VERSION,
+      promptVersion: 'textbook-render-operand-strips-2026-11-29',
       status: 'ok',
       error: null,
       usage: res.usage,
@@ -2573,6 +2690,7 @@ export async function handleTextbookProblemRenderCheck(
         checked_answer_solution: !!x.answerSolutionUrl,
         ...(cardError ? { answer_solution_error: cardError } : {}),
         ...(x.cardSignature ? { card_signature: x.cardSignature } : {}),
+        ...(evidenceByCrop.has(x.cropId) ? { review_evidence: evidenceByCrop.get(x.cropId) } : {}),
         model,
     };
     const keepReceipt = !renderOk && sameOwnerReviewedIssue(prevRc, checks);

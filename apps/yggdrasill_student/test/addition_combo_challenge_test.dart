@@ -40,7 +40,129 @@ Future<void> submitAnswer(WidgetTester tester, int answer) async {
   await tester.pump(const Duration(milliseconds: 300));
 }
 
+Future<void> swipeToNext(WidgetTester tester) async {
+  final center = tester.getCenter(find.byType(PencilInputPad).first);
+  final first = await tester.startGesture(center, kind: PointerDeviceKind.touch);
+  final second = await tester.startGesture(center + const Offset(0, 32),
+      kind: PointerDeviceKind.touch);
+  await first.moveBy(const Offset(-96, 0));
+  await second.moveBy(const Offset(-96, 0));
+  await first.up();
+  await second.up();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 100));
+}
+
 void main() {
+  testWidgets('두 손가락으로 넘기면 쓴 답을 채점하고 빈 문항만 건너뛴다', (tester) async {
+    await openAssessment(tester, 2);
+    final pad = tester.widget<PencilInputPad>(find.byType(PencilInputPad));
+    pad.onStrokeStart!();
+    pad.onInkCommitted!(true);
+    pad.onRecognized('2');
+    await swipeToNext(tester);
+    expect(find.text('제 2문제'), findsOneWidget);
+    await swipeToNext(tester);
+    expect(find.text('채점 1문항  ·  정답 1문항  ·  건너뜀 1문항'), findsOneWidget);
+  });
+
+  testWidgets('두 손가락으로 넘길 때 나눗셈 두 칸 중 하나만 쓰면 답을 보존한다', (tester) async {
+    final group = HomeworkGroup.fromRow({
+      'group_id': 'div-swipe',
+      'content': jsonEncode({
+        'kind': 'natural_division_assessment_v1',
+        'mode': 'fixed',
+        'stop': 'count',
+        'questionLimit': 1,
+        'items': [{'expr': '29÷4'}],
+      }),
+    });
+    await tester.pumpWidget(MaterialApp(home: AdditionAssessmentPage(group: group)));
+    await tester.pump();
+    final pads = tester.widgetList<PencilInputPad>(find.byType(PencilInputPad));
+    pads.last.onStrokeStart!();
+    pads.last.onInkCommitted!(true);
+    pads.last.onRecognized('1');
+    await swipeToNext(tester);
+    expect(find.text('제 1문제'), findsOneWidget);
+    expect(find.text('몫과 나머지를 모두 입력해 주세요.'), findsOneWidget);
+    pads.first.onStrokeStart!();
+    pads.first.onInkCommitted!(true);
+    pads.first.onRecognized('7');
+    await swipeToNext(tester);
+    expect(find.text('채점 1문항  ·  정답 1문항  ·  건너뜀 0문항'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('몫만 쓴 채 제한 시간이 지나면 하트가 줄어든다', (tester) async {
+    final group = HomeworkGroup.fromRow({'group_id':'div', 'content':jsonEncode({
+      'kind':'natural_division_assessment_v1','mode':'fixed','stop':'count','questionLimit':2,
+      'items':[{'expr':'29÷4'},{'expr':'56÷7'}],
+    })});
+    await tester.pumpWidget(MaterialApp(home: AdditionAssessmentPage(group: group)));
+    await tester.pump();
+    final quotient = tester.widgetList<PencilInputPad>(find.byType(PencilInputPad)).first;
+    quotient.onStrokeStart!();
+    quotient.onInkCommitted!(true);
+    quotient.onRecognized('7');
+    await tester.pump(const Duration(milliseconds: 5500));
+    await tester.pump();
+    expect(find.text('제 2문제'), findsOneWidget);
+    expect(find.byIcon(Icons.favorite_rounded), findsNWidgets(2));
+    await submitAnswer(tester, 8);
+    expect(find.textContaining('재연습 1점 · 시간 초과 1회'), findsOneWidget);
+  });
+  testWidgets('나눗셈은 몫·나머지 칸을 각각 채점하고 다음 문제의 필기를 초기화한다', (tester) async {
+    final group = HomeworkGroup.fromRow({'group_id':'div', 'content':jsonEncode({
+      'kind':'natural_division_assessment_v1','mode':'fixed','stop':'count','questionLimit':3,
+      'items':[{'expr':'29÷4'},{'expr':'31÷4'},{'expr':'56÷7'}],
+    })});
+    await tester.pumpWidget(MaterialApp(home: AdditionAssessmentPage(group: group)));
+    await tester.pump();
+    for (final remainder in ['1','1']) {
+      final pads = tester.widgetList<PencilInputPad>(find.byType(PencilInputPad)).toList();
+      expect(pads.length, 2);
+      expect(find.text('나머지'), findsOneWidget);
+      for (final (pad, value) in [(pads.first, '7'), (pads.last, remainder)]) {
+        pad.onStrokeStart!();
+        pad.onInkCommitted!(true);
+        pad.onRecognized(value);
+      }
+      await tester.pump();
+      await tester.tap(find.text('제출'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    expect(find.byType(PencilInputPad), findsOneWidget);
+    await submitAnswer(tester, 8);
+    expect(find.text('나눗셈 테스트 결과'), findsOneWidget);
+    expect(find.textContaining('채점 3문항  ·  정답 2문항'), findsOneWidget);
+  });
+  testWidgets('뺄셈 과제는 전용 과락선으로 시간을 재고 정답을 채점한다', (tester) async {
+    final group = HomeworkGroup.fromRow({
+      'group_id': 'subtraction',
+      'content': jsonEncode({
+        'kind': 'natural_subtraction_assessment_v1',
+        'mode': 'fixed', 'stop': 'count', 'questionLimit': 2,
+        'items': [
+          {'expr': '52-38', 'answer': '14'},
+          {'expr': '100-1', 'answer': '99'},
+        ],
+      }),
+    });
+    expect(group.additionAssessment!.description, '자연수 뺄셈, 2문항');
+    await tester.pumpWidget(MaterialApp(home: AdditionAssessmentPage(group: group)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 6249));
+    expect(find.text('제 1문제'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump();
+    expect(find.byIcon(Icons.favorite_rounded), findsNWidgets(2));
+    await submitAnswer(tester, 99);
+    expect(find.text('뺄셈 테스트 결과'), findsOneWidget);
+    expect(find.textContaining('채점 1문항  ·  정답 1문항'), findsOneWidget);
+    expect(find.textContaining('재연습 1점 · 시간 초과 1회'), findsOneWidget);
+  });
   testWidgets('두 자리 수 세 항은 10.75초에 하트를 하나 차감한다', (tester) async {
     final group = HomeworkGroup.fromRow({
       'group_id': 'test',

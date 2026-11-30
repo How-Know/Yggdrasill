@@ -1,0 +1,32 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2017-06-ga-26-1",
+  "kind": "graph",
+  "tags": ["circle-and-chords", "points-on-circle"],
+  "canvas": {"width": 69.85, "height": 61.68, "origin": [13.75, 33.5936], "unit": 1.0},
+  "objects": [
+    {"type": "point", "id": "O", "at": [0.1352, -0.0394]},
+    {"type": "point", "id": "A", "at": [21.6755, -0.0394]},
+    {"type": "point", "id": "P", "at": [14.7122, 7.8032]},
+    {"type": "point", "id": "Q", "at": [33.7503, 17.9028]},
+    {"type": "segment", "from": [-13.2, -0.0154], "to": [55.275, -0.0197], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [0.1265, -27.5357], "to": [0.1234, 30.84], "line": "thin", "arrow": "end"},
+    {"type": "circle", "center": "A", "through": "O", "width": 0.2793},
+    {"type": "segment", "from": "O", "to": "Q", "width": 0.1416},
+    {"type": "angle", "at": "O", "from": "A", "to": "Q", "dir": "short", "radius": 5.6625, "width": 0.111},
+    {"type": "dot", "at": [21.6755, -0.0394], "size": 0.6122},
+    {"type": "dot", "at": [14.7122, 7.8032], "size": 0.6122},
+    {"type": "dot", "at": [33.7503, 17.9028], "size": 0.6122},
+    {"type": "path", "path": ["P", {"controls": [[16.485, 12.1259], [19.4606, 14.1813]], "to": [22.6381, 15.8561]}, {"controls": [[25.8156, 17.531], [29.3049, 18.6179]], "to": "Q"}], "line": "dashed", "width": 0.12},
+    {"type": "label", "text": "x", "at": [54.0282, -2.1571], "offset": [0.085, 0.0]},
+    {"type": "label", "text": "y", "at": [-1.6362, 30.1222], "offset": [0.0, 0.0]},
+    {"type": "label", "text": "\\mathrm{O}", "at": [-1.9533, -2.136], "offset": [0.0, 0.0]},
+    {"type": "label", "text": "\\mathrm{A}", "at": [21.6612, -2.7498], "offset": [0.085, 0.0]},
+    {"type": "label", "text": "\\mathrm{P}", "at": [13.5431, 9.7174], "offset": [0.085, 0.0]},
+    {"type": "label", "text": "\\mathrm{Q}", "at": [35.3184, 19.6235], "offset": [0.0, -0.085]},
+    {"type": "label", "text": "\\theta", "at": [8.2155, 2.1821], "offset": [0.0, 0.0]},
+    {"type": "label", "text": "1", "at": [22.632, 16.0665], "offset": [0, 0], "bg": true}
+  ],
+  "size": {"variant": "medium"}
+}

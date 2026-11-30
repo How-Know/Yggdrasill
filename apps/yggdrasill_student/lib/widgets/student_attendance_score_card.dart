@@ -136,15 +136,29 @@ class StudentAttendanceScoreCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
-                      child: Text(
-                        title,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: subText,
-                          height: 1.0,
+                      child: Row(children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: subText,
+                              height: 1.0,
+                            ),
+                          ),
                         ),
-                      ),
+                        if (expanded != null)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 4),
+                            child: Icon(
+                                expanded!
+                                    ? Icons.expand_less
+                                    : Icons.expand_more,
+                                size: 17,
+                                color: subText),
+                          ),
+                      ]),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -165,7 +179,7 @@ class StudentAttendanceScoreCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             subtitle,
-            maxLines: 1,
+            maxLines: expanded == null ? 1 : 2,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodyMedium?.copyWith(
               fontSize: 18,

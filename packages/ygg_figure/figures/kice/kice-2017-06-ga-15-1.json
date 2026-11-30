@@ -1,0 +1,24 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2017-06-ga-15-1",
+  "kind": "illustration",
+  "tags": ["number-card"],
+  "canvas": {"width": 105.83, "height": 9.74, "origin": [0.0, 9.74], "unit": 1.0},
+  "objects": [
+    {"type": "use", "part": "number_card_outline", "at": [4.8854, 4.9122], "with": {"n": 1}},
+    {"type": "use", "part": "number_card_outline", "at": [13.5989, 4.9122], "with": {"n": 1}},
+    {"type": "use", "part": "number_card_outline", "at": [22.3334, 4.9122], "with": {"n": 1}},
+    {"type": "use", "part": "number_card_outline", "at": [31.068, 4.9122], "with": {"n": 2}},
+    {"type": "use", "part": "number_card_outline", "at": [39.7814, 4.9122], "with": {"n": 2}},
+    {"type": "use", "part": "number_card_outline", "at": [48.516, 4.9122], "with": {"n": 2}},
+    {"type": "use", "part": "number_card_outline", "at": [57.2294, 4.9122], "with": {"n": 3}},
+    {"type": "use", "part": "number_card_outline", "at": [65.964, 4.9122], "with": {"n": 3}},
+    {"type": "use", "part": "number_card_outline", "at": [74.6774, 4.9122], "with": {"n": 3}},
+    {"type": "use", "part": "number_card_outline", "at": [83.412, 4.9122], "with": {"n": 4}},
+    {"type": "use", "part": "number_card_outline", "at": [92.1465, 4.9122], "with": {"n": 4}},
+    {"type": "use", "part": "number_card_outline", "at": [100.86, 4.9122], "with": {"n": 4}}
+  ],
+  "library": ["csat-illust"],
+  "parts": {"number_card_outline": {"size": [7.7647, 9.5515], "defaults": {"n": 1}, "objects": [{"type": "shape", "d": "M -3.02235396867691 -4.715754388305759 L 3.02235396867691 -4.715754388305759 C 3.46418196867691 -4.715754388305759 3.8223539686769104 -4.357582388305759 3.8223539686769104 -3.915754388305759 L 3.8223539686769104 3.915754388305759 C 3.8223539686769104 4.357582388305759 3.46418196867691 4.715754388305759 3.02235396867691 4.715754388305759 L -3.02235396867691 4.715754388305759 C -3.46418196867691 4.715754388305759 -3.8223539686769104 4.357582388305759 -3.8223539686769104 3.915754388305759 L -3.8223539686769104 -3.915754388305759 C -3.8223539686769104 -4.357582388305759 -3.46418196867691 -4.715754388305759 -3.02235396867691 -4.715754388305759 Z", "line": "thin", "width": 0.14, "fill": "white"}, {"type": "label", "text": "#{n}", "at": [0.04, 0.04], "size": 17.95}]}}
+}

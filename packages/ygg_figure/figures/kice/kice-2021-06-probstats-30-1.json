@@ -1,0 +1,15 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2021-06-probstats-30-1",
+  "kind": "illustration",
+  "tags": ["pouch", "ball"],
+  "canvas": {"width": 42.08, "height": 43.8, "origin": [0.0, 43.8], "unit": 1.0},
+  "objects": [
+    {"type": "use", "part": "pouch_hanging_cord", "at": [0.6203, 0.57], "stretch": [1.0535, 1.0536]},
+    {"type": "use", "part": "ball_shaded", "at": [14.4833, 18.7714], "stretch": [1.5825, 1.5825], "with": {"n": 3, "pt": 9.0}},
+    {"type": "use", "part": "ball_shaded", "at": [27.5967, 21.1179], "stretch": [1.5825, 1.5825], "with": {"n": 2, "pt": 9.0}},
+    {"type": "use", "part": "ball_shaded", "at": [21.9207, 9.1902], "stretch": [1.5825, 1.5825], "with": {"n": 1, "pt": 9.0}}
+  ],
+  "library": ["csat-illust"]
+}

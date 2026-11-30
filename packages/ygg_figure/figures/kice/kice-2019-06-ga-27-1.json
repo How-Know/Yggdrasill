@@ -1,0 +1,18 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2019-06-ga-27-1",
+  "kind": "illustration",
+  "tags": ["pouch", "ball"],
+  "canvas": {"width": 42.33, "height": 47.24, "origin": [0.0, 47.24], "unit": 1.0},
+  "objects": [
+    {"type": "use", "part": "pouch_ribbon", "at": [1.0267, 1.069], "stretch": [1.2853, 1.2838], "with": {"ribbonGray": 0.898}},
+    {"type": "use", "part": "ball_shaded", "at": [8.2543, 15.817], "stretch": [1.1454, 1.1454], "with": {"n": 1, "pt": 10.5}, "override": {"number": {"offset": [0, 0.22]}}},
+    {"type": "use", "part": "ball_shaded", "at": [16.297, 22.5655], "stretch": [1.1454, 1.1454], "with": {"n": 1, "pt": 10.5}, "override": {"number": {"offset": [0, 0.22]}}},
+    {"type": "use", "part": "ball_shaded", "at": [15.8737, 7.803], "stretch": [1.1454, 1.1454], "with": {"n": 2, "pt": 10.5}, "override": {"number": {"offset": [0, 0.22]}}},
+    {"type": "use", "part": "ball_shaded", "at": [24.3397, 14.1298], "stretch": [1.1454, 1.1454], "with": {"n": 2, "pt": 10.5}, "override": {"number": {"offset": [0, 0.22]}}},
+    {"type": "use", "part": "ball_shaded", "at": [30.0543, 22.5655], "stretch": [1.1454, 1.1454], "with": {"n": 3, "pt": 10.5}, "override": {"number": {"offset": [0, 0.22]}}},
+    {"type": "use", "part": "ball_shaded", "at": [33.229, 10.1229], "stretch": [1.1454, 1.1454], "with": {"n": 3, "pt": 10.5}, "override": {"number": {"offset": [0, 0.22]}}}
+  ],
+  "library": ["csat-illust"]
+}

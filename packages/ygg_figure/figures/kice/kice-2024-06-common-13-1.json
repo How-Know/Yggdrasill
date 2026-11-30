@@ -1,0 +1,31 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2024-06-common-13-1",
+  "kind": "graph",
+  "tags": ["area-between", "polynomial-curve"],
+  "canvas": {"width": 86.36, "height": 78.95, "origin": [31.3716, 58.86], "unit": 1.0},
+  "objects": [
+    {"type": "segment", "from": [-30.6666, -0.0012], "to": [54.2834, -0.0006], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [0.0759, -18.6801], "to": [0.0758, 56.3929], "line": "thin", "arrow": "end", "id": "ystart"},
+    {"type": "function", "expr": "(-0.0630260237319)+(0.506545472541)*x+(0.000121513769698)*x^2+(0.00133941441022)*x^3", "domain": [-17.272, 29.9616], "id": "graph"},
+    {"type": "segment", "from": [-20.8599, 54.8081], "to": [30.265, -13.2548], "line": "main", "id": "baseline"},
+    {"type": "segment", "from": [27.0134, 56.0404], "to": [27.0115, -15.508], "line": "main", "id": "xend"},
+    {"type": "intersect", "id": "leftCurve", "of": ["graph", "ystart"], "near": [0, 0]},
+    {"type": "intersect", "id": "leftLine", "of": ["baseline", "ystart"], "near": [0, 0]},
+    {"type": "intersect", "id": "rightCurve", "of": ["graph", "xend"], "near": [27, 40]},
+    {"type": "intersect", "id": "rightLine", "of": ["baseline", "xend"], "near": [27, 0]},
+    {"type": "intersect", "id": "middle", "of": ["graph", "baseline"], "near": [13, 11]},
+    {"type": "fill", "path": ["leftLine", "leftCurve", {"curve": "graph", "to": "middle"}], "shade": 0.898},
+    {"type": "fill", "path": ["middle", {"curve": "graph", "to": "rightCurve"}, "rightLine"], "shade": 0.898},
+    {"type": "label", "text": "y", "at": [-1.7304, 55.5969], "offset": [0.0, -0.085]},
+    {"type": "label", "text": "x", "at": [53.3146, -2.037], "offset": [0.085, -0.085]},
+    {"type": "label", "text": "\\mathrm{O}", "at": [2.1469, -2.4184], "offset": [0, 0]},
+    {"type": "label", "text": "A", "at": [5.5369, 11.079], "offset": [0.085, -0.085]},
+    {"type": "label", "text": "B", "at": [21.8724, 10.9307], "offset": [0.0, -0.085]},
+    {"type": "label", "text": "x\\!=\\!2", "at": [26.0842, -17.6228], "offset": [0, 0]},
+    {"type": "label", "text": "y\\!=\\!mx\\!+\\!2", "at": [-19.0345, 38.4176], "offset": [0, 0]},
+    {"type": "label", "text": "y\\!=\\!\\frac{1}{4}x^3\\!+\\!\\frac{1}{2}x", "at": [43.0038, 50.4011], "offset": [-1.102, -0.17]}
+  ],
+  "size": {"variant": "large"}
+}

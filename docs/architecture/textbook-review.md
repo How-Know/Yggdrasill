@@ -1314,6 +1314,18 @@ superseded by this screen.
   layout items, asset mapping and crops, figure markers). AI tests use
   `FakeAiProvider` and do not assert model wording.
 
+## Evidence sent with the V2 render check
+
+For short question or solution images containing comparison signs or a reported formula issue, the manager crops overlapping left and right tiles from both the PDF crop and the student PNG. Taller eligible images are divided into two overlapping rows. Each side is enlarged independently so that different line breaks do not determine which expressions are compared. The reviewer receives the full images alongside the tiles. Long solutions retain the vertical reading windows.
+
+For a standalone figure below a solution paragraph, the source reference is the PDF column segment containing that figure. During final XeTeX shipout, the renderer records both ends of the printed figure and of the typeset solution column. The thumbnail carries these measurements in a PNG text chunk. The review request pairs them by figure index and sends the bounds in thousandths of each column width. Grouped, inline and side-by-side figures use visual comparison. The model also checks figure content, paragraph placement and size from the complete images.
+
+When the manager arranges a newly cropped standalone figure, it can retain the left share of the original unoccupied horizontal space in `source_margin_permille`. The renderer distributes the remaining space using this fraction. The review compares the measured printed result with the PDF. The `review_evidence` field records how many formula tiles and measured figures actually reached the model.
+
+For a short equality chain or a reported missing equality sign, the manager measures pairs of horizontal strokes in both rasters. It includes image strips showing the strokes and the adjacent operands. A blue tick in the added margin identifies the measured position. The reviewer uses the operands to match the equation across editions, including when one edition wraps a line. Stroke counts alone do not determine a verdict.
+
+AI proposals for stems and shared stems are checked for changes from the printed shape labels ☆ and ◎ to the operators ⋆ and ⊙. The check compares the symbol in context, including TeX commands and text-font wrappers. Both the review and targeted fix functions check proposed text. The manager also checks earlier AI proposals before staging them.
+
 ## Open questions
 
 - Whether to re-grade already graded student records after an answer

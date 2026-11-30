@@ -1,0 +1,27 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2019-06-ga-18-1",
+  "kind": "graph",
+  "tags": ["sector", "points-on-curve", "points-on-circle"],
+  "canvas": {"width": 62.02, "height": 63.5, "origin": [13.8766, 48.7589], "unit": 1.0},
+  "objects": [
+    {"type": "point", "id": "v7", "at": [-0.0489, 0.027]},
+    {"type": "segment", "from": [-13.027, 0.0297], "to": [47.0106, 0.0344], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [-0.0479, -13.8906], "to": [-0.0523, 46.2076], "line": "thin", "arrow": "end"},
+    {"type": "arc", "center": [-0.0595, 0.0362], "line": "main", "radius": 34.9772, "angles": [0.0, 90.0]},
+    {"type": "segment", "from": [11.6183, 44.5067], "to": [11.6145, -9.3549], "line": "main"},
+    {"type": "segment", "from": "v7", "to": [17.2432, 30.3507], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": "v7", "to": [11.299, -4.8873], "line": "thin", "arrow": "end"},
+    {"type": "label", "text": "x", "at": [46.0084, -1.9987], "offset": [0, 0]},
+    {"type": "label", "text": "y", "at": [-1.7221, 44.9913], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{O}", "at": "v7", "offset": [-2.0148, -2.2536]},
+    {"type": "label", "text": "\\mathrm{A}", "at": [34.9108, -2.1681], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{B}", "at": [-2.0814, 35.0218], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{Q}", "at": [18.9513, 32.3336], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{P}", "at": [13.6878, -5.3219], "offset": [0, 0]},
+    {"type": "label", "text": "x=1", "at": [11.3279, -11.9062], "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"#8": [0.085, 0.0], "#9": [0.0, -0.085], "#11": [0.085, 0.0], "#12": [0.085, 0.0], "#13": [0.0, -0.169], "#14": [0.085, 0.085], "#15": [-0.085, 0.592]}
+}

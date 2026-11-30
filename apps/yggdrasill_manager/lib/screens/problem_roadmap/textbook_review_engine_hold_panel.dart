@@ -175,6 +175,9 @@ class _TextbookReviewEngineHoldPanelState extends State<TextbookReviewEngineHold
           if ((p ?? '').isEmpty && (s ?? '').isEmpty && sErr.isEmpty) continue;
           byAcademy.putIfAbsent(e.scope.academyId, () => []).add({
             'crop_id': e.item.cropId,
+            'card_signature': e.item.renderCardSignature,
+            if ((p ?? '').isNotEmpty) ...await _svc.originalImagesJson(e.scope, e.item, problemUrl: p),
+            if ((s ?? '').isNotEmpty) ...await _svc.solutionOriginalJson(e.scope, e.item, answerSolutionUrl: s),
             if ((p ?? '').isNotEmpty) 'problem_url': p,
             if ((s ?? '').isNotEmpty) 'answer_solution_url': s,
             if (sErr.isNotEmpty) 'answer_solution_error': sErr,

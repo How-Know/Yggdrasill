@@ -24,6 +24,10 @@ import {
   parseReviewImages,
   sameOwnerReviewedIssue,
   solutionDetailParts,
+  figureComparison,
+  formulaPairParts,
+  equalityParts,
+  changesFigureLabel,
   pbQuestionFiguresAreChoicesOnly,
   pbQuestionHasFigures,
   pbQuestionHasImageChoices,
@@ -40,6 +44,44 @@ import {
 } from './textbook_problem_review.ts';
 
 const CROP = '0f6a2c1e-7b3d-4e8f-9a1b-2c3d4e5f6a7b';
+
+Deno.test('조각 표식 치환을 막고 기존 연산자와 글꼴 지정은 보존한다', () => {
+  const text = '조각 중 ○, ☆, ◎가 있다. 단, ◎가 그려진 조각은 같다.';
+  assert(changesFigureLabel(text, text.replace('☆','\\star').replaceAll('◎','\\odot')));
+  assert(changesFigureLabel(text, '조건. ' + text.replace('☆','⋆')));
+  assert(changesFigureLabel('☆, ⋆가 있다.', '⋆, ☆가 있다.'));
+  assert(!changesFigureLabel(text, text.replace('☆','$\\text{☆}$').replaceAll('◎','$\\text{◎}$')));
+  assert(!changesFigureLabel('☆ 모양과 a \\star b', '☆ 모양과 a \\star b = c'));
+  assert(!changesFigureLabel('a \\odot b', 'a \\odot b = c'));
+  assert(!changesFigureLabel('☆가 하나 있다', '전혀 다른 수식 a \\star b'));
+});
+
+Deno.test('항과 획이 있는 실측 확대본은 좌표를 검증하고 한쪽에 빠진 기호도 나타낸다', () => {
+  const side = {width:100,height:50,rows:[{boxes:[[10,10,22,16],[66,11,78,17]],jpeg:'AQID'}]};
+  const empty = {...side,rows:[]};
+  assertEquals(equalityParts(CROP,'해설',{original:side,student:empty}).filter((p)=>p.type==='image').length,1);
+  for (const boxes of [[[90,2,120,6]],[[10,12,20,17],[5,10,13,18]]]) {
+    assertEquals(equalityParts(CROP,'문항',{original:side,student:{...side,rows:[{boxes,jpeg:'AQID'}]}}),[]);
+  }
+});
+
+Deno.test('원본과 학생 확대본을 모두 받은 경우만 두 자료를 짝지어 보낸다', () => {
+  const a = ['AQID', 'BAUG'];
+  const b = ['BwgJ', 'CgsM'];
+  assertEquals(formulaPairParts(CROP, '문항', a, []).length, 0);
+  assertEquals(formulaPairParts(CROP, '문항', a, ['bad:', 'CgsM']).length, 0);
+  const images = formulaPairParts(CROP, '문항', a, b).filter((x) => x.type === 'image');
+  assertEquals(images.map((x) => x.url.split(',')[1]), [...a, ...b]);
+});
+
+Deno.test('같은 원본에 대해 실측된 가운데와 왼쪽 배치를 구분한다', () => {
+  const [center] = figureComparison([[1,128,691,219,781]]);
+  const [fixed] = figureComparison([[1,128,691,128,691]]);
+  assertEquals(center.original.left_share_of_free_space, 293);
+  assertEquals(center.student.left_share_of_free_space, 500);
+  assertEquals(fixed.student, fixed.original);
+  assertEquals(figureComparison([[1,10,200,300,1200],[2,0,900,10,600],[2,0,900,15,620]]), []);
+});
 
 Deno.test('같은 카드·같은 지적만 기존 운영자 판정에 대응한다', () => {
   const current = { card_signature: 'a'.repeat(64), issue_title: '조건', issue_detail: '세 번째 경우',

@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:ygg_arithmetic/ygg_arithmetic.dart' show AdditionAssessmentSettings;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -1565,7 +1566,7 @@ class _ClassContentScreenState extends State<ClassContentScreen>
                                             hw: summary,
                                           );
                                         }
-                                        if (children.isNotEmpty && children.every((child) => (child.content ?? '').contains('natural_addition_assessment_v4'))) {
+                                        if (children.isNotEmpty && children.every((child) => AdditionAssessmentSettings.tryRead(child.content) != null)) {
                                           final open = children.firstWhere(
                                             (child) => child.status != HomeworkStatus.completed,
                                             orElse: () => children.first,
@@ -22197,7 +22198,7 @@ Widget _buildHomeworkChipVisual(
         collapsedRow3,
         if (additionResult != null) ...[
           const SizedBox(height: 8),
-          Text('덧셈 평가', style: secondaryRowStyle.copyWith(fontWeight: FontWeight.w700)),
+          Text('연산 평가', style: secondaryRowStyle.copyWith(fontWeight: FontWeight.w700)),
           Text(additionResult, style: secondaryRowStyle),
         ],
       ],

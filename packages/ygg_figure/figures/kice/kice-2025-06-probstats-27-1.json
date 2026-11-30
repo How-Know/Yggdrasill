@@ -1,0 +1,22 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2025-06-probstats-27-1",
+  "kind": "plane",
+  "tags": ["round-table", "points-on-circle"],
+  "canvas": {"width": 43.18, "height": 41.27, "origin": [0.0, 0.0], "unit": 1.0},
+  "objects": [
+    {"type": "circle", "center": [21.5772, -22.3905], "line": "main", "radius": 12.7608},
+    {"type": "circle", "center": [21.5705, -3.9005], "line": "main", "radius": 3.2876, "id": "seat1"},
+    {"type": "shade", "of": "seat1", "center": [21.5705, -3.9005], "stops": [[0.0, 0.898], [2.4986, 0.898], [2.7287, 0.851], [3.0903, 0.851], [3.2876, 0.84]], "steps": 18},
+    {"type": "circle", "center": [3.9179, -16.6731], "line": "main", "radius": 3.2885, "id": "seat2"},
+    {"type": "shade", "of": "seat2", "center": [3.9179, -16.6731], "stops": [[0.0, 0.898], [2.4993, 0.898], [2.7295, 0.851], [3.0912, 0.851], [3.2885, 0.84]], "steps": 18},
+    {"type": "circle", "center": [39.2159, -16.6728], "line": "main", "radius": 3.2882, "id": "seat3"},
+    {"type": "shade", "of": "seat3", "center": [39.2159, -16.6728], "stops": [[0.0, 0.898], [2.499, 0.898], [2.7292, 0.851], [3.0909, 0.851], [3.2882, 0.84]], "steps": 18},
+    {"type": "circle", "center": [10.6544, -37.34], "line": "main", "radius": 3.2875, "id": "seat4"},
+    {"type": "shade", "of": "seat4", "center": [10.6544, -37.34], "stops": [[0.0, 0.898], [2.4985, 0.898], [2.7286, 0.851], [3.0902, 0.851], [3.2875, 0.84]], "steps": 18},
+    {"type": "circle", "center": [32.4876, -37.3398], "line": "main", "radius": 3.2868, "id": "seat5"},
+    {"type": "shade", "of": "seat5", "center": [32.4876, -37.3398], "stops": [[0.0, 0.898], [2.498, 0.898], [2.728, 0.851], [3.0896, 0.851], [3.2868, 0.84]], "steps": 18}
+  ],
+  "size": {"variant": "small"}
+}

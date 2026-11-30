@@ -11,6 +11,19 @@ const tableStem = (rows) => ['다음 표를 보고 답하시오.', '[문단]', '
 // 머리말이 아닌 본문(표가 찍힌 곳)만 본다.
 const body = (tex) => tex.slice(tex.indexOf('\\begin{document}'));
 
+test('가로 세로로 함께 병합한 합계 칸에는 가운데 가로선이 지나가지 않는다', () => {
+  const tex = body(build(tableStem([
+    '\\begin{tabular}{|c|c|c|}',
+    '대학 & \\multicolumn{2}{c|}{\\multirow{2}{*}{\\text{합계}}} \\\\',
+    'A & \\multicolumn{2}{c|}{} \\\\',
+    '1 & 2 & 3 \\\\',
+    '\\end{tabular}',
+  ])));
+  assert.doesNotMatch(tex, /\\multirow/);
+  assert.match(tex, /\\multicolumn\{2\}\{c\|\}\{\\setbox0[^\n]*합계[^\n]*\\raisebox/);
+  assert.match(tex, /\\\\\n\\cline\{1-1\}\n/);
+});
+
 test('표: 행 끝이 역슬래시 하나로 저장돼 있어도 행을 나눈다', () => {
   assert.equal(normalizeTabularRowEnds('1 & 2 \\\n\\hline\n3 & 4 \\\\\n'), '1 & 2 \\\\\n\\hline\n3 & 4 \\\\\n');
   // 줄 가운데의 명령(\hline 등)과 이미 맞는 행 끝은 그대로 둔다.

@@ -1,0 +1,18 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2020-06-ga-17-1",
+  "kind": "illustration",
+  "tags": ["number-card"],
+  "canvas": {"width": 77.47, "height": 21.17, "origin": [0.0, 21.17], "unit": 1.0},
+  "objects": [
+    {"type": "use", "part": "card_shadow", "at": [5.3432, 6.9254], "stretch": [0.994, 0.9959], "rotate": 20.2249, "with": {"n": 1, "pt": 16.8}},
+    {"type": "use", "part": "card_shadow", "at": [16.0203, 15.284], "stretch": [0.9941, 0.9958], "rotate": -17.5433, "with": {"n": 2, "pt": 16.8}},
+    {"type": "use", "part": "card_shadow", "at": [26.7441, 7.1749], "stretch": [0.9932, 0.9951], "rotate": 5.4638, "with": {"n": 3, "pt": 16.8}},
+    {"type": "use", "part": "card_shadow", "at": [37.8841, 15.3956], "stretch": [0.9941, 0.9957], "rotate": 18.1038, "with": {"n": 4, "pt": 16.8}},
+    {"type": "use", "part": "card_shadow", "at": [49.1439, 5.9693], "stretch": [0.9938, 0.9955], "rotate": -13.1164, "with": {"n": 5, "pt": 16.8}},
+    {"type": "use", "part": "card_shadow", "at": [61.5024, 13.4034], "stretch": [0.9929, 0.9953], "rotate": -18.435, "with": {"n": 6, "pt": 16.8}},
+    {"type": "use", "part": "card_shadow", "at": [72.521, 5.9519], "stretch": [0.9932, 0.9949], "rotate": 5.4403, "with": {"n": 7, "pt": 16.8}}
+  ],
+  "library": ["csat-illust"]
+}

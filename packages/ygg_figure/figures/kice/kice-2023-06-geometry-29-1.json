@@ -1,0 +1,32 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2023-06-geometry-29-1",
+  "kind": "graph",
+  "tags": ["two-conics", "conic-focus-triangle", "hyperbola"],
+  "canvas": {"width": 80.43, "height": 63.5, "origin": [36.5333, 50.1763], "unit": 1.0},
+  "objects": [
+    {"type": "point", "id": "v6", "at": [-7.8226, 28.8619]},
+    {"type": "point", "id": "v7", "at": [26.4406, 0.0663]},
+    {"type": "segment", "from": [-35.9669, 0.0546], "to": [43.047, 0.0577], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [0.0784, -12.7567], "to": [0.0783, 47.625], "line": "thin", "arrow": "end"},
+    {"type": "shape", "d": "M -22.6091 46.1335 C -15.9799 27.6399 -6.9743 7.8566 -11.8906 -12.5299", "line": "main"},
+    {"type": "shape", "d": "M -10.73 46.2383 C -7.4369 26.944 -3.6773 7.2188 -5.8285 -12.4696", "line": "main"},
+    {"type": "shape", "d": "M 10.8802 46.2201 C 7.5784 26.9124 3.8366 7.2399 5.9806 -12.4882", "line": "main"},
+    {"type": "shape", "d": "M 22.7743 46.1669 C 16.1674 27.7265 7.1217 7.8669 12.0425 -12.5333", "line": "main"},
+    {"type": "segment", "from": [-26.3142, 0.055], "to": "v6", "line": "main"},
+    {"type": "segment", "from": "v6", "to": "v7", "line": "main"},
+    {"type": "segment", "from": "v7", "to": [-13.578, 19.896], "line": "main"},
+    {"type": "label", "text": "x", "at": [42.244, -2.2811], "offset": [0, 0]},
+    {"type": "label", "text": "y", "at": [-1.6366, 46.6156], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{O}", "at": [-1.912, -2.1751], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{F}'", "at": [-26.0548, -2.2679], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{F}", "at": "v7", "offset": [0.2725, -2.4746]},
+    {"type": "label", "text": "\\mathrm{P}", "at": "v6", "offset": [-2.0561, 0.3103]},
+    {"type": "label", "text": "\\mathrm{Q}", "at": [-16.1928, 20.5458], "offset": [0, 0]},
+    {"type": "label", "text": "C_1", "at": [-12.1778, 43.3728], "offset": [0, 0]},
+    {"type": "label", "text": "C_2", "at": [-24.0724, 43.3728], "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"#12": [0.085, 0.0], "#13": [0.0, -0.085], "#15": [0.339, 0.085], "#17": [0.085, 0.0], "#18": [0.0, -0.17], "#19": [-0.17, -0.509], "#20": [0.085, -0.424]}
+}

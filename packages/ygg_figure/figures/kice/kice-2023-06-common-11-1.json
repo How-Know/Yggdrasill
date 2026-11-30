@@ -1,0 +1,25 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2023-06-common-11-1",
+  "kind": "graph",
+  "tags": ["curve-and-line", "polynomial-curve"],
+  "canvas": {"width": 90.38, "height": 65.41, "origin": [33.1187, 48.67], "unit": 1.0},
+  "objects": [
+    {"type": "segment", "from": [-32.4997, 0.0024], "to": [51.6899, -0.0021], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [0.1358, -16.12], "to": [0.1415, 46.19], "line": "thin", "arrow": "end"},
+    {"type": "function", "expr": "(0.000628428808339)+(-0.0228798473425)*x+(0.0807367358887)*x^2", "domain": [-23.5236, 23.5236], "line": "main"},
+    {"type": "segment", "from": [-22.9209, -16.0965], "to": [49.8407, 34.7087], "line": "main"},
+    {"type": "segment", "from": [-2.6627, -16.2069], "to": [40.8277, 44.533], "line": "main"},
+    {"type": "label", "text": "y", "at": [-1.5726, 45.1114], "offset": [0, 0]},
+    {"type": "label", "text": "x", "at": [50.5241, -2.2727], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{O}", "at": [2.2198, -2.1668], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{P}", "at": [7.5163, 7.8523], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{Q}", "at": [19.211, 10.373], "offset": [0, 0]},
+    {"type": "label", "text": "y=x^2", "at": [28.4759, 42.78], "offset": [0, 0]},
+    {"type": "label", "text": "y=2tx-1", "at": [48.2852, 42.78], "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"#6": [0.0, -0.085], "#7": [0.085, 0.0], "#8": [0.0, -0.085], "#9": [0.085, 0.0], "#10": [0.0, -0.169], "#12": [-1.4096, 2.4288], "#11": [0.4, -0.2]},
+  "snap_skip": ["#12", "#11"]
+}

@@ -1,0 +1,19 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2024-06-probstats-28-1",
+  "kind": "illustration",
+  "tags": ["coin"],
+  "canvas": {"width": 71.76, "height": 20.32, "origin": [0.0, 20.32], "unit": 1.0},
+  "objects": [
+    {"type": "use", "part": "coin500_front", "at": [7.3367, 12.9271], "stretch": [0.9991, 1.0031]},
+    {"type": "label", "tex": "\\textsf{앞면}", "at": [7.3242, 2.478], "size": 10.5},
+    {"type": "use", "part": "coin500_front", "at": [26.3599, 12.9273], "stretch": [0.9992, 1.003]},
+    {"type": "label", "tex": "\\textsf{앞면}", "at": [26.3332, 2.478], "size": 10.5},
+    {"type": "use", "part": "coin500_front", "at": [45.3841, 12.9272], "stretch": [0.9993, 1.0029]},
+    {"type": "label", "tex": "\\textsf{앞면}", "at": [45.3422, 2.478], "size": 10.5},
+    {"type": "use", "part": "coin500_back", "at": [64.44, 12.951], "stretch": [0.9994, 1.0037]},
+    {"type": "label", "tex": "\\textsf{뒷면}", "at": [64.3723, 2.478], "size": 10.5}
+  ],
+  "library": ["csat-illust"]
+}

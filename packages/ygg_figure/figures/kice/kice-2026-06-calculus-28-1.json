@@ -1,0 +1,23 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2026-06-calculus-28-1",
+  "kind": "graph",
+  "tags": ["exp-log-curve", "points-on-curve"],
+  "canvas": {"width": 73.45, "height": 77.85, "origin": [27.9317, 64.9908], "unit": 1.0},
+  "objects": [
+    {"type": "segment", "from": [-27.5869, 0.1468], "to": [45.1735, 0.1512], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [0.184, -12.1641], "to": [0.1962, 63.6007], "line": "thin", "arrow": "end"},
+    {"type": "function", "expr": "yOrigin+yScale*exp(2*(x-xOrigin)/xScale)", "domain": [-26.1599, 38.1089]},
+    {"type": "function", "expr": "yOrigin+yScale*(exp(2*(x-xOrigin)/xScale)-exp(-(x-xOrigin)/xScale)+1)", "domain": [-26.1599, 32.4713]},
+    {"type": "label", "text": "y", "at": [-1.4821, 61.7134], "offset": [0, 0]},
+    {"type": "label", "text": "x", "at": [43.7846, -1.835], "offset": [0, 0]},
+    {"type": "label", "text": "\\mathrm{O}", "at": [-1.5878, -2.133], "offset": [0, 0]},
+    {"type": "label", "text": "y\\!=\\!e^{2x}\\!-\\!e^{-x}\\!+\\!1", "at": [13.4486, 51.4366], "offset": [0, 0]},
+    {"type": "label", "text": "y\\!=\\!e^{2x}", "at": [40.6906, 51.4366], "offset": [0, 0], "size": 9.9}
+  ],
+  "size": {"variant": "medium"},
+  "params": {"yOrigin": -7.9363, "yScale": 26.9722, "xOrigin": 0.1947, "xScale": 80.3833},
+  "label_nudge": {"#6": [0.085, 0.0], "#9": [-0.53, -0.52], "#8": [0.07, 1.35]},
+  "snap_skip": ["#8", "#9"]
+}

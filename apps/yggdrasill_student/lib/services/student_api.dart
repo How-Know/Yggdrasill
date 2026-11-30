@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:ygg_arithmetic/ygg_arithmetic.dart' show AdditionAssessmentSettings;
+import 'package:ygg_arithmetic/ygg_arithmetic.dart' show AdditionAssessmentSettings, ArithmeticOp, TrainingOperation;
 
 import 'app_config.dart';
 import 'addition_profile.dart';
@@ -1556,8 +1556,8 @@ class StudentApi {
   final additionHistoryRevision = ValueNotifier<int>(0);
 
   Future<void> saveAdditionResult(
-      String item, String run, Map<String, dynamic> result) async {
-    await _client.rpc('student_save_addition_result_v1', params: {
+      String item, String run, Map<String, dynamic> result, {ArithmeticOp operation = ArithmeticOp.add}) async {
+    await _client.rpc(operation.isProduct ? 'student_save_product_result_v1' : operation == ArithmeticOp.sub ? 'student_save_subtraction_result_v1' : 'student_save_addition_result_v1', params: {
       'p_item': item,
       'p_run': run,
       'p_result': result,
@@ -1565,18 +1565,19 @@ class StudentApi {
     additionHistoryRevision.value++;
   }
 
-  Future<AdditionProfile> additionProfile() async {
+  Future<AdditionProfile> additionProfile({ArithmeticOp operation = ArithmeticOp.add}) async {
     final id = await identity();
     if (id == null) throw StateError('학생 정보를 찾지 못했습니다.');
-    final rows = await _client
-        .from('addition_assessment_runs')
+    var query = _client
+        .from(operation.isProduct ? 'product_assessment_runs' : operation == ArithmeticOp.sub ? 'subtraction_assessment_runs' : 'addition_assessment_runs')
         .select('finished_at,result')
         .eq('academy_id', id.academyId)
-        .eq('student_id', id.studentId)
-        .order('finished_at', ascending: false)
+        .eq('student_id', id.studentId);
+    if (operation.isProduct) query = query.eq('operation', operation.name);
+    final rows = await query.order('finished_at', ascending: false)
         .order('run_key')
         .limit(20);
-    return AdditionProfile(rows.map(AdditionProfileRun.fromRow).toList());
+    return AdditionProfile(rows.map((row) => AdditionProfileRun.fromRow(row, operation: operation)).toList(), operation: operation);
   }
 
   SupabaseClient get _client => Supabase.instance.client;

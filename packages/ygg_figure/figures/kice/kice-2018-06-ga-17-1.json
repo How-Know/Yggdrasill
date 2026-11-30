@@ -1,0 +1,31 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "kice-2018-06-ga-17-1",
+  "kind": "graph",
+  "tags": ["conic-with-circle", "ellipse", "conic-focus-triangle"],
+  "canvas": {"width": 77.68, "height": 88.9, "origin": [37.651, 61.5156], "unit": 1.0},
+  "objects": [
+    {"type": "segment", "from": [-37.2547, -0.1212], "to": [39.6327, -0.111], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": [0.1065, -26.9875], "to": [0.1012, 59.5312], "line": "thin", "arrow": "end"},
+    {"type": "circle", "center": [0.0673, 20.2117], "line": "main", "radius": 23.0375},
+    {"type": "ellipse", "center": [0.0647, -0.1438], "line": "main", "a": 23.0798, "b": 20.3081},
+    {"type": "segment", "from": [-7.81, 58.0065], "to": [37.5165, -27.0599], "line": "mid"},
+    {"type": "segment", "from": [-3.6055, 57.9345], "to": [17.6117, -26.757], "line": "mid"},
+    {"type": "segment", "from": [-0.011, 20.2347], "to": [10.8997, 0.1054], "line": "mid"},
+    {"type": "point", "id": "C", "at": [0.1291, 43.2575]},
+    {"type": "point", "id": "A", "at": [23.1764, -0.1899]},
+    {"type": "point", "id": "F", "at": [10.9513, -0.1899]},
+    {"type": "angle", "at": "C", "from": "A", "to": "F", "dir": "short", "radius": 7.0144, "width": 0.1202},
+    {"type": "arc", "through3": [[6.8429, 34.3478], [4.3378, 34.3478], [2.5341, 36.1498]], "from": [6.8429, 34.3478], "to": [2.5341, 36.1498], "dir": "short", "line": "thin", "width": 0.1052, "arrow": "end", "arrow_size": 0.66},
+    {"type": "label", "text": "x", "at": [38.251, -2.1749], "offset": [0.085, 0.0]},
+    {"type": "label", "text": "y", "at": [2.2261, 58.5735], "offset": [0.0, -0.085]},
+    {"type": "label", "text": "\\mathrm{O}", "at": [-1.7955, 2.0796], "offset": [0.0, 0.0]},
+    {"type": "label", "text": "\\mathrm{A}", "at": [25.509, 2.1431], "offset": [0.085, 0.0]},
+    {"type": "label", "text": "\\mathrm{B}", "at": [-1.8378, 22.315], "offset": [0.085, 0.0]},
+    {"type": "label", "text": "\\mathrm{C}", "at": [2.078, 45.4078], "offset": [-0.085, 0.0]},
+    {"type": "label", "text": "\\mathrm{F}", "at": [13.9099, -2.45], "offset": [0.0, 0.0]},
+    {"type": "label", "text": "\\theta", "at": [8.3008, 34.2953], "offset": [0.0, -0.085]}
+  ],
+  "size": {"variant": "medium"}
+}

@@ -10,7 +10,36 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'problem_bank_service.dart';
 import 'textbook_review_image_details.dart';
+import 'textbook_review_relation_details.dart';
 import 'textbook_review_solution_image_service.dart';
+
+/// Older AI proposals can be applied after an app upgrade. Check the affected symbols again before staging.
+bool changesFigureLabel(String source, String? proposed) {
+  if (proposed == null || !RegExp('[☆◎]').hasMatch(source)) return false;
+  String clean(String s) => s.replaceAllMapped(RegExp(r'\\text\s*\{([^{}]*)\}'), (m) => m[1]!)
+      .replaceAll(RegExp(r'\\star(?![a-zA-Z])'), '⋆').replaceAll(RegExp(r'\\odot(?![a-zA-Z])'), '⊙')
+      .replaceAll(RegExp(r'[\s$]'), '');
+  String anchors(String s) => s.replaceAll('⋆', '☆').replaceAll('⊙', '◎');
+  final a = clean(source), b = clean(proposed), before = anchors(a), after = anchors(b);
+  for (final (label, op) in [('☆', '⋆'), ('◎', '⊙')]) {
+    if (before != after && (a.split(label).length <= b.split(label).length || b.split(op).length <= a.split(op).length)) continue;
+    for (var i = a.indexOf(label); i >= 0; i = a.indexOf(label, i + 1)) {
+      if (before == after) {
+        if (b[i] == op) return true;
+        continue;
+      }
+      final left = before.substring((i - 8).clamp(0, i), i);
+      final right = before.substring(i + 1, (i + 9).clamp(i + 1, before.length));
+      for (var j = b.indexOf(op); j >= 0; j = b.indexOf(op, j + 1)) {
+        if ((left.length >= 4 && after.substring(0,j).endsWith(left)) ||
+            (right.length >= 4 && after.substring(j+1).startsWith(right))) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
 
 /// 공통 발문(common_stem)이 개별 발문(stem) 앞머리에 그대로 들어 있으면(공백·[문단] 차이는 무시)
 /// 공통 부분을 뗀 개별 본문을 돌려준다. 중복이 없거나 떼어내면 본문이 비는 경우 null.
@@ -592,6 +621,15 @@ double solutionFigureWidthEm(List<int> pageRegion1k, {double? columnWidth1k}) {
   return (em.clamp(4.0, 20.0) * 2).round() / 2;
 }
 
+/// 글줄 속 그림은 블록 그림의 최소 폭을 적용하기 전에 원본 가로세로 비율로 높이를 구한다.
+double solutionInlineHeightEm(List<int> region, int widthPx, int heightPx, double? columnWidth1k) {
+  if (region.length != 4 || widthPx <= 0 || heightPx <= 0) return 1.6;
+  final narrow = columnWidth1k != null && columnWidth1k > 0 && columnWidth1k < kMockSolutionColumn1k * 0.95;
+  final scale = narrow ? kMockSolutionColumn1k / columnWidth1k : 1.0;
+  final em = (region[3] - region[1]) * scale / kSolutionTextEm1k * heightPx / widthPx;
+  return (em.clamp(1.0, 4.0) * 10).round() / 10;
+}
+
 /// 해설 그림([pageRegion1k], [rawPage] 쪽)이 놓인 해설 조각: 같은 쪽에서 가장 많이 겹치는 조각.
 /// 해설이 같은 쪽의 다음 단으로 이어지면 그 쪽에 조각이 여럿이다.
 TextbookSolutionSegment? solutionSegmentOfFigure(
@@ -646,7 +684,7 @@ double? mockSolutionColumnWidth1k(
     final raw = a['crop_region_1k'];
     final stored = (a['width_em'] as num?)?.toDouble();
     final page = (a['raw_page'] as num?)?.toInt();
-    if (raw is! List || raw.length != 4 || raw.any((x) => x is! num) || stored == null || page == null) {
+    if (a['placement'] == 'inline' || raw is! List || raw.length != 4 || raw.any((x) => x is! num) || stored == null || page == null) {
       out.add(a);
       continue;
     }
@@ -726,12 +764,15 @@ double? mockSolutionColumnWidth1k(
             : placement == 'left'
                 ? 'left'
                 : (align == 'left' || align == 'right' ? align : 'center'),
-        position: placement == 'right'
+        position: placement == 'inline'
+            ? 'inline-text'
+            : placement == 'right'
             ? 'inline-right'
             : placement == 'left'
                 ? 'inline-left'
                 : 'below-stem',
       );
+      if (placement == 'inline') layoutItems.last['heightEm'] = f['height_em'] ?? 1.6;
       final caption = arranged.captions[k];
       if (caption != null) layoutItems.last['caption'] = caption;
     }
@@ -793,6 +834,11 @@ double? mockSolutionColumnWidth1k(
       continue;
     }
     final placement = figures[k]['placement'];
+    if (placement == 'inline') {
+      texts[k] = texts[k].replaceFirst(RegExp(r'\s*\n\s*$'), ' ');
+      texts[k + 1] = next.replaceFirst(RegExp(r'^\s*\n\s*'), ' ');
+      continue;
+    }
     if ((placement == 'right' || placement == 'left') && blank(texts[k]) && !blank(next)) {
       final line = sameLine(next);
       final move = line.trim().isNotEmpty ? line : next;
@@ -803,7 +849,7 @@ double? mockSolutionColumnWidth1k(
   final out = StringBuffer(texts.first);
   for (var k = 0; k < matches.length; k++) {
     out
-      ..write('[문단][그림][문단]')
+      ..write(figures[k]['placement'] == 'inline' ? '[그림]' : '[문단][그림][문단]')
       ..write(texts[k + 1]);
   }
   for (var k = matches.length; k < figures.length; k++) {
@@ -817,7 +863,7 @@ List<List<int>> solutionFigureRows(List<Map<String, dynamic>> figures) {
   final rows = <List<int>>[];
   for (var k = 0; k < figures.length; k++) {
     final row = figures[k]['row'];
-    if (row is! num || figures[k]['placement'] == 'right' || figures[k]['placement'] == 'left') continue;
+    if (row is! num || (figures[k]['placement'] ?? 'below') != 'below') continue;
     final prev = k > 0 ? figures[k - 1]['row'] : null;
     if (rows.isNotEmpty && prev is num && prev == row && rows.last.last == k - 1) {
       rows.last.add(k);
@@ -874,6 +920,28 @@ String solutionFigureAlign(int regionLeft, int regionRight, int figLeft, int fig
           : 'center';
 }
 
+/// [figure index, original left/right, rendered left/right], per mille of each full solution column.
+List<List<int>> solutionFigureComparison(List<Map<String, dynamic>> assets, List<TextbookSolutionSegment> segments,
+    List<List<int>> measured) {
+  final rows = <List<int>>[];
+  for (final bounds in measured) {
+    final matches = assets.where((a) => a['figure_index'] == bounds[0]);
+    if (matches.length != 1) continue;
+    final a = matches.single;
+    if ((a['placement'] ?? 'below') != 'below' || a['row'] != null) continue;
+    final region = a['crop_region_1k'];
+    if (region is! List || region.length != 4 || !region.every((v) => v is int)) continue;
+    final box = region.cast<int>();
+    final segment = solutionSegmentOfFigure(box, (a['raw_page'] as num?)?.toInt(), segments);
+    if (segment == null) continue;
+    final left = segment.region1k[1], right = segment.region1k[3];
+    if (right <= left || box[1] < left || box[3] > right || box[3] <= box[1]) continue;
+    int relative(int x) => (1000 * (x - left) / (right - left)).round();
+    rows.add([bounds[0], relative(box[1]), relative(box[3]), bounds[1], bounds[2]]);
+  }
+  return rows;
+}
+
 /// 해설 그림의 원본 자리에서 정렬(align: left·center·right)과 가로 묶음(row)을 계산한다(AI 없음).
 /// 아래 그림이 해설 영역 안에서 한쪽으로 치우쳐 있으면 그쪽 정렬이다. 같은 쪽에서 세로 범위가 반 이상 겹치는
 /// 이웃 아래 그림은 같은 row 번호를 받는다. 자리를 모르는 그림은 그대로 둔다.
@@ -887,10 +955,10 @@ List<Map<String, dynamic>> arrangeSolutionFigures(
   }
 
   final out = [
-    for (final a in assets) {...a}..remove('align')..remove('row'),
+    for (final a in assets) {...a}..remove('align')..remove('row')..remove('source_margin_permille'),
   ];
   for (final a in out) {
-    if (a['placement'] == 'right' || a['placement'] == 'left') continue;
+    if ((a['placement'] ?? 'below') != 'below') continue;
     final r = box(a['crop_region_1k']);
     final page = (a['raw_page'] as num?)?.toInt();
     if (r == null || page == null) continue;
@@ -901,6 +969,11 @@ List<Map<String, dynamic>> arrangeSolutionFigures(
     final width = seg.region1k[3] - seg.region1k[1];
     if (width <= 0) continue;
     a['align'] = solutionFigureAlign(seg.region1k[1], seg.region1k[3], r[1], r[3]);
+    final left = r[1] - seg.region1k[1];
+    final right = seg.region1k[3] - r[3];
+    if (left >= 0 && right >= 0 && left + right >= width * 0.04) {
+      a['source_margin_permille'] = (1000 * left / (left + right)).round();
+    }
   }
   var row = 0;
   for (var k = 1; k < out.length; k++) {
@@ -927,6 +1000,9 @@ List<Map<String, dynamic>> arrangeSolutionFigures(
     if (minW > 0 && overlapW >= minW * 0.5) continue;
     if (a['row'] is! num) a['row'] = ++row;
     b['row'] = a['row'];
+  }
+  for (final asset in out) {
+    if (asset['row'] != null) asset.remove('source_margin_permille');
   }
   return out;
 }
@@ -1830,9 +1906,18 @@ class TextbookProblemReviewItem {
       !_imagePlaceholderAnswerRe.hasMatch(existingAnswer.trim());
 
   /// 정답+해설 카드 캐시 키 원문(글자·그림 정답·해설 그림이 바뀌면 달라진다)
-  String get answerSolutionCardSource => '$displayAnswer\n$primarySolutionText\n'
-      '${hasAnswerImage ? answerImagePath : ''}\n'
-      '${solutionFigureAssets.map((a) => '${a['path']}:${a['width_em']}:${a['placement'] ?? ''}:${a['align'] ?? ''}:${a['row'] ?? ''}').join(',')}';
+  String get answerSolutionCardSource {
+    final figures = solutionFigureAssets.map((a) {
+      final key = '${a['path']}:${a['width_em']}:${a['placement'] ?? ''}:${a['align'] ?? ''}:${a['row'] ?? ''}';
+      if (a['source_margin_permille'] != null && (a['placement'] ?? 'below') == 'below' && a['row'] == null) {
+        return '$key:margin:${a['source_margin_permille']}';
+      }
+      if (a['placement'] == 'inline') return '$key:${a['height_em'] ?? 1.6}';
+      if (a['side_paragraphs'] != null) return '$key:side:${a['side_paragraphs']}';
+      return key;
+    }).join(',');
+    return '$displayAnswer\n$primarySolutionText\n${hasAnswerImage ? answerImagePath : ''}\n$figures';
+  }
 
   /// 원본 해설에 그림이 있을 수 있는데(그림을 가리키는 문장·[그림] 표시, 또는 렌더 검수가 해설 그림 누락으로 판정)
   /// 아직 해설 PDF 에서 그림을 찾지 않은 문항
@@ -2914,11 +2999,70 @@ class TextbookProblemReviewService {
           ? _cachedBodyRegion(scope, it.setHeaderRawPage!, it.setHeaderRegion1k)
           : Future.value(null);
 
-  /// 렌더 검수·수정 단계에 붙일 원본 이미지 묶음(JSON 필드)
-  Future<Map<String, dynamic>> originalImagesJson(TextbookReviewUnitScope scope, TextbookProblemReviewItem it) async {
+  Future<Uint8List?> _reviewCardBytes(String? url) async {
+    if (url == null || url.isEmpty) return null;
+    final client = http.Client();
+    try {
+      final response = await client.send(http.Request('GET', Uri.parse(url))).timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) return null;
+      final data = BytesBuilder(copy: false);
+      await for (final chunk in response.stream.timeout(const Duration(seconds: 12))) {
+        if (data.length + chunk.length > 8000000) return null;
+        data.add(chunk);
+      }
+      final card = data.takeBytes();
+      if (card.length < 24 || ByteData.sublistView(card).getUint32(0) != 0x89504e47) return null;
+      return card;
+    } on Exception {
+      return null;
+    } finally {
+      client.close();
+    }
+  }
+
+  static final _detailSymbols = RegExp(r'[=<>≥≤≠]|\\(?:ge|le|ne)[a-z]*\b|등호|기호|수식|부등|조합');
+  static final _equalityChain = RegExp(r'=[^=\n]{1,100}=');
+
+  Future<Map<String,dynamic>> _equalityPair(Uint8List original, Uint8List card, String prefix,
+      String text, TextbookProblemReviewItem it) async {
+    final issue = it.rawRenderChecks['issue_detail']?.toString() ?? '';
+    final title = it.rawRenderChecks['issue_title']?.toString() ?? '';
+    if (issue.isEmpty ? !_equalityChain.hasMatch(text) : !issue.contains('등호')) return const {};
+    if (prefix == 'problem' && title.contains('해설')) return const {};
+    try {
+      final sides = await Future.wait([compute(equalityWitnesses, original), compute(equalityWitnesses, card)]);
+      if (sides.any((s) => s['rows'] is! List) || sides.every((s) => (s['rows'] as List).isEmpty)) return const {};
+      return {'${prefix}_equality': {'original': sides.first, 'student': sides.last}};
+    } on Exception {
+      return const {};
+    }
+  }
+
+  // Both inputs come from the full images used in this call. Never compare by tile number:
+  // the original and the student edition wrap at different places.
+  Future<Map<String, dynamic>> _formulaPair(Uint8List original, Uint8List card, String prefix) async {
+    try {
+      final tiles = await Future.wait([compute(formulaReadingWindows, original), compute(formulaReadingWindows, card)]);
+      if (tiles.any((part) => part.isEmpty)) return const {};
+      return {'${prefix}_original_formula': tiles[0], '${prefix}_card_formula': tiles[1]};
+    } on Exception {
+      return const {};
+    }
+  }
+
+  Future<Map<String, dynamic>> originalImagesJson(TextbookReviewUnitScope scope, TextbookProblemReviewItem it,
+      {String? problemUrl}) async {
     final o = await originalImage(scope, it);
     final h = await setHeaderImage(scope, it);
-    return TextbookReviewChunkImage(original: o, setHeader: h).toJson();
+    final result = TextbookReviewChunkImage(original: o, setHeader: h).toJson();
+    if (o != null && o.heightPx <= 2 * o.widthPx && _detailSymbols.hasMatch(it.stem + (it.rawRenderChecks['issue_detail'] ?? '').toString())) {
+      final card = await _reviewCardBytes(problemUrl);
+      if (card != null) {
+        result.addAll(await _formulaPair(o.bytes, card, 'problem'));
+        result.addAll(await _equalityPair(o.bytes, card, 'problem', it.stem, it));
+      }
+    }
+    return result;
   }
 
   /// 렌더 검수에서 해설 카드가 원본 해설을 빠짐없이 옮겼는지 대조할 원본 해설 이미지(다음 단으로 이어진 부분 포함).
@@ -2938,40 +3082,19 @@ class TextbookProblemReviewService {
       final result = <String, dynamic>{
         'solution_original_image_base64': base64Encode(stack.bytes), 'solution_original_image_mime': 'image/png',
       };
-      if (answerSolutionUrl != null && answerSolutionUrl.isNotEmpty) {
-        // These are additional views of the exact two full images the operator sees.
-        final client = http.Client();
-        try {
-          final response = await client.send(http.Request('GET', Uri.parse(answerSolutionUrl))).timeout(const Duration(seconds: 12));
-          if (response.statusCode == 200) {
-            final bytes = BytesBuilder(copy: false);
-            bool inspectedHeader = false;
-            await for (final chunk in response.stream.timeout(const Duration(seconds: 12))) {
-              bytes.add(chunk);
-              if (bytes.length > 8000000) break;
-              if (!inspectedHeader && bytes.length >= 24) {
-                inspectedHeader = true;
-                final header = ByteData.sublistView(bytes.toBytes());
-                if (header.getUint32(0) != 0x89504e47 ||
-                    (stack.heightPx <= 2 * stack.widthPx && header.getUint32(20) <= 2 * header.getUint32(16))) {
-                  return result;
-                }
-              }
-            }
-            final card = bytes.takeBytes();
-            if (card.length >= 24 && card.length <= 8000000) {
-              final h = ByteData.sublistView(card);
-              if (h.getUint32(20) > 2 * h.getUint32(16) || stack.heightPx > 2 * stack.widthPx) {
-                result['solution_card_details'] = await compute(solutionReadingWindows, card);
-                result['solution_original_details'] = await compute(solutionReadingWindows, stack.bytes);
-              }
-            }
-          }
-        } catch (_) {
-          // Supplementary windows are optional. Always retain the full original.
-        } finally {
-          client.close();
-        }
+      final card = await _reviewCardBytes(answerSolutionUrl);
+      if (card == null) return result;
+      if (it.solutionFigureAssets.isNotEmpty) {
+        final bounds = solutionFigureComparison(it.solutionFigureAssets, it.solutionSegments, renderedFigureBounds(card));
+        if (bounds.isNotEmpty) result['solution_figure_bounds'] = bounds;
+      }
+      final header = ByteData.sublistView(card);
+      if (stack.heightPx > 2 * stack.widthPx || header.getUint32(20) > 2 * header.getUint32(16)) {
+        result['solution_card_details'] = await compute(solutionReadingWindows, card);
+        result['solution_original_details'] = await compute(solutionReadingWindows, stack.bytes);
+      } else if (_detailSymbols.hasMatch(it.primarySolutionText + (it.rawRenderChecks['issue_detail'] ?? '').toString())) {
+        result.addAll(await _formulaPair(stack.bytes, card, 'solution'));
+        result.addAll(await _equalityPair(stack.bytes, card, 'solution', it.primarySolutionText, it));
       }
       return result;
     } catch (_) {
@@ -3461,6 +3584,7 @@ class TextbookProblemReviewService {
               );
               for (var n = 0; n < found.length; n++) {
                 final k = found[n].k;
+                final placement = k < placements.length ? placements[k] : 'below';
                 final located = (part: found[n].part);
                 var pageRegion = tightened[n] ?? found[n].pageRegion;
                 Future<TextbookReviewRenderedRegion?> shoot(List<int> region) => _solutionImages.renderRegion(
@@ -3514,7 +3638,10 @@ class TextbookProblemReviewService {
                       it.solutionSegments,
                     ),
                   ),
-                  'placement': k < placements.length && placements[k] == 'right' ? 'right' : 'below',
+                  'placement': placement == 'inline' || placement == 'right' ? placement : 'below',
+                  if (placement == 'inline')
+                    'height_em': solutionInlineHeightEm(pageRegion, png.widthPx, png.heightPx,
+                        mockSolutionColumnWidth1k(it.scoreOnCard, pageRegion, located.part.rawPage, it.solutionSegments)),
                   'raw_page': located.part.rawPage,
                   'source_kind': it.solutionSourceKind,
                   'crop_region_1k': pageRegion,
@@ -3835,7 +3962,7 @@ class TextbookProblemReviewService {
             'solution_kind': it.primarySolutionKind,
             'is_fill_in_blank': it.isFillInBlank,
             ...solution,
-            ...await originalImagesJson(scope, it),
+            ...await originalImagesJson(scope, it, problemUrl: url),
           };
         }))) {
           if (p != null) payload.add(p);
@@ -3904,7 +4031,10 @@ class TextbookProblemReviewService {
       for (final a in it.solutionFigureAssets)
         {
           ...a,
-          if (a['width_em'] is num) 'width_em': double.parse(((a['width_em'] as num).toDouble() * k).toStringAsFixed(2)),
+          if (a['placement'] == 'inline')
+            'height_em': double.parse((((a['height_em'] as num?)?.toDouble() ?? 1.6) * k).clamp(0.35, 8.0).toStringAsFixed(2))
+          else if (a['width_em'] is num)
+            'width_em': double.parse(((a['width_em'] as num).toDouble() * k).toStringAsFixed(2)),
         },
     ];
     await _db.rpc('textbook_review_set_solution_figures', params: {
@@ -3952,6 +4082,9 @@ class TextbookProblemReviewService {
                 'figure_index': old['figure_index'] ?? index + 1,
                 'width_px': png.widthPx,
                 'height_px': png.heightPx,
+                if (old['placement'] == 'inline')
+                  'height_em': solutionInlineHeightEm(region1k, png.widthPx, png.heightPx,
+                      mockSolutionColumnWidth1k(it.scoreOnCard, region1k, rawPage, it.solutionSegments)),
                 'width_em': solutionFigureWidthEm(
                   region1k,
                   columnWidth1k: mockSolutionColumnWidth1k(it.scoreOnCard, region1k, rawPage, it.solutionSegments),
@@ -4138,6 +4271,9 @@ class TextbookProblemReviewService {
     String? qualityStatus,
   }) async {
     var assets = figureAssets;
+    if (source == 'ai' && (changesFigureLabel(item.stem, stem) || changesFigureLabel(item.commonStem, commonStem))) {
+      throw StateError('AI 수정안이 원문 도형 표식을 다른 연산자로 바꿨습니다. 원본과 본문을 대조해 주세요.');
+    }
     if (figureCrops.isNotEmpty) {
       final added = await cropAndUploadFigures(scope: scope, item: item, crops: figureCrops);
       if (added.isNotEmpty) {

@@ -1090,8 +1090,11 @@ class _Builder {
     final arrow = o['arrow'] as String?;
     final stroke = _stroke(o, 'main');
     final layer = stroke == null || stroke.width >= style.mainLine ? 20 : 10;
-    if (arrow == 'end' || arrow == 'both') b = _arrowHead(b, d, layer, id);
-    if (arrow == 'start' || arrow == 'both') a = _arrowHead(a, d * -1, layer, id);
+    if (arrow != null) {
+      final size = nOr(o['arrow_size'], 1);
+      if (arrow == 'end' || arrow == 'both') b = _arrowHead(b, d, layer, id, size);
+      if (arrow == 'start' || arrow == 'both') a = _arrowHead(a, d * -1, layer, id, size);
+    }
     _draw(o, Path2()..polyline([a, b]), 'main');
   }
 
@@ -1277,6 +1280,12 @@ class _Builder {
               path.lineTo(c + P.polar(r0 + (r1 - r0) * t, a0 + (a1 - a0) * t));
             }
           }
+        } else if (item['controls'] != null) {
+          final controls = item['controls'];
+          if (controls is! List || controls.length != 2) {
+            throw FigureError('베지에 곡선에는 조절점 두 개가 필요합니다', _current);
+          }
+          path.cubicTo(pt(controls[0]), pt(controls[1]), target);
         } else if (item['curve'] != null) {
           final curve = ent(item['curve'], '곡선');
           if (curve is! CurveEnt) throw FigureError('curve 는 곡선이어야 합니다', _current);
