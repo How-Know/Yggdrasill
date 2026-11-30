@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    
+    <radialGradient id="hl" cx="0.28" cy="0.08" r="0.9"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    
+    <mask id="m"><rect width="1024" height="1024" fill="#fff"/><path d="M512 1448 L512 548 L-42.1 -161.2 M512 548 L1066.1 -161.2" stroke="#000" stroke-width="46" stroke-linejoin="miter" fill="none"/></mask>
+    <clipPath id="ct"><path d="M512 548 L-42.1 -161.2 L1066.1 -161.2 Z"/></clipPath>
+    <clipPath id="cl"><path d="M512 548 L-42.1 -161.2 L-400 2000 L512 2000 Z"/></clipPath>
+    <clipPath id="cr"><path d="M512 548 L1066.1 -161.2 L1500 2000 L512 2000 Z"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="228" fill="#111"/>
+  <rect width="1024" height="1024" rx="228" fill="url(#hl)"/>
+  <g mask="url(#m)">
+    <circle cx="512" cy="512" r="300" fill="#fff" clip-path="url(#cl)"/>
+    <circle cx="512" cy="512" r="300" fill="#fff" clip-path="url(#cr)" opacity="0.82"/>
+    <circle cx="512" cy="512" r="300" fill="#fff" clip-path="url(#ct)"/>
+  </g>
+</svg>
