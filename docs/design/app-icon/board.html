@@ -1,12 +1,15 @@
 <html><head><meta charset="utf-8"><style>
 body{margin:0;background:#EAE7DF;font-family:-apple-system,'Segoe UI','Noto Sans KR',sans-serif;color:#2b2a27}
-.wrap{padding:44px 48px;display:grid;grid-template-columns:repeat(3,300px);gap:40px 44px}
-.cap{font-size:15px;margin:14px 0 0;font-weight:600}.d{font-size:13px;color:#77746c;margin:2px 0 0}
-.row{display:flex;gap:12px;align-items:flex-end;margin-top:12px}
-img{filter:drop-shadow(0 6px 14px rgba(40,35,20,.12))}
-</style></head><body><div class="wrap">
-<script>
-const L=[['n1_close','1-a · 점을 살짝 왼쪽으로','윗돌과 점 사이를 좁힘'],['n1_closer','1-b · 조금 더 붙임','거의 맞닿을 만큼'],['n2_buddy','새 A · 친구','게임 캐릭터로 키울 수 있는 얼굴'],['n3_ring','새 B · 고리','분석 차트이자 진행률, 주황은 지금 위치'],['n4_path','새 C · 징검다리','목표까지 이어지는 레벨 길'],['n5_bars','새 D · 자라는 막대','분석 그래프, 가장 높은 곳 위의 점']];
-for (const [f,t,d] of L) document.write(`<div><img src="${f}.svg" width="300">
-<p class="cap">${t}</p><p class="d">${d}</p><div class="row"><img src="${f}_dark.svg" width="88"><img src="${f}.svg" width="48"><img src="${f}.svg" width="32"><img src="${f}.svg" width="20"></div></div>`)
+.wrap{padding:44px 48px;display:flex;flex-direction:column;gap:40px}
+.sys{display:flex;gap:36px;align-items:flex-start}.t{width:250px}.t h3{margin:6px 0 6px;font-size:19px}.t p{margin:0;font-size:13.5px;color:#77746c;line-height:1.5}
+.cap{font-size:14px;margin:10px 0 0;font-weight:600;text-align:center}
+.pair{display:flex;gap:28px}.sm{display:flex;gap:10px;align-items:flex-end;margin-left:8px;align-self:flex-end;padding-bottom:30px}
+img{filter:drop-shadow(0 6px 14px rgba(40,35,20,.14))}
+</style></head><body><div class="wrap"><script>
+const S=[['a','A · 명암으로 구분','선생님은 짙은 초록, 학생은 밝은 크림. 같은 마크, 가장 단정한 한 쌍'],
+['b','B · 색으로 구분','선생님은 초록, 학생은 따뜻한 노랑. 한눈에 가장 잘 구별되고 학생앱이 밝고 활기참'],
+['c','C · 형태로 구분','선생님은 단정한 돌, 학생은 통통한 돌과 큰 점. 게임 확장 때 학생 쪽이 더 친근함']];
+for (const [k,t,d] of S) document.write(`<div class="sys"><div class="t"><h3>${t}</h3><p>${d}</p></div>
+<div class="pair"><div><img src="s_${k}_teacher.svg" width="230"><p class="cap">선생님앱</p></div><div><img src="s_${k}_student.svg" width="230"><p class="cap">학생앱</p></div></div>
+<div class="sm"><img src="s_${k}_teacher.svg" width="56"><img src="s_${k}_student.svg" width="56"><img src="s_${k}_teacher.svg" width="28"><img src="s_${k}_student.svg" width="28"></div></div>`)
 </script></div></body></html>
