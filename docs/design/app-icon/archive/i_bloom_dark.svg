@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<rect width="1024" height="1024" rx="228" fill="#0F3D2C"/>
+<path d="M0 78 C78 112 104 236 34 318 C12 344 -28 338 -44 306 C-86 222 -54 124 0 78Z" transform="translate(512 512) scale(1.1) rotate(-1.8) scale(0.950 0.927)" fill="#F4F1EA"/>
+<path d="M0 78 C78 112 104 236 34 318 C12 344 -28 338 -44 306 C-86 222 -54 124 0 78Z" transform="translate(512 512) scale(1.1) rotate(55.7) scale(0.975 0.996)" fill="#F4F1EA"/>
+<path d="M0 78 C78 112 104 236 34 318 C12 344 -28 338 -44 306 C-86 222 -54 124 0 78Z" transform="translate(512 512) scale(1.1) rotate(115.6) scale(0.918 0.991)" fill="#F4F1EA"/>
+<path d="M0 78 C78 112 104 236 34 318 C12 344 -28 338 -44 306 C-86 222 -54 124 0 78Z" transform="translate(512 512) scale(1.1) rotate(179.3) scale(0.853 0.913)" fill="#F4F1EA"/>
+<path d="M0 78 C78 112 104 236 34 318 C12 344 -28 338 -44 306 C-86 222 -54 124 0 78Z" transform="translate(512 512) scale(1.1) rotate(239.2) scale(0.986 1.049)" fill="#F4F1EA"/>
+<path d="M0 78 C78 112 104 236 34 318 C12 344 -28 338 -44 306 C-86 222 -54 124 0 78Z" transform="translate(512 512) scale(1.1) rotate(297.2) scale(1.085 1.013)" fill="#F4F1EA"/>
+
+</svg>

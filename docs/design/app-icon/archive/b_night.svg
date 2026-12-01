@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#173F33"/><stop offset="1" stop-color="#0A1E18"/></linearGradient>
+    <radialGradient id="hl" cx="0.3" cy="0.12" r="0.8"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.10"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dot" cx="0.38" cy="0.32" r="0.75"><stop offset="0" stop-color="#8EF5C0"/><stop offset="1" stop-color="#2FBF7A"/></radialGradient>
+    <filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="26"/></filter>
+  </defs>
+  <rect width="1024" height="1024" rx="228" fill="url(#bg)"/>
+  <rect width="1024" height="1024" rx="228" fill="url(#hl)"/>
+  <rect x="252" y="300" width="300" height="112" rx="56" fill="#F3F8F5"/>
+  <rect x="252" y="456" width="520" height="112" rx="56" fill="#9FD3BA" opacity="0.85"/>
+  <rect x="252" y="612" width="520" height="112" rx="56" fill="#3F8F6E" opacity="0.75"/>
+  <circle cx="660" cy="356" r="60" fill="#3DDC8F" filter="url(#glow)" opacity="0.55"/>
+  <circle cx="660" cy="356" r="60" fill="url(#dot)"/>
+</svg>

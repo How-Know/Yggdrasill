@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="bg" cx="0.5" cy="0.15" r="1"><stop offset="0" stop-color="#0F3A2E"/><stop offset="0.6" stop-color="#06180F"/><stop offset="1" stop-color="#020806"/></radialGradient>
+    <linearGradient id="ln" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0E7A4C"/><stop offset="0.55" stop-color="#3DDC8F"/><stop offset="1" stop-color="#E4FFF1"/></linearGradient>
+    <radialGradient id="ball" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.25" stop-color="#C9FBE0"/><stop offset="0.7" stop-color="#2DBE79"/><stop offset="1" stop-color="#0B4F33"/></radialGradient>
+    <filter id="glow" x="-0.5" y="-0.5" width="2" height="2"><feGaussianBlur stdDeviation="22"/></filter>
+    <filter id="soft"><feGaussianBlur stdDeviation="6"/></filter>
+  </defs>
+  <rect width="1024" height="1024" rx="228" fill="url(#bg)"/>
+  <g stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="3">
+    <path d="M192 0V1024M352 0V1024M512 0V1024M672 0V1024M832 0V1024M0 192H1024M0 352H1024M0 512H1024M0 672H1024M0 832H1024"/>
+  </g>
+  <path id="c" d="M170 840 C 400 840, 410 512, 512 512 S 624 184, 854 184" fill="none" stroke="#3DDC8F" stroke-width="70" stroke-linecap="round" filter="url(#glow)" opacity="0.7"/>
+  <path d="M170 840 C 400 840, 410 512, 512 512 S 624 184, 854 184" fill="none" stroke="url(#ln)" stroke-width="58" stroke-linecap="round"/>
+    <circle cx="512" cy="512" r="112" fill="#3DDC8F" filter="url(#glow)" opacity="0.5"/>
+  <circle cx="512" cy="512" r="104" fill="url(#ball)"/>
+  <ellipse cx="474" cy="466" rx="38" ry="24" fill="#fff" opacity="0.85" transform="rotate(-30 474 466)"/>
+</svg>
