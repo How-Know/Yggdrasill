@@ -49,6 +49,59 @@ function formatKstTime(d) {
   }).format(d);
 }
 
+const KST_WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+function formatClassEmphasis(iso, classLabel) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return classLabel || '정규수업';
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Seoul',
+    month: 'numeric',
+    day: 'numeric',
+    weekday: 'short',
+    hour: 'numeric',
+    minute: 'numeric',
+    hourCycle: 'h23',
+  }).formatToParts(d);
+  const pick = (type) => parts.find((part) => part.type === type)?.value ?? '';
+  const weekday = { Sun: '일', Mon: '월', Tue: '화', Wed: '수', Thu: '목', Fri: '금', Sat: '토' }[pick('weekday')]
+    ?? KST_WEEKDAYS[d.getUTCDay()];
+  let hour = Number(pick('hour'));
+  const minute = Number(pick('minute'));
+  if (!Number.isFinite(hour)) hour = 0;
+  let hour12 = hour % 12;
+  if (hour12 === 0) hour12 = 12;
+  const timeText = minute > 0 ? `${hour12}시 ${minute}분` : `${hour12}시`;
+  const label = String(classLabel || '').trim() || '정규수업';
+  return `${Number(pick('month'))}/${Number(pick('day'))} (${weekday}) ${timeText} ${label}`;
+}
+
+function studentSheetStats(payload) {
+  const body = payload && typeof payload === 'object' ? payload : {};
+  const rec = body.lesson_record && typeof body.lesson_record === 'object' ? body.lesson_record : {};
+  const learningMin = Math.max(0, Math.round(Number(body.learning_ms || 0) / 60000));
+  const solved = rec.solved_problem_count;
+  const corrTotal = rec.correction_required_count;
+  const corrSuccess = Number(rec.correction_success_count ?? 0);
+  const pool = Object.prototype.hasOwnProperty.call(rec, 'max_correction_tries');
+  const corrDone = corrTotal == null ? 0 : Math.min(corrSuccess, Number(corrTotal));
+  const corrected = corrTotal == null || Number(corrTotal) <= 0
+    ? '0'
+    : String(pool ? Number(corrTotal) : corrDone);
+  const rate = corrTotal == null || Number(corrTotal) <= 0
+    ? '없음'
+    : `${Math.round((corrDone * 100) / Number(corrTotal))}%`;
+  const avg = rec.avg_tries_to_pass;
+  const avgText = avg == null || Number.isNaN(Number(avg)) ? '0' : Number(avg).toFixed(1);
+  return {
+    학습분: String(learningMin),
+    푼문제: solved == null ? '0' : String(solved),
+    수정문제: corrected,
+    수정률: rate,
+    평균수정: avgText,
+  };
+}
+
 const EMPHASIS_TITLE = {
   arrival: '등원 안내',
   departure: '하원 안내',
@@ -182,13 +235,19 @@ async function issueBizppurioToken() {
   return accessToken;
 }
 
-async function ensureTodoSheetShareToken(attendanceId) {
-  const { data: snapshot, error } = await supa
+async function loadTodoSheetSnapshot(attendanceId) {
+  const { data, error } = await supa
     .from('student_class_session_todo_sheet_snapshots')
-    .select('id, academy_id, student_id')
+    .select('id, academy_id, student_id, class_name, payload')
     .eq('attendance_id', attendanceId)
     .maybeSingle();
-  if (error || !snapshot) return null;
+  if (error || !data) return null;
+  return data;
+}
+
+async function ensureTodoSheetShareToken(attendanceId) {
+  const snapshot = await loadTodoSheetSnapshot(attendanceId);
+  if (!snapshot) return null;
 
   const { data: existing } = await supa
     .from('todo_sheet_share_links')
@@ -241,6 +300,42 @@ async function resolveAttendanceTemplate({ target, alimtalkSettings, basicInfo, 
     title: EMPHASIS_TITLE.departure,
     button: null,
   };
+  if (target === 'student_departure') {
+    const templateCode = alimtalkSettings.student_departure_template_code;
+    const templateMessage = alimtalkSettings.student_departure_message_template;
+    if (!templateCode || !templateMessage) {
+      return { templateCode, templateMessage, title: null, button: null };
+    }
+    const snapshot = await loadTodoSheetSnapshot(attendanceId);
+    const shareToken = await ensureTodoSheetShareToken(attendanceId);
+    if (!snapshot || !shareToken) {
+      if (!sheetWaitExpired(queuedAt)) return { waitForSheet: true };
+      return { skipped: 'sheet_snapshot_missing' };
+    }
+    const stats = studentSheetStats(snapshot.payload);
+    const classLabel = String(snapshot.class_name || snapshot.payload?.class_name || '').trim() || '정규수업';
+    const classIso = snapshot.payload?.class_date_time;
+    const url = `${SHEET_LINK_ORIGIN}?t=${shareToken}`;
+    return {
+      templateCode,
+      templateMessage,
+      title: formatClassEmphasis(classIso, classLabel),
+      button: [
+        { name: '알림장', type: 'WL', url_mobile: url, url_pc: url },
+        {
+          name: '홈',
+          type: 'WL',
+          url_mobile: 'https://mneme.co.kr',
+          url_pc: 'https://mneme.co.kr',
+        },
+      ],
+      params: {
+        ...stats,
+        수업일시: formatClassEmphasis(classIso, classLabel),
+      },
+    };
+  }
+
   if (basicInfo?.todo_sheet_alimtalk_consent !== true) return plain;
   const sheetCode = alimtalkSettings.departure_sheet_template_code;
   const sheetMessage = alimtalkSettings.departure_sheet_message_template;
@@ -412,7 +507,7 @@ async function processBatch() {
 
       const { data: basicInfo } = await supa
         .from('student_basic_info')
-        .select('student_id, parent_phone_number, notification_consent, todo_sheet_alimtalk_consent')
+        .select('student_id, phone_number, parent_phone_number, notification_consent, todo_sheet_alimtalk_consent, student_sheet_alimtalk_consent')
         .eq('student_id', attendance.student_id)
         .maybeSingle();
 
@@ -430,7 +525,7 @@ async function processBatch() {
 
       const { data: alimtalkSettings } = await supa
         .from('academy_alimtalk_settings')
-        .select('academy_id, sender_key, sender_number, arrival_template_code, arrival_message_template, departure_template_code, departure_message_template, departure_sheet_template_code, departure_sheet_message_template, late_template_code, late_message_template, enabled')
+        .select('academy_id, sender_key, sender_number, arrival_template_code, arrival_message_template, departure_template_code, departure_message_template, departure_sheet_template_code, departure_sheet_message_template, student_departure_template_code, student_departure_message_template, late_template_code, late_message_template, enabled')
         .eq('academy_id', attendance.academy_id)
         .maybeSingle();
 
@@ -445,15 +540,39 @@ async function processBatch() {
         continue;
       }
 
+      if (row.event_type === 'departure'
+          && basicInfo?.student_sheet_alimtalk_consent === true
+          && digitsOnly(basicInfo?.phone_number)) {
+        await supa.from('attendance_notification_queue').insert({
+          attendance_id: attendance.id,
+          academy_id: attendance.academy_id,
+          student_id: attendance.student_id,
+          event_type: 'student_departure',
+          status: 'pending',
+        });
+      }
+
+      const isStudentSheet = row.event_type === 'student_departure';
+      const studentPhone = digitsOnly(basicInfo?.phone_number);
       const consented = basicInfo?.notification_consent === true;
-      if (!consented) {
+      if (!isStudentSheet && !consented) {
         await setQueueStatus(row.id, { status: 'skipped', last_error: 'notification_consent_required' });
         summary.skipped += 1;
         continue;
       }
 
       const parentPhone = digitsOnly(basicInfo?.parent_phone_number);
-      if (!parentPhone) {
+      if (isStudentSheet && basicInfo?.student_sheet_alimtalk_consent !== true) {
+        await setQueueStatus(row.id, { status: 'skipped', last_error: 'student_sheet_consent_required' });
+        summary.skipped += 1;
+        continue;
+      }
+      if (isStudentSheet && !studentPhone) {
+        await setQueueStatus(row.id, { status: 'skipped', last_error: 'missing_student_phone' });
+        summary.skipped += 1;
+        continue;
+      }
+      if (!isStudentSheet && !parentPhone) {
         await setQueueStatus(row.id, { status: 'skipped', last_error: 'missing_parent_phone' });
         summary.skipped += 1;
         continue;
@@ -500,6 +619,9 @@ async function processBatch() {
       if (row.event_type === 'departure') {
         sendTargets.push('departure');
       }
+      if (row.event_type === 'student_departure') {
+        sendTargets.push('student_departure');
+      }
       if (row.event_type === 'late') {
         if (arrivalDt) {
           await setQueueStatus(row.id, { status: 'skipped', last_error: 'already_arrived' });
@@ -540,6 +662,12 @@ async function processBatch() {
           attendanceId: attendance.id,
           queuedAt: row.created_at,
         });
+        if (resolved.skipped) {
+          await setQueueStatus(row.id, { status: 'skipped', last_error: resolved.skipped });
+          summary.skipped += 1;
+          waitingForSheet = true;
+          break;
+        }
         if (resolved.waitForSheet) {
           waitingForSheet = true;
           await setQueueStatus(row.id, {
@@ -563,7 +691,7 @@ async function processBatch() {
             status: 'error',
             provider: 'bizppurio',
             template_code: templateCode ?? null,
-            phone: parentPhone,
+            phone: isStudentSheet ? studentPhone : parentPhone,
             error: 'missing_template_or_message',
           });
           continue;
@@ -578,7 +706,7 @@ async function processBatch() {
           userinfo: attendance.student_id,
           content: {
             at: {
-              message: renderTemplate(String(templateMessage), params),
+              message: renderTemplate(String(templateMessage), { ...params, ...(resolved.params || {}) }),
               senderkey: alimtalkSettings.sender_key,
               templatecode: templateCode,
               title: resolved.title,
@@ -586,6 +714,7 @@ async function processBatch() {
             },
           },
         };
+        payload.to = isStudentSheet ? studentPhone : parentPhone;
 
         try {
           if (!token) token = await issueBizppurioToken();
@@ -600,7 +729,7 @@ async function processBatch() {
             provider: 'bizppurio',
             message_id: result.messageId || null,
             template_code: templateCode,
-            phone: parentPhone,
+            phone: isStudentSheet ? studentPhone : parentPhone,
             payload,
             error: result.ok ? null : `send_failed:${result.code}`,
           });
@@ -626,7 +755,7 @@ async function processBatch() {
             status: 'error',
             provider: 'bizppurio',
             template_code: templateCode,
-            phone: parentPhone,
+            phone: isStudentSheet ? studentPhone : parentPhone,
             payload,
             error: err,
           });
