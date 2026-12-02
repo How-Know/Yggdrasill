@@ -1,0 +1,29 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2023-10-geometry-25-1",
+  "kind": "solid",
+  "tags": ["line-and-plane"],
+  "params": {"ax": 35.6599, "ay": -27.3238, "bx": 67.4151, "cx": 57.0342, "cy": -15.0462, "ph": 9.4671, "tlx": 31.2912, "ty": -10.0482, "w": 63.1281, "blx": 14.6341, "by": -36.7201, "wb": 68.2967},
+  "fit": ["ax", "ay", "bx", "cx", "cy", "ph", "tlx", "ty", "w", "blx", "by", "wb"],
+  "canvas": {"width": 109.95, "height": 39.14, "origin": [0, 0], "unit": 1},
+  "objects": [
+    {"id": "TL", "type": "point", "at": ["tlx", "ty"]},
+    {"id": "TR", "type": "point", "at": ["tlx+w", "ty"]},
+    {"id": "BR", "type": "point", "at": ["blx+wb", "by"]},
+    {"id": "BL", "type": "point", "at": ["blx", "by"]},
+    {"type": "polygon", "points": ["TL", "TR", "BR", "BL"], "line": "mid"},
+    {"id": "A", "type": "point", "at": ["ax", "ay"], "label": {"dir": "SW", "dist": 0.8}},
+    {"id": "B", "type": "point", "at": ["bx", "ay"], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "C", "type": "point", "at": ["cx", "cy"], "label": {"dir": "NW", "dist": 0.8}},
+    {"id": "P", "type": "translate", "of": "C", "by": [0, "ph"], "label": {"dir": "N", "dist": 1.2}},
+    {"id": "Ce", "type": "translate", "of": "C", "by": [5, 0]},
+    {"type": "polygon", "points": ["A", "B", "C"]},
+    {"type": "segment", "from": "P", "to": "C"},
+    {"type": "dot", "at": "P", "kind": "filled"},
+    {"type": "right_angle", "at": "C", "from": "P", "to": "Ce", "size": 2.2},
+    {"id": "la", "type": "label", "at": [18.6, -34.4], "text": "\\alpha", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"A": [1.206, -0.254], "B": [-0.317, -0.317], "C": [-0.254, -0.381], "P": [0.381, 0.127], "la": [0.127, -0.317]}
+}

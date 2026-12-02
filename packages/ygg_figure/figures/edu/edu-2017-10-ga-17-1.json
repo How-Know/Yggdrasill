@@ -19,11 +19,13 @@
     {"id": "ln", "type": "segment", "from": ["-13.9/u", "px+ln(px)+13.9/u"], "to": ["20.2/u", "px+ln(px)-20.2/u"]},
     {"type": "segment", "from": "O", "to": "Q"},
     {"type": "segment", "from": "Q", "to": "P"},
-    {"type": "right_angle", "at": "H", "from": "O", "to": "Q", "size": 1.5},
+    {"type": "right_angle", "at": "H", "from": "O", "to": "Q", "snap_skip": ["P", "H", "Q", "lt"],
+  "size": 1.5},
     {"id": "le", "type": "on", "of": "fe", "x": 1.1, "label": {"text": "y=e^x", "dir": "N", "dist": 1.5}},
     {"id": "ll", "type": "on", "of": "fl", "x": 3.3, "label": {"text": "y=\\ln x", "dir": "N", "dist": 1.5}},
     {"id": "lt", "type": "label", "at": ["20.8/u", "px+ln(px)-20.8/u"], "text": "x+y=t", "dir": "E", "dist": 1.0}
   ],
+  "snap_skip": ["P", "H", "Q", "lt"],
   "size": {"variant": "small"},
-  "label_nudge": {"P": [0.19, -0.666], "H": [-0.19, 0.19], "Q": [-0.666, -1.713], "ax:x": [-0.666, 0.095], "ax:y": [0.286, -0.857], "ax:origin": [0.0, -0.19], "lt": [-1.047, -0.286]}
+  "label_nudge": {"P": [0.9, 0.5], "H": [0.3, 0.19], "Q": [-0.3, -1.713], "ax:x": [-0.666, 0.095], "ax:y": [0.286, -0.857], "ax:origin": [0.0, -0.19], "lt": [-0.6, -0.286]}
 }

@@ -4,7 +4,7 @@
   "ref": "edu-2016-10-na-21-1",
   "kind": "graph",
   "tags": ["single-function", "polynomial-curve"],
-  "params": {"ox": 26.283, "oy": 42.9395, "u": 6.6125, "k": 4.004},
+  "params": {"ox": 26.283, "oy": 42.939, "u": 6.6125, "k": 4.004},
   "fit": ["ox", "oy", "u", "k"],
   "canvas": {"width": 54.88, "height": 80.29, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [

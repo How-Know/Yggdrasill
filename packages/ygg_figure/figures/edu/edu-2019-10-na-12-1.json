@@ -4,7 +4,7 @@
   "ref": "edu-2019-10-na-12-1",
   "kind": "graph",
   "tags": ["curve-and-line", "polynomial-curve", "points-on-curve"],
-  "params": {"ox": 43.1841, "oy": 28.07, "u": 5.5891, "h": 4.0155, "a": 0.2531},
+  "params": {"ox": 43.1841, "oy": 28.07, "u": 5.589, "h": 4.0152, "a": 0.253},
   "fit": ["ox", "oy", "u", "h", "a"],
   "canvas": {"width": 109.99, "height": 50.33, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
