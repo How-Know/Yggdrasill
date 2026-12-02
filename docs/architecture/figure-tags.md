@@ -108,6 +108,7 @@
 **삽화의 물건 태그** (`object`)
 
 - `folding-chair` 등받이 번호가 보이는 접이식 의자. `round-table`과 함께 원형으로 놓인 좌석을 찾을 수 있다(6월 평가원).
+- `menu-board` 메뉴판, `vase` 꽃병, `picture-map` 그림 지도(길·구역), `island-bridge` 다리로 이어진 섬 (10월 교육청)
 
 ## 곡선 종류 태그 (`tags`, 묶음 `curve`)
 

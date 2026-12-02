@@ -1,0 +1,25 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2024-10-geometry-30-1",
+  "kind": "solid",
+  "tags": ["pyramid"],
+  "params": {"ax": 56.6, "ay": -5.7, "bx": 48.9, "by": -70.0, "cx": 78.5, "cy": -62.7, "dx": 63.9, "dy": -48.6},
+  "fit": ["ax", "ay", "bx", "by", "cx", "cy", "dx", "dy"],
+  "canvas": {"width": 109.95, "height": 76.17, "origin": [0, 0], "unit": 1},
+  "objects": [
+    {"id": "A", "type": "point", "at": ["ax", "ay"], "label": {"dir": "N", "dist": 0.8}},
+    {"id": "B", "type": "point", "at": ["bx", "by"], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "C", "type": "point", "at": ["cx", "cy"], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "D", "type": "point", "at": ["dx", "dy"], "label": {"dir": "NE", "dist": 0.8}},
+    {"id": "E", "type": "translate", "of": "B", "by": ["C", "D"], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "P", "type": "midpoint", "of": ["B", "C"], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "Q", "type": "midpoint", "of": ["C", "D"], "label": {"dir": "N", "dist": 1.0}},
+    {"id": "R", "type": "divide", "of": ["C", "A"], "ratio": [1, 7], "label": {"dir": "E", "dist": 1.0}},
+    {"type": "segment", "from": "A", "to": "D", "line": "dashed"},
+    {"type": "polyline", "points": ["E", "D", "C"], "line": "dashed"},
+    {"type": "polyline", "points": ["A", "E", "B", "C", "A", "B"]},
+    {"type": "polygon", "points": ["P", "Q", "R"]}
+  ],
+  "size": {"variant": "large"}
+}

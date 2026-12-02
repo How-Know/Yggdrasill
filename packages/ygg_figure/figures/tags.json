@@ -91,6 +91,10 @@
     "open-box": {"name": "상자", "group": "object"},
     "coin": {"name": "동전", "group": "object"},
     "folding-chair": {"name": "접이식 의자", "group": "object"},
+    "menu-board": {"name": "메뉴판", "group": "object"},
+    "vase": {"name": "꽃병", "group": "object"},
+    "picture-map": {"name": "그림 지도(길·구역)", "group": "object"},
+    "island-bridge": {"name": "다리로 이어진 섬", "group": "object"},
     "slot-caption": {"name": "자리 표시(화살표와 글)", "group": "composition"}
   },
   "on_hold": {}
