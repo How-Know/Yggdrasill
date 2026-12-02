@@ -25,11 +25,12 @@
     {"type": "polygon", "points": ["A", "B", "C"]},
     {"type": "segment", "from": "I", "to": "D"},
     {"type": "dot", "at": "I", "kind": "filled"},
-    {"id": "dr", "type": "dimension", "from": "I", "to": "D", "bulge": 2.2, "label": {"text": "r(\\theta)", "bg": false, "offset": [1.2, 0]}},
+    {"id": "dr", "type": "dimension", "from": "I", "to": "D", "bulge": 1.6, "label": {"text": "r(\\theta)", "bg": false, "offset": [3.8, 1.2]}},
     {"id": "d1", "type": "dimension", "from": "C", "to": "B", "bulge": 4.5, "label": "1"},
-    {"id": "ab", "type": "angle", "at": "B", "from": "C", "to": "A", "radius": 3.8, "label": {"text": "\\dfrac{\\pi}{3}", "dist": 5.9}},
-    {"id": "ac", "type": "angle", "at": "C", "from": "A", "to": "B", "radius": 3.8, "label": {"text": "2\\theta", "dist": 6.5}}
+    {"id": "ab", "type": "angle", "at": "B", "from": "C", "to": "A", "radius": 4.6, "label": {"text": "\\dfrac{\\pi}{3}", "dist": 8.0}},
+    {"id": "ac", "type": "angle", "at": "C", "from": "A", "to": "B", "radius": 5.4, "label": {"text": "2\\theta", "dist": 9.6}}
   ],
   "size": {"variant": "small"},
-  "label_nudge": {"B": [-0.095, -0.095], "C": [-0.095, -0.095], "A": [0.19, 0.0], "dr": [0.19, -0.095], "d1": [-0.19, -0.095], "ac": [0.381, -0.667]}
+  "label_nudge": {"B": [-0.095, -0.095], "C": [-0.095, -0.095], "A": [0.19, 0.0]},
+  "snap_skip": ["dr", "ab", "ac", "d1"]
 }
