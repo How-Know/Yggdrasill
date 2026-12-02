@@ -107,6 +107,7 @@ class TextItem extends SceneItem {
       {this.anchorDeg,
       required this.sizePt,
       this.background = false,
+      this.backgroundPad = 0.5,
       this.raw = false,
       this.key = '',
       this.gray,
@@ -126,6 +127,7 @@ class TextItem extends SceneItem {
       anchorDeg: anchorDeg,
       sizePt: sizePt ?? this.sizePt,
       background: background,
+      backgroundPad: backgroundPad,
       raw: raw,
       key: key,
       gray: gray,
@@ -152,6 +154,9 @@ class TextItem extends SceneItem {
   final double? anchorDeg;
   final double sizePt;
   final bool background;
+
+  /// 흰 바탕이 글자 밖으로 나가는 여백(mm). 음수면 글자 안쪽까지만 깔려, 물결표(≈)처럼 선을 끊는 표시에서 선이 글자에 바로 닿는다.
+  final double backgroundPad;
   final bool raw;
 }
 

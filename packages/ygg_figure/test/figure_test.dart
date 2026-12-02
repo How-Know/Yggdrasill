@@ -88,6 +88,20 @@ void main() {
       expect(guide.path.pts.any((p) => p.y < guide.path.pts.first.y), isTrue);
     });
 
+    test('동그란 점선은 길이 0 인 토막에 둥근 끝을 씌워 그리고, 흰 바탕 여백은 글자마다 정한다', () {
+      final scene = buildFigure(_doc([
+        {'type': 'segment', 'id': 's', 'from': [-1, 0], 'to': [1, 0], 'line': 'dotted'},
+        {'type': 'label', 'id': 'brk', 'at': [0, 0], 'text': '\\approx', 'offset': [0, 0], 'bg': true, 'bg_pad': -0.3},
+      ]));
+      final stroke = scene.items.whereType<PathItem>().single.stroke!;
+      expect(stroke.dash!.first, 0);
+      expect(stroke.dash!.last, greaterThan(stroke.width));
+      expect(stroke.roundCap, isTrue);
+      final tikz = sceneToTikz(scene);
+      expect(tikz, contains('line cap=round'));
+      expect(tikz, contains('inner sep=-0.3mm,fill=white'));
+    });
+
     test('벡터의 화살촉을 키워도 끝점은 그대로이고 몸통은 촉 안에서 끝난다', () {
       List<PathItem> arrow(double scale) => buildFigure(_doc([
             {'type': 'segment', 'from': [-1, 0], 'to': [1, 0], 'arrow': 'end', 'arrow_size': scale},

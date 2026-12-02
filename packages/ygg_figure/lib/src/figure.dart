@@ -1041,6 +1041,8 @@ class _Builder {
       'mid' => Stroke(w ?? style.midLine),
       'mid_dashed' => Stroke(w ?? style.midLine, dash: dash, roundCap: false),
       'dashed' => Stroke(w ?? style.thinLine, dash: dash, roundCap: false),
+      // 동그란 점을 띄엄띄엄 찍는 점선. 길이 0 인 토막에 둥근 끝을 씌워 점으로 만든다.
+      'dotted' => Stroke(w ?? style.thinLine * 2.2, dash: [0, (style.dashOn + style.dashOff) * 1.1]),
       'main_dashed' => Stroke(w ?? style.mainLine, dash: [style.dashOn * 1.6, style.dashOff * 1.6], roundCap: false),
       _ => throw FigureError('모르는 선 종류입니다: $name', _current),
     };
@@ -1354,6 +1356,7 @@ class _Builder {
         anchorDeg: anchorDeg,
         sizePt: nOr(o['size'], style.labelPt) * _tLine,
         background: o['bg'] == true,
+        backgroundPad: nOr(o['bg_pad'], 0.5),
         raw: raw != null,
         gray: o['color'] == null ? null : _gray(o['color']),
         rotateDeg: nOr(o['rotate'], 0) + (attach ? _tRot * 180 / math.pi : 0),

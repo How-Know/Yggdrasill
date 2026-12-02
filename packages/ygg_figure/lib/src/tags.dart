@@ -71,7 +71,7 @@ List<String> figureElements(Map<String, dynamic> doc) {
         if (object['count'] != null) found.add('repeat');
     }
     final line = object['line'];
-    if (line is String && line.contains('dashed')) found.add('dashed-line');
+    if (line is String && (line.contains('dashed') || line == 'dotted')) found.add('dashed-line');
     if (object['arrow'] != null) found.add('arrow');
     final fill = object['fill'];
     if (fill != null && fill != false && fill != 'white') found.add('fill');

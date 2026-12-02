@@ -32,7 +32,7 @@ Future<List<LabelOverlap>> findLabelOverlaps(Scene scene, Directory work, {Strin
       for (final t in texts)
         if (t.background)
           TextItem(t.pos, '\\phantom{${t.raw ? t.tex : '\$${t.tex}\$'}}',
-              anchorDeg: t.anchorDeg, sizePt: t.sizePt, background: true, raw: true),
+              anchorDeg: t.anchorDeg, sizePt: t.sizePt, background: true, backgroundPad: t.backgroundPad, raw: true),
     ]),
     work,
     '$name-shapes',

@@ -38,7 +38,7 @@ String sceneToTikz(Scene scene) {
       case TextItem():
         final opts = <String>[
           'outer sep=0pt',
-          item.background ? 'inner sep=0.5mm,fill=white' : 'inner sep=0pt',
+          item.background ? 'inner sep=${_f(item.backgroundPad)}mm,fill=white' : 'inner sep=0pt',
           item.anchorDeg == null ? 'anchor=center' : 'anchor=${_f(item.anchorDeg!)}',
           if (item.gray != null) 'text=${_gray(item.gray!)}',
           if (item.rotateDeg != 0) 'rotate=${_f(item.rotateDeg)}',
