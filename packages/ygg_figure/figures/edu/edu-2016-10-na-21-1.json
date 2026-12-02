@@ -4,7 +4,7 @@
   "ref": "edu-2016-10-na-21-1",
   "kind": "graph",
   "tags": ["single-function", "polynomial-curve"],
-  "params": {"ox": 26.2761, "oy": 42.9378, "u": 6.6143, "k": 3.985},
+  "params": {"ox": 26.283, "oy": 42.9395, "u": 6.6125, "k": 4.004},
   "fit": ["ox", "oy", "u", "k"],
   "canvas": {"width": 54.88, "height": 80.29, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
@@ -15,5 +15,5 @@
     {"id": "lf", "type": "label", "at": ["21.2/u", "32.5/u"], "text": "y=f'(x)", "offset": [0, 0]}
   ],
   "size": {"variant": "small"},
-  "label_nudge": {"ax:x": [-0.931, -0.339], "ax:y": [0.085, -1.439], "ax:origin": [0.169, -0.423], "lm": [-2.54, 0.169], "lp": [0.085, -0.085]}
+  "label_nudge": {"ax:x": [-0.931, -0.339], "ax:y": [0.0, -1.439], "ax:origin": [0.169, -0.423], "lm": [-2.54, 0.169], "lp": [0.085, -0.085]}
 }

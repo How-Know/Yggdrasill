@@ -14,5 +14,6 @@
     {"id": "ball4", "type": "use", "part": "ball_edu_slate", "at": [55.515, 11.496], "with": {"n": 2}},
     {"id": "ball5", "type": "use", "part": "ball_edu_slate", "at": [67.64, 14.861], "with": {"n": 3}}
   ],
-  "size": {"variant": "large"}
+  "size": {"variant": "large"},
+  "label_nudge": {"ball1/number": [0.127, 0.0]}
 }

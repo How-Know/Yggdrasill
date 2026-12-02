@@ -9,17 +9,17 @@
   "canvas": {"width": 103.64, "height": 28.31, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
     {"id": "O", "type": "point", "at": [0, 0]},
-    {"id": "A", "type": "point", "at": [-1, 0], "label": {"dir": 200, "dist": 1.1}},
-    {"id": "B", "type": "point", "at": [1, 0], "label": {"dir": -20, "dist": 1.1}},
-    {"id": "P", "type": "polar", "center": "O", "radius": 1, "angle": "2*th", "label": {"dir": "NE", "dist": 1.0}},
+    {"id": "A", "type": "point", "at": [-1, 0], "label": {"dir": "W", "dist": 0.8}},
+    {"id": "B", "type": "point", "at": [1, 0], "label": {"dir": "E", "dist": 0.8}},
+    {"id": "P", "type": "polar", "center": "O", "radius": 1, "angle": "2*th", "label": {"dir": "NE", "dist": 0.8}},
     {"type": "arc", "center": "O", "from": "B", "to": "A", "dir": "ccw"},
     {"type": "segment", "from": "A", "to": "B"},
     {"type": "segment", "from": "A", "to": "P", "line": "dashed"},
     {"id": "a1", "type": "angle", "at": "A", "from": "B", "to": "P", "radius": 7.0, "label": {"text": "\\theta", "dist": 9.4}},
     {"id": "O2", "type": "point", "at": ["g/u", 0]},
-    {"id": "A2", "type": "point", "at": ["g/u-1", 0], "label": {"text": "\\mathrm{A}", "dir": 200, "dist": 1.1}},
-    {"id": "B2", "type": "point", "at": ["g/u+1", 0], "label": {"text": "\\mathrm{B}", "dir": -20, "dist": 1.1}},
-    {"id": "P2", "type": "polar", "center": "O2", "radius": 1, "angle": "2*th", "label": {"text": "\\mathrm{P}", "dir": "NE", "dist": 1.0}},
+    {"id": "A2", "type": "point", "at": ["g/u-1", 0], "label": {"text": "\\mathrm{A}", "dir": "W", "dist": 0.8}},
+    {"id": "B2", "type": "point", "at": ["g/u+1", 0], "label": {"text": "\\mathrm{B}", "dir": "E", "dist": 0.8}},
+    {"id": "P2", "type": "polar", "center": "O2", "radius": 1, "angle": "2*th", "label": {"text": "\\mathrm{P}", "dir": "NE", "dist": 0.8}},
     {"id": "Oc", "type": "reflect", "of": "O2", "across": ["A2", "P2"]},
     {"id": "kc", "type": "circle", "center": "Oc", "radius": 1, "draw": false},
     {"id": "X", "type": "intersect", "of": ["kc", ["A2", "B2"]], "near": "B2"},
@@ -34,6 +34,6 @@
     {"id": "S", "type": "label", "at": ["g/u+0.31", 0.21], "text": "S(\\theta)", "offset": [0, 0]}
   ],
   "size": {"variant": "large"},
-  "label_nudge": {"a1": [-0.445, -0.148], "a2": [-0.519, -0.148], "S": [-0.593, -0.222]},
-  "snap_skip": ["A", "A2", "B", "B2", "P2", "P"]
+  "label_nudge": {"a1": [-0.445, -0.148], "a2": [-0.519, -0.148], "S": [-0.593, -0.222], "A": [0.85, 0.222], "B": [-0.25, 0.445], "P": [-0.0, -0.667], "A2": [0.7, -0.148], "B2": [-0.5, -0.148], "P2": [0.35, -0.815]},
+  "snap_skip": ["A", "B", "P", "A2", "B2", "P2"]
 }

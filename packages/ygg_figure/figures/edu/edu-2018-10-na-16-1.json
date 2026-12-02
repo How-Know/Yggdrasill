@@ -17,5 +17,6 @@
     {"id": "ball7", "type": "use", "part": "ball_edu_charcoal", "at": [32.26, 8.455], "with": {"n": 9}},
     {"id": "ball8", "type": "use", "part": "ball_edu_charcoal", "at": [41.052, 8.323], "with": {"n": 5}}
   ],
-  "size": {"variant": "small"}
+  "size": {"variant": "small"},
+  "label_nudge": {"ball2/number": [0.264, 0.198], "ball3/number": [0.066, -0.198], "ball4/number": [0.198, 0.132], "ball6/number": [0.0, 0.066]}
 }

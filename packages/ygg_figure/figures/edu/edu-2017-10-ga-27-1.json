@@ -13,7 +13,7 @@
     {"id": "C", "type": "point", "at": [3, 0], "label": {"dir": "SE", "dist": 0.8}},
     {"id": "D", "type": "point", "at": [3, 3], "label": {"dir": "NE", "dist": 0.8}},
     {"id": "P", "type": "point", "at": ["3*cos(th)", "3*sin(th)"], "label": {"dir": "N", "dist": 2.2}},
-    {"id": "Q", "type": "point", "at": [3, "(3-3*cos(th))/sin(th)"], "label": {"dir": "E", "dist": 1.1}},
+    {"id": "Q", "type": "point", "at": [3, "(3-3*cos(th))/sin(th)"], "label": {"dir": "E", "dist": 0.5}},
     {"id": "R", "type": "point", "at": [3, "3*tan(th)"], "label": {"dir": "E", "dist": 0.8}},
     {"id": "T", "type": "point", "at": ["(3-3*sin(th))/cos(th)", 3]},
     {"type": "fill", "path": ["P", "Q", "R"]},

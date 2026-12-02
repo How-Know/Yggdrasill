@@ -1,0 +1,22 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2018-10-na-27-1",
+  "kind": "illustration",
+  "tags": ["number-card"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 56.76, "height": 71.45, "origin": [0, 71.45], "unit": 1},
+  "objects": [
+    {"id": "lion1", "type": "use", "part": "card_edu_lion", "at": [9.32, 59.622], "with": {"n": 1}},
+    {"id": "lion2", "type": "use", "part": "card_edu_lion", "at": [27.93, 59.622], "with": {"n": 2}},
+    {"id": "lion3", "type": "use", "part": "card_edu_lion", "at": [46.571, 59.622], "with": {"n": 3}},
+    {"id": "rabbit1", "type": "use", "part": "card_edu_rabbit", "at": [9.41, 36.024], "with": {"n": 1}},
+    {"id": "rabbit2", "type": "use", "part": "card_edu_rabbit", "at": [28.05, 36.024], "with": {"n": 2}},
+    {"id": "rabbit3", "type": "use", "part": "card_edu_rabbit", "at": [46.661, 36.024], "with": {"n": 3}},
+    {"id": "cat1", "type": "use", "part": "card_edu_cat", "at": [9.41, 12.667], "with": {"n": 1}},
+    {"id": "cat2", "type": "use", "part": "card_edu_cat", "at": [28.05, 12.667], "with": {"n": 2}},
+    {"id": "cat3", "type": "use", "part": "card_edu_cat", "at": [46.661, 12.667], "with": {"n": 3}}
+  ],
+  "size": {"variant": "small"},
+  "label_nudge": {"lion1/number": [-0.06, 0.12], "lion2/number": [-0.06, 0.12], "lion3/number": [0.06, -0.06], "rabbit1/number": [-0.18, -0.12], "rabbit2/number": [-0.18, -0.06], "rabbit3/number": [0.0, -0.24], "cat1/number": [-0.18, 0.0], "cat2/number": [-0.18, 0.0], "cat3/number": [0.0, -0.18]}
+}

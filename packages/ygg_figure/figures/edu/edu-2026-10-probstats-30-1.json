@@ -22,5 +22,6 @@
     {"id": "nameA", "type": "label", "at": [36.951, 3.618], "text": "\\mathrm{A}", "size": 11.8, "offset": [0, 0]},
     {"id": "nameB", "type": "label", "at": [74.98, 3.618], "text": "\\mathrm{B}", "size": 11.8, "offset": [0, 0]}
   ],
-  "size": {"variant": "large"}
+  "size": {"variant": "large"},
+  "label_nudge": {"ball_a1/number": [0.063, 0.19], "ball_a2/number": [0.0, 0.127], "ball_a3/number": [0.063, 0.063], "ball_a4/number": [0.0, 0.127], "ball_a5/number": [0.0, 0.19], "ball_b1/number": [0.063, 0.127], "ball_b2/number": [-0.063, 0.19], "ball_b3/number": [0.063, 0.063], "ball_b4/number": [0.0, 0.127], "ball_b5/number": [0.063, 0.19], "nameA": [0.063, 0.0], "nameB": [0.0, -0.063]}
 }

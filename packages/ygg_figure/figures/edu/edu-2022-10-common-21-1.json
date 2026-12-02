@@ -4,7 +4,7 @@
   "ref": "edu-2022-10-common-21-1",
   "kind": "graph",
   "tags": ["exp-log-curve", "curve-and-line", "triangle-on-graph"],
-  "params": {"ox": 35.1697, "oy": 57.8072, "u": 4.6974},
+  "params": {"ox": 35.1711, "oy": 57.8001, "u": 4.6956},
   "fit": ["ox", "oy", "u"],
   "canvas": {"width": 74.0, "height": 66.22, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
@@ -18,10 +18,11 @@
     {"type": "segment", "from": ["-25.8/u", "3+(-25.8/u+sqrt(3))/sqrt(3)"], "to": ["36.4/u", "3+(36.4/u+sqrt(3))/sqrt(3)"]},
     {"type": "segment", "from": "O", "to": "B"},
     {"type": "right_angle", "at": "A", "from": "B", "to": "O", "size": 2.3},
-    {"id": "lf", "type": "label", "at": [-3.17, 10.96], "text": "y=a^{-2x}-1", "offset": [0, 0]},
+    {"id": "lf", "type": "label", "at": [-3.5106, 10.96], "text": "y=a^{-2x}-1", "offset": [0, 0]},
     {"id": "lg", "type": "label", "at": [6.15, 11.2], "text": "y=a^{x}-1", "offset": [0, 0]},
-    {"id": "ll", "type": "label", "at": [-5.6, 5.6], "text": "y=-\\sqrt{3}x", "offset": [0, 0]}
+    {"id": "ll", "type": "label", "at": [-5.4723, 5.6], "text": "y=-\\sqrt{3}x", "offset": [0, 0]}
   ],
   "size": {"variant": "medium"},
-  "label_nudge": {"ax:x": [0.063, -0.127], "ax:origin": [0.19, 0.0], "A": [-0.19, 1.14], "B": [0.253, 0.0], "lf": [0.444, 1.647], "ll": [-0.38, 1.774], "ax:y": [-0.76, 0.0]}
+  "label_nudge": {"ax:x": [0.063, -0.127], "ax:origin": [0.19, 0.0], "A": [-0.19, 1.14], "B": [0.253, 0.0], "ax:y": [-0.38, 0.127], "lf": [0.444, 1.647], "ll": [-0.38, 1.774]},
+  "snap_skip": ["lf", "ll"]
 }

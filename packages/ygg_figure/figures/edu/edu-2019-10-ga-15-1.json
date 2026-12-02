@@ -17,5 +17,6 @@
     {"id": "ball7", "type": "use", "part": "ball_edu_pearl", "at": [54.208, 17.638], "with": {"n": 7}},
     {"id": "ball8", "type": "use", "part": "ball_edu_pearl", "at": [46.904, 10.659], "with": {"n": 8}}
   ],
-  "size": {"variant": "medium"}
+  "size": {"variant": "medium"},
+  "label_nudge": {"ball1/number": [0.064, 0.254], "ball2/number": [0.064, 0.0], "ball3/number": [0.254, -0.127], "ball4/number": [0.127, -0.064], "ball5/number": [0.191, -0.191], "ball6/number": [0.318, -0.127], "ball7/number": [0.127, -0.127], "ball8/number": [0.191, -0.254]}
 }

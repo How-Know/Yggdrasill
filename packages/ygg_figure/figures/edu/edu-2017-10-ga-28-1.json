@@ -4,7 +4,7 @@
   "ref": "edu-2017-10-ga-28-1",
   "kind": "plane",
   "tags": ["two-circles"],
-  "params": {"ox": 3.793, "oy": 61.0302, "u": 14.3597, "t": 37.0481},
+  "params": {"ox": 3.7929, "oy": 61.0297, "u": 14.3598, "t": 37.0447},
   "fit": ["ox", "oy", "u", "t"],
   "canvas": {"width": 64.96, "height": 63.85, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [

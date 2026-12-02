@@ -42,9 +42,9 @@
     {"type": "polyline", "points": ["Xb", "Fb", "Bb", "Yb"]},
     {"id": "la", "type": "segment", "from": [2, -0.95, 0], "to": [2, 5.2, 0]},
     {"id": "lb", "type": "segment", "from": [4, -0.95, 0], "to": [4, 5.2, 0]},
-    {"id": "lal", "type": "label", "at": ["36.5-ox", "oy-58.5"], "text": "x=2", "offset": [0, 0]},
+    {"id": "lal", "type": "label", "at": ["34.1-ox", "oy-55.9"], "text": "x=2", "offset": [0, 0]},
     {"id": "lbl", "type": "label", "at": [4, -0.95, 0], "text": "x=4", "offset": [2.0, -4.5]},
-    {"id": "eq", "type": "label", "at": ["91-ox", "oy-45.5"], "text": "y=\\sqrt{(5-x)\\ln x}", "offset": [0, 0]}
+    {"id": "eq", "type": "label", "at": ["88.9-ox", "oy-43.3"], "text": "y=\\sqrt{(5-x)\\ln x}", "offset": [0, 0]}
   ],
   "size": {"variant": "large"},
   "label_nudge": {"O": [-0.063, 0.444], "ly": [-0.063, -0.508], "lbl": [-2.094, 2.728], "lx": [0.571, 0.127]}

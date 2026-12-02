@@ -4,7 +4,7 @@
   "ref": "edu-2025-10-common-13-1",
   "kind": "graph",
   "tags": ["polynomial-curve", "curve-and-line", "area-between"],
-  "params": {"ox": 37.1865, "oy": 93.268, "u": 7.7031},
+  "params": {"ox": 37.1842, "oy": 93.2847, "u": 7.7036},
   "fit": ["ox", "oy", "u"],
   "canvas": {"width": 107.2, "height": 103.46, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
@@ -21,9 +21,10 @@
     {"id": "lA", "type": "label", "at": [1.69, 1.07], "text": "A", "offset": [0, 0]},
     {"id": "lB", "type": "label", "at": [4.65, -0.92], "text": "B", "offset": [0, 0]},
     {"type": "arc", "through3": [[4.45, -0.91], [4.06, -0.79], [3.58, -0.37]], "from": [4.45, -0.91], "to": [3.58, -0.37], "dir": "short", "line": "thin", "arrow": "end", "arrow_size": 0.7},
-    {"id": "lf", "type": "label", "at": [5.95, 4.36], "text": "y=f(x)", "offset": [0, 0]},
-    {"id": "ll", "type": "label", "at": [6.55, 10.7], "text": "y=2x", "offset": [0, 0]}
+    {"id": "lf", "type": "label", "at": [6.1447, 4.36], "text": "y=f(x)", "offset": [0, 0]},
+    {"id": "ll", "type": "label", "at": [6.6538, 10.7], "text": "y=2x", "offset": [0, 0]}
   ],
   "size": {"variant": "large"},
-  "label_nudge": {"P": [0.317, -0.063], "Q": [0.063, -0.507], "R": [0.634, -0.317], "S": [0.0, -0.507], "ax:x": [-0.19, 0.063], "ax:y": [-0.063, -0.19], "ax:origin": [0.19, 0.19], "lA": [-0.063, 2.474], "lB": [0.0, -0.127]}
+  "label_nudge": {"P": [-0.083, -0.063], "Q": [0.063, -0.507], "R": [0.034, -0.317], "S": [0.4, -0.507], "ax:x": [-0.19, 0.063], "ax:y": [-0.063, -0.19], "ax:origin": [0.19, 0.19], "lA": [-0.063, 2.474], "lB": [0.0, -0.064], "lf": [-2.474, -0.063], "ll": [-1.586, 1.586]},
+  "snap_skip": ["P", "R", "S", "lf", "ll"]
 }

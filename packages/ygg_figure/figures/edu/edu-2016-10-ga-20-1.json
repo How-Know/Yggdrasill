@@ -4,7 +4,7 @@
   "ref": "edu-2016-10-ga-20-1",
   "kind": "graph",
   "tags": ["conic-with-circle", "conic-with-foci", "ellipse", "tangent-line"],
-  "params": {"ox": 35.1297, "oy": 34.8169, "u": 3.5489},
+  "params": {"ox": 35.1801, "oy": 34.8175, "u": 3.5479},
   "fit": ["ox", "oy", "u"],
   "canvas": {"width": 89.2, "height": 64.35, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
@@ -19,5 +19,5 @@
     {"id": "an", "type": "angle", "at": "T", "from": [13, 0], "to": "P", "radius": 2.2, "label": {"text": "\\dfrac{5\\pi}{6}", "dist": 6.5}}
   ],
   "size": {"variant": "large"},
-  "label_nudge": {"ax:x": [-0.762, 0.169], "ax:origin": [-0.254, -0.169], "F": [-0.085, -0.677], "Fp": [-0.169, -0.508], "P": [-0.847, 0.593], "an": [1.439, -0.762]}
+  "label_nudge": {"ax:x": [-0.847, 0.169], "ax:origin": [-0.254, -0.169], "F": [-0.085, -0.677], "Fp": [-0.254, -0.508], "P": [-0.847, 0.593], "an": [1.439, -0.762], "ax:y": [0.169, -0.931]}
 }

@@ -4,7 +4,7 @@
   "ref": "edu-2017-10-ga-17-1",
   "kind": "graph",
   "tags": ["exp-log-curve", "curve-and-line", "triangle-on-graph"],
-  "params": {"ox": 14.8288, "oy": 40.3981, "u": 11.4621, "px": 0.7232},
+  "params": {"ox": 14.8288, "oy": 40.3976, "u": 11.4621, "px": 0.7233},
   "fit": ["ox", "oy", "u", "px"],
   "canvas": {"width": 59.99, "height": 60.68, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [

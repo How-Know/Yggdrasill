@@ -13,5 +13,6 @@
     {"id": "card3", "type": "use", "part": "card_edu_band_large", "at": [30.086, 15.025], "with": {"n": 3}},
     {"id": "card4", "type": "use", "part": "card_edu_band_large", "at": [40.738, 15.025], "with": {"n": 4}}
   ],
-  "size": {"variant": "small"}
+  "size": {"variant": "small"},
+  "label_nudge": {"card1/number": [0.063, 0.127], "card2/number": [0.063, 0.19], "card3/number": [0.127, -0.063]}
 }

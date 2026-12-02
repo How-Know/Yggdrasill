@@ -4,7 +4,7 @@
   "ref": "edu-2025-10-geometry-27-1",
   "kind": "graph",
   "tags": ["ellipse", "conic-with-circle", "conic-with-foci"],
-  "params": {"ox": 44.8347, "oy": 45.0592, "u": 3.1342, "c": 4.3923},
+  "params": {"ox": 44.8356, "oy": 45.0592, "u": 3.1342, "c": 4.3923},
   "fit": ["ox", "oy", "u"],
   "canvas": {"width": 110.79, "height": 81.46, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [

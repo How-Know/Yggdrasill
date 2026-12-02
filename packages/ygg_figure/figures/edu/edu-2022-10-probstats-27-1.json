@@ -19,5 +19,6 @@
     {"id": "card9", "type": "use", "part": "card_edu_band", "at": [52.404, 15.5], "with": {"n": 9}},
     {"id": "card10", "type": "use", "part": "card_edu_band", "at": [60.531, 15.5], "with": {"n": 10}}
   ],
-  "size": {"variant": "large"}
+  "size": {"variant": "large"},
+  "label_nudge": {"card1/number": [0.085, 0.169], "card2/number": [-0.085, 0.169], "card3/number": [0.0, 0.085], "card4/number": [0.085, 0.169], "card6/number": [0.085, 0.085], "card7/number": [0.0, 0.085], "card8/number": [0.085, 0.085], "card9/number": [0.085, -0.169], "card10/number": [0.085, 0.085]}
 }
