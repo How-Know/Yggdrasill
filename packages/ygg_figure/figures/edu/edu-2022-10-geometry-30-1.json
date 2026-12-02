@@ -1,0 +1,26 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2022-10-geometry-30-1",
+  "kind": "solid",
+  "tags": ["prism", "orthogonal-projection"],
+  "params": {"ax": 35.4, "ay": -9.2, "bx": 59.8, "by": -20.6, "cx": 68.9, "cy": -5.0, "h": 57.0, "hx": 73.9, "hy": -40.4},
+  "fit": ["ax", "ay", "bx", "by", "cx", "cy", "h", "hx", "hy"],
+  "canvas": {"width": 109.95, "height": 83.36, "origin": [0, 0], "unit": 1},
+  "objects": [
+    {"id": "A", "type": "point", "at": ["ax", "ay"], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "B", "type": "point", "at": ["bx", "by"], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "C", "type": "point", "at": ["cx", "cy"], "label": {"dir": "NE", "dist": 0.8}},
+    {"id": "D", "type": "translate", "of": "A", "by": [0, "-h"], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "E", "type": "translate", "of": "B", "by": [0, "-h"], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "F", "type": "translate", "of": "C", "by": [0, "-h"], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "G", "type": "divide", "of": ["D", "A"], "ratio": [4, "2*sqrt(3)"], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "H", "type": "point", "at": ["hx", "hy"], "label": {"dir": "SE", "dist": 0.8}},
+    {"type": "segment", "from": "D", "to": "F", "line": "dashed"},
+    {"type": "polygon", "points": ["A", "B", "C"]},
+    {"type": "polyline", "points": ["A", "D", "E", "F", "C"]},
+    {"type": "segment", "from": "B", "to": "E"},
+    {"type": "polygon", "points": ["C", "G", "H"], "width": 0.45}
+  ],
+  "size": {"variant": "large"}
+}

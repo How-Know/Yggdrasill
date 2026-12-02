@@ -4,7 +4,7 @@
   "ref": "edu-2023-10-common-13-1",
   "kind": "graph",
   "tags": ["exp-log-curve", "curve-and-line", "triangle-on-graph"],
-  "params": {"ox": 22.3175, "oy": 45.7799, "u": 3.9699},
+  "params": {"ox": 22.3176, "oy": 45.7794, "u": 3.9698},
   "fit": ["ox", "oy", "u"],
   "canvas": {"width": 71.46, "height": 83.57, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [

@@ -4,7 +4,7 @@
   "ref": "edu-2026-10-geometry-28-1",
   "kind": "graph",
   "tags": ["ellipse", "conic-with-foci", "conic-focus-triangle"],
-  "params": {"ox": 54.1241, "oy": 49.7479, "u": 4.7878, "c": 4.24264},
+  "params": {"ox": 54.124, "oy": 49.748, "u": 4.7878, "c": 4.24264},
   "fit": ["ox", "oy", "u"],
   "canvas": {"width": 110.79, "height": 79.98, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [

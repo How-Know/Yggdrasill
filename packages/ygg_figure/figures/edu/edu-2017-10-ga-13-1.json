@@ -1,0 +1,23 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2017-10-ga-13-1",
+  "kind": "illustration",
+  "tags": [],
+  "library": [
+    "csat-illust"
+  ],
+  "canvas": {
+    "width": 70.59,
+    "height": 54.7,
+    "origin": [
+      0,
+      54.7
+    ],
+    "unit": 1
+  },
+  "objects": [
+    {"id": "scene", "type": "use", "part": "bridge_islands", "at": [0, 0]}
+  ],
+  "size": {"variant": "medium"}
+}

@@ -1,0 +1,22 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2022-10-geometry-26-1",
+  "kind": "solid",
+  "tags": ["tetrahedron"],
+  "params": {"bx": 30.0, "by": -60.4, "cx": 71.9, "cy": -64.0, "dx": 80.0, "dy": -45.0, "ah": 49.2},
+  "fit": ["bx", "by", "cx", "cy", "dx", "dy", "ah"],
+  "canvas": {"width": 109.95, "height": 69.82, "origin": [0, 0], "unit": 1},
+  "objects": [
+    {"id": "B", "type": "point", "at": ["bx", "by"], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "C", "type": "point", "at": ["cx", "cy"], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "D", "type": "point", "at": ["dx", "dy"], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "H", "type": "divide", "of": ["B", "D"], "ratio": [1, 2], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "A", "type": "translate", "of": "H", "by": [0, "ah"], "label": {"dir": "N", "dist": 0.8}},
+    {"type": "segment", "from": "B", "to": "D", "line": "dashed"},
+    {"type": "segment", "from": "A", "to": "H", "line": "dashed"},
+    {"type": "polyline", "points": ["A", "B", "C", "D", "A", "C"]},
+    {"type": "right_angle", "at": "C", "from": "D", "to": "B", "size": 2.0}
+  ],
+  "size": {"variant": "large"}
+}

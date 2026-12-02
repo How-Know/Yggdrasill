@@ -1,0 +1,25 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2021-10-geometry-30-1",
+  "kind": "solid",
+  "tags": ["tetrahedron"],
+  "params": {"ax": 67.8934, "ay": -4.3164, "bx": 3.169, "by": -57.0803, "cx": 43.0146, "cy": -96.9287, "dx": 82.8436, "dy": -37.1633, "ah": 42.6867},
+  "fit": ["ax", "ay", "bx", "by", "cx", "cy", "dx", "dy", "ah"],
+  "canvas": {"width": 86.27, "height": 101.34, "origin": [0, 0], "unit": 1},
+  "objects": [
+    {"id": "A", "type": "point", "at": ["ax", "ay"], "label": {"dir": "N", "dist": 0.8}},
+    {"id": "B", "type": "point", "at": ["bx", "by"], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "C", "type": "point", "at": ["cx", "cy"], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "D", "type": "point", "at": ["dx", "dy"], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "H", "type": "translate", "of": "A", "by": [0, "-ah"], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "He", "type": "translate", "of": "H", "by": [5, 0]},
+    {"type": "segment", "from": "B", "to": "D", "line": "main_dashed"},
+    {"type": "polygon", "points": ["A", "B", "C", "D"]},
+    {"type": "segment", "from": "A", "to": "C"},
+    {"type": "segment", "from": "A", "to": "H"},
+    {"type": "right_angle", "at": "H", "from": "A", "to": "He", "size": 2.6}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"A": [-0.063, 0.19], "B": [0.381, -0.127], "C": [-0.19, 0.19], "D": [-0.254, 0.19], "H": [0.063, -0.317]}
+}

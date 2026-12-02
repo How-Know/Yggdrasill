@@ -12,8 +12,9 @@
     {"id": "f", "type": "function", "expr": "k*x*(x^2-2)", "domain": [-1.712, 1.737]},
     {"id": "lm", "type": "label", "at": ["-sqrt(2)", 0], "text": "-\\sqrt{2}", "dir": "SW", "dist": 1.2},
     {"id": "lp", "type": "label", "at": ["sqrt(2)", 0], "text": "\\sqrt{2}", "dir": "SE", "dist": 1.2},
-    {"id": "lf", "type": "label", "at": ["21.2/u", "32.5/u"], "text": "y=f'(x)", "offset": [0, 0]}
+    {"id": "lf", "type": "label", "at": ["20.4/u", "33.1/u"], "text": "y=f'(x)", "offset": [0, 0]}
   ],
+  "snap_skip": ["lf"],
   "size": {"variant": "small"},
   "label_nudge": {"ax:x": [-0.931, -0.339], "ax:y": [0.0, -1.439], "ax:origin": [0.169, -0.423], "lm": [-2.54, 0.169], "lp": [0.085, -0.085]}
 }

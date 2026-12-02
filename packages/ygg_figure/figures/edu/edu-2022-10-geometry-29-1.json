@@ -4,7 +4,7 @@
   "ref": "edu-2022-10-geometry-29-1",
   "kind": "graph",
   "tags": ["parabola", "tangent-line", "conic-with-foci"],
-  "params": {"ox": 36.6629, "oy": 49.8641, "u": 2.4387},
+  "params": {"ox": 36.663, "oy": 49.8642, "u": 2.4388},
   "fit": ["ox", "oy", "u"],
   "canvas": {"width": 109.95, "height": 72.57, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [

@@ -12,9 +12,9 @@
     {"id": "B", "type": "point", "at": [0, 0], "label": {"dir": "SW", "dist": 0.8}},
     {"id": "C", "type": "point", "at": [3, 0], "label": {"dir": "SE", "dist": 0.8}},
     {"id": "D", "type": "point", "at": [3, 3], "label": {"dir": "NE", "dist": 0.8}},
-    {"id": "P", "type": "point", "at": ["3*cos(th)", "3*sin(th)"], "label": {"dir": "N", "dist": 2.2}},
-    {"id": "Q", "type": "point", "at": [3, "(3-3*cos(th))/sin(th)"], "label": {"dir": "E", "dist": 0.5}},
-    {"id": "R", "type": "point", "at": [3, "3*tan(th)"], "label": {"dir": "E", "dist": 0.8}},
+    {"id": "P", "type": "point", "at": ["3*cos(th)", "3*sin(th)"], "label": {"dir": "N", "dist": 3.0}},
+    {"id": "Q", "type": "point", "at": [3, "(3-3*cos(th))/sin(th)"], "label": {"offset": [1.95, -0.3]}},
+    {"id": "R", "type": "point", "at": [3, "3*tan(th)"], "label": {"offset": [1.95, 0.6]}},
     {"id": "T", "type": "point", "at": ["(3-3*sin(th))/cos(th)", 3]},
     {"type": "fill", "path": ["P", "Q", "R"]},
     {"type": "polygon", "points": ["A", "B", "C", "D"]},
@@ -25,6 +25,6 @@
     {"id": "f", "type": "label", "at": ["(P.x+6)/3", "(P.y+Q.y+R.y)/3"], "text": "f(\\theta)", "offset": [0.8, 0.5]}
   ],
   "size": {"variant": "medium"},
-  "label_nudge": {"A": [-0.202, -0.505], "B": [-0.101, 1.415], "C": [-0.101, 1.516], "D": [0.202, -1.112], "R": [-0.303, -0.303], "at": [-0.606, 0.0], "f": [-1.314, 1.112]},
-  "snap_skip": ["P", "Q"]
+  "label_nudge": {"A": [-0.202, -0.505], "B": [-0.101, 1.415], "C": [-0.101, 1.516], "D": [0.202, -1.112], "at": [-0.606, 0.0], "f": [-1.314, 1.112]},
+  "snap_skip": ["P", "Q", "R"]
 }
