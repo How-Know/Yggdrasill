@@ -4,7 +4,7 @@
   "ref": "edu-2018-10-na-11-1",
   "kind": "graph",
   "tags": ["plain-polygon"],
-  "params": {"ox": 14.1, "oy": 60.6, "u": 6.6},
+  "params": {"ox": 13.8772, "oy": 60.7602, "u": 6.6659},
   "fit": ["ox", "oy", "u"],
   "canvas": {"width": 67.24, "height": 68.1, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
@@ -23,5 +23,6 @@
     {"id": "t1", "type": "label", "at": [1, 0], "text": "1", "dir": "S", "dist": 1.4},
     {"id": "t6", "type": "label", "at": [6, 0], "text": "6", "dir": "S", "dist": 1.4}
   ],
-  "size": {"variant": "medium"}
+  "size": {"variant": "medium"},
+  "label_nudge": {"ax:x": [-0.74, 0.148], "ax:y": [0.0, -0.37], "ax:origin": [-0.296, -0.444], "A": [-0.222, -0.592], "B": [0.222, -0.666], "C": [0.074, -0.37], "D": [0.074, 0.666], "y7": [0.222, 0.296], "y1": [0.222, -0.074], "t1": [0.074, 0.0], "t6": [0.0, 0.148]}
 }

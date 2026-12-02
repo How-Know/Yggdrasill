@@ -4,7 +4,7 @@
   "ref": "edu-2024-10-calculus-26-1",
   "kind": "solid_graph",
   "tags": ["cross-section-volume", "section-square", "exp-log-curve"],
-  "params": {"ox": 11.3635, "oy": 42.8487, "exx": 13.0029, "exy": -1.851, "eyx": 3.262, "eyy": 7.7644, "ezz": 10.7766, "xs": 3.0042},
+  "params": {"ox": 11.3637, "oy": 42.8484, "exx": 13.0029, "exy": -1.851, "eyx": 3.262, "eyy": 7.7643, "ezz": 10.7761, "xs": 3.0042},
   "fit": ["ox", "oy", "exx", "exy", "eyx", "eyy", "ezz", "xs"],
   "canvas": {"width": 109.95, "height": 64.74, "origin": ["ox", "oy"], "unit": 1},
   "projection": {"x": ["exx", "exy"], "y": ["eyx", "eyy"], "z": [0, "ezz"]},
@@ -47,5 +47,5 @@
     {"id": "eq", "type": "label", "at": ["91-ox", "oy-45.5"], "text": "y=\\sqrt{(5-x)\\ln x}", "offset": [0, 0]}
   ],
   "size": {"variant": "large"},
-  "label_nudge": {"O": [-0.063, 0.444], "ly": [-0.063, -0.508], "lbl": [-2.094, 2.474]}
+  "label_nudge": {"O": [-0.063, 0.444], "ly": [-0.063, -0.508], "lbl": [-2.094, 2.728], "lx": [0.571, 0.127]}
 }

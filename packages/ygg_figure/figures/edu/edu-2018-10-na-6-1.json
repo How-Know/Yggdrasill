@@ -4,7 +4,7 @@
   "ref": "edu-2018-10-na-6-1",
   "kind": "graph",
   "tags": ["piecewise-graph", "polyline-graph"],
-  "params": {"ox": 29.0, "oy": 55.4, "u": 10.6},
+  "params": {"ox": 28.8773, "oy": 55.4808, "u": 10.6573},
   "fit": ["ox", "oy", "u"],
   "canvas": {"width": 62.45, "height": 64.03, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
@@ -28,5 +28,6 @@
     {"id": "t1", "type": "label", "at": [1, 0], "text": "1", "dir": "S", "dist": 1.8},
     {"id": "lf", "type": "on", "of": "f3", "x": 2.49, "label": {"text": "y=f(x)", "dir": "N", "dist": 1.5}}
   ],
-  "size": {"variant": "medium"}
+  "size": {"variant": "medium"},
+  "label_nudge": {"ax:x": [-0.687, 0.206], "ax:y": [0.206, -0.344], "ax:origin": [-0.069, -0.344], "y3": [0.55, -0.137], "y2": [-0.275, 0.275], "y1": [0.137, -0.275], "tm1": [0.344, 0.344], "t1": [0.0, 0.481], "lf": [-0.344, -0.069]}
 }

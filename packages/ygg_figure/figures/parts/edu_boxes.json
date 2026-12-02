@@ -1,0 +1,40 @@
+{
+  "format": "ygg-figure-parts/1",
+  "library": "csat-illust",
+  "parts": {
+    "dice_edu": {
+      "note": "비스듬히 본 주사위(윗면 1, 왼쪽 면 4, 오른쪽 면 5, 굵은 선). 가운데 꼭짓점이 (0,0), 13.3 x 15.7mm. 2025년 10월 교육청 확통 30번에서 잰 값.",
+      "source": "edu-2025-10-probstats-30-1",
+      "size": [13.5, 15.9],
+      "objects": [
+        {"id": "body", "type": "polygon", "points": [[0.158, 8.113], [6.623, 4.056], [6.623, -3.486], [0, -7.542], [-6.655, -3.486], [-6.655, 4.056]], "fill": "white", "line": "main", "width": 0.28},
+        {"id": "edge_left", "type": "segment", "from": [0, 0], "to": [-6.655, 4.056], "line": "main", "width": 0.28},
+        {"id": "edge_right", "type": "segment", "from": [0, 0], "to": [6.623, 4.056], "line": "main", "width": 0.28},
+        {"id": "edge_front", "type": "segment", "from": [0, 0], "to": [0, -7.542], "line": "main", "width": 0.28},
+        {"id": "pips", "type": "use", "part": "dice_edu_pips"}
+      ]
+    },
+    "open_box_edu_inside": {
+      "note": "뚜껑 없는 긴 상자의 안쪽 선(뒤쪽 모서리와 바닥 선, 뒤로 갈수록 좁아지게 그린 상자). 상자에 든 물건보다 먼저 그리고, 그 뒤에 open_box_edu 를 덧그린다. 원점은 앞면 왼쪽 아래. 2025년 10월 교육청 확통 30번에서 잰 값.",
+      "source": "edu-2025-10-probstats-30-1",
+      "defaults": {"w": 19.521, "h": 11.662, "dx": 22.532, "dy": 20.662, "dx2": 21.866, "dy2": 20.554, "hb": 10.838, "lw": 0.28},
+      "objects": [
+        {"id": "opening", "type": "polygon", "points": [[0, "h"], ["w", "h"], ["w+dx2", "h+dy"], ["dx", "h+dy"]], "fill": "white", "line": "none"},
+        {"id": "corner", "type": "segment", "from": ["dx", "h+dy-hb"], "to": ["dx", "h+dy"], "line": "main", "width": "lw"},
+        {"id": "floor_left", "type": "segment", "from": ["dx", "h+dy-hb"], "to": [0, 0], "line": "main", "width": "lw"},
+        {"id": "floor_back", "type": "segment", "from": ["dx", "h+dy-hb"], "to": ["w+dx2", "h+dy-hb"], "line": "main", "width": "lw"}
+      ]
+    },
+    "open_box_edu": {
+      "note": "뚜껑 없는 긴 상자의 앞면·오른쪽 옆면(흰색)과 윗테두리(뒤로 갈수록 좁아지게 그린 상자). 상자에 든 물건을 가리도록 맨 나중에(z 를 높여) 그린다. 원점은 앞면 왼쪽 아래, w·h 는 앞면 크기, (dx, dy) 는 왼쪽 뒤 모서리가 물러난 양, dx2·dy2 는 오른쪽 뒤 모서리가 물러난 양. 2025년 10월 교육청 확통 30번에서 잰 값.",
+      "source": "edu-2025-10-probstats-30-1",
+      "defaults": {"w": 19.521, "h": 11.662, "dx": 22.532, "dy": 20.662, "dx2": 21.866, "dy2": 20.554, "hb": 10.838, "lw": 0.28},
+      "objects": [
+        {"id": "side", "type": "polygon", "points": [["w", 0], ["w+dx2", "dy2"], ["w+dx2", "h+dy"], ["w", "h"]], "fill": "white", "fill_layer": 24, "line": "main", "width": "lw", "layer": 26},
+        {"id": "front", "type": "polygon", "points": [[0, 0], ["w", 0], ["w", "h"], [0, "h"]], "fill": "white", "fill_layer": 24, "line": "main", "width": "lw", "layer": 26},
+        {"id": "rim_left", "type": "segment", "from": [0, "h"], "to": ["dx", "h+dy"], "line": "main", "width": "lw", "layer": 26},
+        {"id": "rim_back", "type": "segment", "from": ["dx", "h+dy"], "to": ["w+dx2", "h+dy"], "line": "main", "width": "lw", "layer": 26}
+      ]
+    }
+  }
+}

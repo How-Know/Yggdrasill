@@ -4,7 +4,7 @@
   "ref": "edu-2026-10-common-14-1",
   "kind": "plane",
   "tags": ["quadrilateral-in-circle"],
-  "params": {"ox": 55.0, "oy": 29.0, "u": 9.47},
+  "params": {"ox": 55.1248, "oy": 28.9957, "u": 9.4951},
   "fit": ["ox", "oy", "u"],
   "canvas": {"width": 110.79, "height": 61.99, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
@@ -17,5 +17,6 @@
     {"id": "A", "type": "intersect", "of": ["k", "kd"], "near": [2, 2.5], "label": {"dir": "NE", "dist": 0.8}},
     {"type": "polygon", "points": ["A", "B", "C", "D"]}
   ],
-  "size": {"variant": "large"}
+  "size": {"variant": "large"},
+  "label_nudge": {"C": [0.063, -0.127], "D": [0.127, 0.38], "B": [0.254, 0.761], "A": [0.697, -0.38]}
 }

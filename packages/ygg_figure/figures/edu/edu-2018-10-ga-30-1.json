@@ -9,13 +9,14 @@
   "canvas": {"width": 88.44, "height": 56.37, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
     {"id": "ax", "type": "axes", "x": ["-44.2/u", "44.0/u"], "y": ["-27.2/u", "28.0/u"], "labels": {"origin": {"offset": [1.8, -2.3]}}},
-    {"id": "f1", "type": "function", "expr": "-x-pi", "domain": [-6.1, "-pi"]},
+    {"id": "f1", "type": "function", "expr": "-x-pi", "domain": [-6.0, "-pi"]},
     {"id": "f2", "type": "function", "expr": "k*sin(x)", "domain": ["-pi", "pi"]},
     {"id": "f3", "type": "function", "expr": "-x+pi", "domain": ["pi", 6.1]},
     {"id": "lm", "type": "label", "at": ["-pi", 0], "text": "-\\pi", "dir": "SW", "dist": 1.2},
     {"id": "lp", "type": "label", "at": ["pi", 0], "text": "\\pi", "dir": "SW", "dist": 1.2},
-    {"id": "lf", "type": "on", "of": "f1", "x": -6.1, "label": {"text": "y=f(x)", "dir": "N", "dist": 1.5}}
+    {"id": "lf", "type": "label", "at": ["-33.7/u", "21.9/u"], "text": "y=f(x)", "offset": [0, 0]}
   ],
+  "snap_skip": ["lf"],
   "size": {"variant": "large"},
-  "label_nudge": {"ax:x": [-0.19, 0.476], "ax:y": [0.095, -0.095], "ax:origin": [0.095, 0.19], "lm": [-1.428, -0.286], "lp": [0.381, -0.095], "lf": [2.475, -0.857]}
+  "label_nudge": {"ax:x": [-0.19, 0.476], "ax:y": [0.095, -0.095], "ax:origin": [0.095, 0.19], "lm": [-1.428, -0.286], "lp": [0.381, -0.095], }
 }

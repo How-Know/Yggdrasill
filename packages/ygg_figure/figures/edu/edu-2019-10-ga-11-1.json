@@ -4,13 +4,13 @@
   "ref": "edu-2019-10-ga-11-1",
   "kind": "graph",
   "tags": ["two-conics", "parabola", "conic-focus-triangle"],
-  "params": {"ox": 56.0, "oy": 46.0, "u": 19.0},
+  "params": {"ox": 55.7964, "oy": 45.9812, "u": 19.4743},
   "fit": ["ox", "oy", "u"],
   "canvas": {"width": 109.99, "height": 56.43, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
-    {"id": "ax", "type": "axes", "x": ["-37.5/u", "36.0/u"], "y": ["-9.0/u", "42.0/u"]},
-    {"id": "p1", "type": "parametric", "var": "s", "t": [-0.47, 1.97], "x": "s^2/4", "y": "s"},
-    {"id": "p2", "type": "parametric", "var": "s", "t": [-0.47, 1.97], "x": "-s^2/4", "y": "s"},
+    {"id": "ax", "type": "axes", "x": ["-37.5/u", "36.0/u"], "y": ["-9.0/u", "44.4/u"]},
+    {"id": "p1", "type": "parametric", "var": "s", "t": [-0.47, 1.92], "x": "s^2/4", "y": "s"},
+    {"id": "p2", "type": "parametric", "var": "s", "t": [-0.47, 1.92], "x": "-s^2/4", "y": "s"},
     {"id": "O", "type": "point", "at": [0, 0]},
     {"id": "F", "type": "point", "at": [1, 0], "label": {"dir": "S", "dist": 1.2}},
     {"id": "P", "type": "point", "at": [0.5, "sqrt(2)"], "label": {"dir": "NW", "dist": 0.8}},
@@ -20,5 +20,6 @@
     {"id": "l1", "type": "label", "at": [0.97, 1.97], "text": "y^2=4px", "dir": "E", "dist": 1.0},
     {"id": "l2", "type": "label", "at": [-0.97, 1.97], "text": "y^2=-4px", "dir": "W", "dist": 1.0}
   ],
-  "size": {"variant": "large"}
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [-0.318, 0.191], "ax:y": [0.0, 2.35], "ax:origin": [-0.127, -0.127], "F": [0.318, -0.064], "P": [1.27, 0.762], "Q": [-1.016, 0.254], "l1": [-0.826, 0.572], "l2": [0.762, 0.572]}
 }

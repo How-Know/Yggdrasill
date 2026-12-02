@@ -4,11 +4,11 @@
   "ref": "edu-2019-10-na-12-1",
   "kind": "graph",
   "tags": ["curve-and-line", "polynomial-curve", "points-on-curve"],
-  "params": {"ox": 43.2, "oy": 28.0, "u": 5.55, "h": 4.02, "a": 0.254},
+  "params": {"ox": 43.095, "oy": 28.0857, "u": 5.6015, "h": 4.0045, "a": 0.2531},
   "fit": ["ox", "oy", "u", "h", "a"],
   "canvas": {"width": 109.99, "height": 50.33, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
-    {"id": "ax", "type": "axes", "x": ["-24.9/u", "50.8/u"], "y": ["-21.5/u", "26.3/u"], "labels": {"origin": {"offset": [2.0, -2.3]}}},
+    {"id": "ax", "type": "axes", "x": ["-24.9/u", "49.0/u"], "y": ["-21.5/u", "26.3/u"], "labels": {"origin": {"offset": [2.0, -2.3]}}},
     {"id": "f", "type": "function", "expr": "h-a*(x-2)^2", "domain": [-3.55, 7.55]},
     {"id": "l2", "type": "segment", "from": ["-24.9/u", 2], "to": ["47.6/u", 2]},
     {"type": "segment", "from": [-1, 0], "to": [-1, "h-9a"], "line": "dashed"},
@@ -29,7 +29,9 @@
     {"id": "t7", "type": "label", "at": [7, 0], "text": "7", "dir": "SE", "dist": 1.0},
     {"id": "y2", "type": "label", "at": [0, 2], "text": "2", "dir": "SE", "dist": 0.8},
     {"id": "ly", "type": "label", "at": ["43.5/u", 2], "text": "y=2", "dir": "N", "dist": 1.2},
-    {"id": "lf", "type": "on", "of": "f", "x": 3.2, "label": {"text": "y=f(x)", "dir": "NE", "dist": 1.5}}
+    {"id": "lf", "type": "label", "at": ["25.4/u", "20.1/u"], "text": "y=f(x)", "offset": [0, 0]}
   ],
-  "size": {"variant": "large"}
+  "snap_skip": ["lf"],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [-2.286, 0.254], "ax:y": [0.318, 0.318], "ax:origin": [0.318, 0.191], "tm3": [-1.207, 0.0], "tm1": [0.762, 0.064], "t2": [0.127, 0.572], "t4": [-0.127, 0.381], "t5": [0.0, 0.572], "t7": [0.254, -0.318], "y2": [0.191, -0.381], "ly": [-0.381, -0.381]}
 }

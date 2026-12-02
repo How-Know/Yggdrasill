@@ -4,7 +4,7 @@
   "ref": "edu-2023-10-calculus-25-1",
   "kind": "solid_graph",
   "tags": ["cross-section-volume", "section-square", "root-curve"],
-  "params": {"ox": 11.2768, "oy": 38.9369, "exx": 13.5059, "exy": -2.8839, "eyx": 6.8339, "eyy": 5.721, "ezz": 13.6588, "xs": 2.5631},
+  "params": {"ox": 11.2494, "oy": 38.9312, "exx": 13.5074, "exy": -2.8826, "eyx": 6.8393, "eyy": 5.7163, "ezz": 13.651, "xs": 2.5671},
   "fit": ["ox", "oy", "exx", "exy", "eyx", "eyy", "ezz", "xs"],
   "canvas": {"width": 109.95, "height": 61.36, "origin": ["ox", "oy"], "unit": 1},
   "projection": {"x": ["exx", "exy"], "y": ["eyx", "eyy"], "z": [0, "ezz"]},
@@ -46,5 +46,5 @@
     {"id": "eq", "type": "label", "at": ["94.5-ox", "oy-47"], "text": "y=\\dfrac{2}{\\sqrt{x}}", "offset": [0, 0]}
   ],
   "size": {"variant": "large"},
-  "label_nudge": {"O": [-0.317, 0.508], "lx": [-0.254, 0.254], "ly": [-0.317, -1.016], "lal": [-2.476, 2.222], "lbl": [-2.285, 2.158]}
+  "label_nudge": {"O": [-0.317, 0.445], "lx": [-0.254, 0.254], "ly": [-0.317, -1.016], "lal": [-2.539, 2.222], "lbl": [-2.285, 2.158], "eq": [-1.777, 1.587]}
 }

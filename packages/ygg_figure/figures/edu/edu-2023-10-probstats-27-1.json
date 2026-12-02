@@ -1,0 +1,15 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2023-10-probstats-27-1",
+  "kind": "illustration",
+  "tags": ["folding-chair", "round-table"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 66.81, "height": 46.97, "origin": [0, 46.97], "unit": 1},
+  "objects": [
+    {"id": "chairs_left", "type": "use", "part": "folding_chairs_edu_ring8_left", "at": [0, 0]},
+    {"id": "chairs_center", "type": "use", "part": "folding_chairs_edu_ring8_center", "at": [25.95, 0]},
+    {"id": "chairs_right", "type": "use", "part": "folding_chairs_edu_ring8_right", "at": [41.487, 0]}
+  ],
+  "size": {"variant": "medium"}
+}

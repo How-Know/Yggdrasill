@@ -4,7 +4,7 @@
   "ref": "edu-2019-10-ga-16-1",
   "kind": "plane",
   "tags": ["two-circles", "theta-limit"],
-  "params": {"ox": 46.774, "oy": 27.1823, "u": 24.2344, "th": 25.3885},
+  "params": {"ox": 46.7746, "oy": 27.1814, "u": 24.2338, "th": 25.3887},
   "fit": ["ox", "oy", "u", "th"],
   "canvas": {"width": 109.99, "height": 53.5, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [

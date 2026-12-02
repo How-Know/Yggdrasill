@@ -4,7 +4,7 @@
   "ref": "edu-2022-10-common-4-1",
   "kind": "graph",
   "tags": ["piecewise-graph"],
-  "params": {"ox": 26.1173, "oy": 47.798, "u": 7.5125, "m": 1.6588, "c": 1.0166},
+  "params": {"ox": 26.1173, "oy": 47.798, "u": 7.5123, "m": 1.6585, "c": 1.0164},
   "fit": ["ox", "oy", "u", "m", "c"],
   "canvas": {"width": 68.72, "height": 68.55, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [

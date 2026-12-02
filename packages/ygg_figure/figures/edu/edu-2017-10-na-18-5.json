@@ -4,7 +4,7 @@
   "ref": "edu-2017-10-na-18-5",
   "kind": "plane",
   "tags": ["series-repeat", "triangle-in-circle"],
-  "params": {"ox": 27.0, "oy": 16.4, "u": 9.12, "gx": 52.8, "gy": 44.8},
+  "params": {"ox": 26.7403, "oy": 16.4258, "u": 9.1356, "gx": 52.9659, "gy": 44.7613},
   "fit": ["ox", "oy", "u", "gx", "gy"],
   "canvas": {"width": 106.18, "height": 77.52, "origin": ["ox", "oy"], "unit": "u"},
   "parts": {
@@ -40,5 +40,6 @@
     {"id": "F", "type": "label", "at": [2.5, "-sqrt(3)/2"], "text": "\\mathrm{F}", "dir": "E", "dist": 0.8},
     {"id": "O", "type": "label", "at": [1.05, -1.38], "text": "O", "dir": "SE", "dist": 1.0}
   ],
-  "size": {"variant": "large"}
+  "size": {"variant": "large"},
+  "label_nudge": {"A": [-0.08, 0.32], "B": [0.48, 0.08], "C": [0.16, 0.16], "D": [0.16, 0.4], "E": [0.16, 0.08], "F": [-0.24, 0.16], "O": [-0.559, 0.4]}
 }

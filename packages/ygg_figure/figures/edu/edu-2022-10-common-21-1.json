@@ -4,7 +4,7 @@
   "ref": "edu-2022-10-common-21-1",
   "kind": "graph",
   "tags": ["exp-log-curve", "curve-and-line", "triangle-on-graph"],
-  "params": {"ox": 35.171, "oy": 57.8006, "u": 4.7019},
+  "params": {"ox": 35.1697, "oy": 57.8072, "u": 4.6974},
   "fit": ["ox", "oy", "u"],
   "canvas": {"width": 74.0, "height": 66.22, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
@@ -23,5 +23,5 @@
     {"id": "ll", "type": "label", "at": [-5.6, 5.6], "text": "y=-\\sqrt{3}x", "offset": [0, 0]}
   ],
   "size": {"variant": "medium"},
-  "label_nudge": {"ax:x": [0.063, -0.127], "ax:origin": [0.19, 0.0], "A": [-0.127, 1.14], "B": [0.19, -0.063], "lf": [0.444, 1.647], "ll": [-0.317, 1.774]}
+  "label_nudge": {"ax:x": [0.063, -0.127], "ax:origin": [0.19, 0.0], "A": [-0.19, 1.14], "B": [0.253, 0.0], "lf": [0.444, 1.647], "ll": [-0.38, 1.774], "ax:y": [-0.76, 0.0]}
 }

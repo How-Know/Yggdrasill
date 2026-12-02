@@ -4,7 +4,7 @@
   "ref": "edu-2023-10-common-10-1",
   "kind": "graph",
   "tags": ["parabola", "curve-and-line", "polynomial-curve"],
-  "params": {"ox": 28.9103, "oy": 57.9672, "u": 7.9732, "k": 1.0042, "t": 1.1503},
+  "params": {"ox": 28.9099, "oy": 57.9661, "u": 7.9724, "k": 1.004, "t": 1.1505},
   "fit": ["ox", "oy", "u", "k", "t"],
   "canvas": {"width": 76.96, "height": 73.2, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
