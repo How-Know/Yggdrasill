@@ -1,0 +1,30 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2020-10-ga-10-1",
+  "kind": "illustration",
+  "tags": [
+    "number-card"
+  ],
+  "library": [
+    "csat-illust"
+  ],
+  "canvas": {
+    "width": 110.02,
+    "height": 22.85,
+    "origin": [
+      0,
+      22.85
+    ],
+    "unit": 1
+  },
+  "objects": [
+    {"id": "card1", "type": "use", "part": "card_double_frame", "at": [14.28, 11.24], "rotate": 4.25, "words": {"n": "A"}},
+    {"id": "card2", "type": "use", "part": "card_double_frame", "at": [31.27, 15.13], "rotate": -13.75, "words": {"n": "B"}},
+    {"id": "card3", "type": "use", "part": "card_double_frame", "at": [49.32, 6.97], "rotate": 4.25, "words": {"n": "B"}},
+    {"id": "card4", "type": "use", "part": "card_double_frame", "at": [63.96, 16.05], "rotate": -7.5, "words": {"n": "C"}},
+    {"id": "card5", "type": "use", "part": "card_double_frame", "at": [79.41, 8.57], "rotate": 3.5, "words": {"n": "C"}},
+    {"id": "card6", "type": "use", "part": "card_double_frame", "at": [95.31, 11.59], "rotate": -10, "words": {"n": "C"}}
+  ],
+  "size": {"variant": "large"}
+}

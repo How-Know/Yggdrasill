@@ -1,0 +1,32 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2019-10-na-13-1",
+  "kind": "graph",
+  "tags": ["area-between", "single-function"],
+  "params": {"ox": 39.7258, "oy": 45.9898, "u": 19.0191, "a": 0.7531, "b": 1.3639},
+  "fit": ["ox", "oy", "u", "a", "b"],
+  "canvas": {"width": 109.99, "height": 71.45, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "g", "type": "function", "expr": "1-a*sin(b*(x-1))", "domain": [-0.42, 2.44]},
+    {"type": "fill", "path": [[0, "1+a*sin(b)"], {"curve": "g", "to": [2, "1-a*sin(b)"]}, [2, 0], [0, 0]]},
+    {"id": "ax", "type": "axes", "x": ["-28.0/u", "58.5/u"], "y": ["-22.5/u", "44.0/u"], "labels": {"origin": {"offset": [-2.4, -2.6]}}},
+    {"type": "segment", "from": [0, 2], "to": [2, 2], "line": "dashed"},
+    {"type": "segment", "from": [2, 2], "to": [2, 0], "line": "dashed"},
+    {"type": "segment", "from": [-1, 1], "to": [1, 1], "line": "dashed"},
+    {"type": "segment", "from": [-1, 1], "to": [-1, -1], "line": "dashed"},
+    {"type": "segment", "from": [-1, -1], "to": [1, -1], "line": "dashed"},
+    {"type": "segment", "from": [1, 1], "to": [1, -1], "line": "dashed"},
+    {"id": "f", "type": "function", "expr": "-a*sin(b*x)", "domain": [-1.42, 1.44]},
+    {"id": "xm1", "type": "label", "at": [-1, 0], "text": "-1", "dir": "SW", "dist": 1.6},
+    {"id": "x1", "type": "label", "at": [1, 0], "text": "1", "dir": "SE", "dist": 1.2},
+    {"id": "x2", "type": "label", "at": [2, 0], "text": "2", "dir": "S", "dist": 1.4},
+    {"id": "y1", "type": "label", "at": [0, 1], "text": "1", "dir": "NW", "dist": 1.2},
+    {"id": "y2", "type": "label", "at": [0, 2], "text": "2", "dir": "W", "dist": 1.2},
+    {"id": "ym1", "type": "label", "at": [0, -1], "text": "-1", "dir": "SW", "dist": 1.2},
+    {"id": "lg", "type": "label", "at": [2.5, 0.47], "text": "y=g(x)", "offset": [0, 0]},
+    {"id": "lf", "type": "label", "at": [1.75, -0.55], "text": "y=f(x)", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [-1.715, 0.064], "ax:y": [0.191, -0.381], "ax:origin": [0.508, 0.0], "xm1": [-0.572, 0.127], "x1": [-0.127, -0.635], "x2": [0.0, 0.191], "y1": [0.381, 0.191], "y2": [0.826, 0.191], "ym1": [-0.635, -0.127], "lf": [-1.397, 0.127]}
+}

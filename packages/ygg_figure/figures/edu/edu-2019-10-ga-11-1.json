@@ -1,0 +1,24 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2019-10-ga-11-1",
+  "kind": "graph",
+  "tags": ["two-conics", "parabola", "conic-focus-triangle"],
+  "params": {"ox": 56.0, "oy": 46.0, "u": 19.0},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 109.99, "height": 56.43, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-37.5/u", "36.0/u"], "y": ["-9.0/u", "42.0/u"]},
+    {"id": "p1", "type": "parametric", "var": "s", "t": [-0.47, 1.97], "x": "s^2/4", "y": "s"},
+    {"id": "p2", "type": "parametric", "var": "s", "t": [-0.47, 1.97], "x": "-s^2/4", "y": "s"},
+    {"id": "O", "type": "point", "at": [0, 0]},
+    {"id": "F", "type": "point", "at": [1, 0], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "P", "type": "point", "at": [0.5, "sqrt(2)"], "label": {"dir": "NW", "dist": 0.8}},
+    {"id": "Q", "type": "point", "at": [-0.5, "sqrt(2)"], "label": {"dir": "NE", "dist": 0.8}},
+    {"id": "h", "type": "segment", "from": ["-37.5/u", "sqrt(2)"], "to": ["34.0/u", "sqrt(2)"]},
+    {"type": "polyline", "points": ["O", "P", "F"]},
+    {"id": "l1", "type": "label", "at": [0.97, 1.97], "text": "y^2=4px", "dir": "E", "dist": 1.0},
+    {"id": "l2", "type": "label", "at": [-0.97, 1.97], "text": "y^2=-4px", "dir": "W", "dist": 1.0}
+  ],
+  "size": {"variant": "large"}
+}

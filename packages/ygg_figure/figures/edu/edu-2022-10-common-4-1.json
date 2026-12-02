@@ -1,0 +1,31 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2022-10-common-4-1",
+  "kind": "graph",
+  "tags": ["piecewise-graph"],
+  "params": {"ox": 26.1173, "oy": 47.798, "u": 7.5125, "m": 1.6588, "c": 1.0166},
+  "fit": ["ox", "oy", "u", "m", "c"],
+  "canvas": {"width": 68.72, "height": 68.55, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-26.2/u", "42.5/u"], "y": ["-20.7/u", "46.3/u"], "labels": {"origin": {"offset": [-2.1, -2.6]}}},
+    {"type": "polyline", "points": [[0, 4], [-1, 4], [-1, 0]], "line": "dashed"},
+    {"type": "polyline", "points": [[0, 2], [2, 2], [2, -2], [0, -2]], "line": "dashed"},
+    {"id": "f1", "type": "function", "expr": "c*(x+1)^2", "domain": ["-25.5/u", -1]},
+    {"id": "f2", "type": "function", "expr": "-2x+2", "domain": [-1, 2]},
+    {"id": "f3", "type": "function", "expr": "2+m*(x-2)", "domain": [2, "32.3/u"]},
+    {"type": "dot", "at": [-1, 4], "kind": "open"},
+    {"type": "dot", "at": [-1, 0], "kind": "filled"},
+    {"type": "dot", "at": [2, 2], "kind": "open"},
+    {"type": "dot", "at": [2, -2], "kind": "filled"},
+    {"id": "tm1", "type": "label", "at": [-1, 0], "text": "-1", "dir": "S", "dist": 1.6},
+    {"id": "t1", "type": "label", "at": [1, 0], "text": "1", "dir": "SW", "dist": 1.2},
+    {"id": "t2", "type": "label", "at": [2, 0], "text": "2", "dir": "SE", "dist": 1.2},
+    {"id": "y4", "type": "label", "at": [0, 4], "text": "4", "dir": "E", "dist": 1.2},
+    {"id": "y2", "type": "label", "at": [0, 2], "text": "2", "dir": "W", "dist": 1.2},
+    {"id": "ym2", "type": "label", "at": [0, -2], "text": "-2", "dir": "W", "dist": 1.2},
+    {"id": "lf", "type": "label", "at": [4.27, 3.55], "text": "y=f(x)", "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"ax:x": [-0.063, -0.127], "ax:y": [-0.317, 0.063], "ax:origin": [0.127, 0.19], "tm1": [-1.078, 0.507], "t1": [0.951, -0.697], "t2": [0.127, -0.634], "y4": [-0.127, 0.063], "y2": [0.063, 0.254], "ym2": [0.063, 0.19], "lf": [-0.063, 0.761]}
+}

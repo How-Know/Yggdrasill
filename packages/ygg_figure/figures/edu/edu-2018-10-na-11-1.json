@@ -1,0 +1,27 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2018-10-na-11-1",
+  "kind": "graph",
+  "tags": ["plain-polygon"],
+  "params": {"ox": 14.1, "oy": 60.6, "u": 6.6},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 67.24, "height": 68.1, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-14.1/u", "53.0/u"], "y": ["-7.4/u", "59.5/u"]},
+    {"id": "A", "type": "point", "at": [1, 1], "label": {"dir": "SW", "dist": 1.0}},
+    {"id": "B", "type": "point", "at": [6, 1], "label": {"dir": "SE", "dist": 1.0}},
+    {"id": "C", "type": "point", "at": [6, 7], "label": {"dir": "NE", "dist": 1.0}},
+    {"id": "D", "type": "point", "at": [1, 7], "label": {"dir": "NW", "dist": 1.0}},
+    {"type": "segment", "from": [0, 7], "to": "D", "line": "dashed"},
+    {"type": "segment", "from": [0, 1], "to": "A", "line": "dashed"},
+    {"type": "segment", "from": [1, 0], "to": "A", "line": "dashed"},
+    {"type": "segment", "from": [6, 0], "to": "B", "line": "dashed"},
+    {"type": "polygon", "points": ["A", "B", "C", "D"]},
+    {"id": "y7", "type": "label", "at": [0, 7], "text": "7", "dir": "W", "dist": 1.2},
+    {"id": "y1", "type": "label", "at": [0, 1], "text": "1", "dir": "W", "dist": 1.2},
+    {"id": "t1", "type": "label", "at": [1, 0], "text": "1", "dir": "S", "dist": 1.4},
+    {"id": "t6", "type": "label", "at": [6, 0], "text": "6", "dir": "S", "dist": 1.4}
+  ],
+  "size": {"variant": "medium"}
+}

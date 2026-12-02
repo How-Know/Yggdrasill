@@ -1,0 +1,38 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2019-10-ga-28-1",
+  "kind": "illustration",
+  "tags": [
+    "plain-polygon"
+  ],
+  "library": [
+    "csat-illust"
+  ],
+  "canvas": {
+    "width": 109.99,
+    "height": 19.03,
+    "origin": [
+      0,
+      19.03
+    ],
+    "unit": 1
+  },
+  "objects": [
+    {"id": "tri1", "type": "polygon", "points": [[4.3, 3.22], [17.16, 3.22], [4.3, 16.08]]},
+    {"id": "mark1", "type": "use", "part": "piece_mark_circle", "at": [7.94, 7.33]},
+    {"id": "tri2", "type": "polygon", "points": [[19.03, 3.22], [31.89, 3.22], [19.03, 16.08]]},
+    {"id": "mark2", "type": "use", "part": "piece_mark_star", "at": [23.08, 7.3]},
+    {"id": "tri3", "type": "polygon", "points": [[33.77, 3.22], [46.63, 3.22], [33.77, 16.08]]},
+    {"id": "mark3", "type": "use", "part": "piece_mark_double_circle", "at": [37.59, 7.3]},
+    {"id": "tri4", "type": "polygon", "points": [[48.5, 3.22], [61.36, 3.22], [48.5, 16.08]]},
+    {"id": "mark4", "type": "use", "part": "piece_mark_double_circle", "at": [52.39, 7.3]},
+    {"id": "tri5", "type": "polygon", "points": [[63.23, 3.22], [76.09, 3.22], [63.23, 16.08]]},
+    {"id": "mark5", "type": "use", "part": "piece_mark_double_circle", "at": [66.87, 7.3]},
+    {"id": "tri6", "type": "polygon", "points": [[77.96, 3.22], [90.82, 3.22], [77.96, 16.08]]},
+    {"id": "mark6", "type": "use", "part": "piece_mark_double_circle", "at": [81.73, 7.3]},
+    {"id": "square", "type": "polygon", "points": [[92.57, 3.22], [105.43, 3.22], [105.43, 16.08], [92.57, 16.08]]},
+    {"id": "mark7", "type": "use", "part": "piece_mark_diamond", "at": [98.97, 9.49]}
+  ],
+  "size": {"variant": "large"}
+}

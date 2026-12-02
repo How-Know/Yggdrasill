@@ -1,0 +1,48 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2016-10-na-30-1",
+  "kind": "illustration",
+  "tags": [],
+  "library": [
+    "csat-illust"
+  ],
+  "canvas": {
+    "width": 55.55,
+    "height": 63.02,
+    "origin": [
+      0,
+      63.02
+    ],
+    "unit": 1
+  },
+  "objects": [
+    {"id": "desk", "type": "shape", "fill": 0.847, "line": "main", "width": 0.13, "d": "M 21.87 63.220000000000006 L 21.87 55.6 L 54.55 55.6 L 54.55 63.220000000000006"},
+    {"id": "desk_name", "type": "label", "at": [38.23, 59.39], "tex": "교탁", "size": 11.5, "offset": [0, 0]},
+    {"id": "col1", "type": "label", "at": [29.06, 48.47], "tex": "1분단", "size": 10.5, "offset": [0, 0]},
+    {"id": "col1_arrow", "type": "use", "part": "arrow_bold_down", "at": [28.79, 42.31]},
+    {"id": "col2", "type": "label", "at": [47.62, 48.47], "tex": "2분단", "size": 10.5, "offset": [0, 0]},
+    {"id": "col2_arrow", "type": "use", "part": "arrow_bold_down", "at": [47.41, 42.31]},
+    {"id": "row1_a", "type": "label", "at": [4.57, 34.86], "tex": "첫째", "size": 10.5, "offset": [0, 0]},
+    {"id": "row1_b", "type": "label", "at": [12.15, 34.86], "tex": "줄", "size": 10.5, "offset": [0, 0]},
+    {"id": "row1_arrow", "type": "use", "part": "arrow_bold_right", "at": [17.74, 34.71]},
+    {"id": "seat11", "type": "shape", "line": "main", "width": 0.13, "d": "M 21.87 38.59 L 35.92 38.59 L 35.92 31.05 L 21.87 31.05 Z"},
+    {"id": "seat12", "type": "shape", "line": "main", "width": 0.13, "d": "M 40.49 38.59 L 54.55 38.59 L 54.55 31.05 L 40.49 31.05 Z"},
+    {"id": "row2_a", "type": "label", "at": [4.57, 24.57], "tex": "둘째", "size": 10.5, "offset": [0, 0]},
+    {"id": "row2_b", "type": "label", "at": [12.15, 24.57], "tex": "줄", "size": 10.5, "offset": [0, 0]},
+    {"id": "row2_arrow", "type": "use", "part": "arrow_bold_right", "at": [17.74, 24.43]},
+    {"id": "seat21", "type": "shape", "line": "main", "width": 0.13, "d": "M 21.87 28.3 L 35.92 28.3 L 35.92 20.76 L 21.87 20.76 Z"},
+    {"id": "seat22", "type": "shape", "line": "main", "width": 0.13, "d": "M 40.49 28.3 L 54.55 28.3 L 54.55 20.76 L 40.49 20.76 Z"},
+    {"id": "row3_a", "type": "label", "at": [4.57, 14.29], "tex": "셋째", "size": 10.5, "offset": [0, 0]},
+    {"id": "row3_b", "type": "label", "at": [12.15, 14.29], "tex": "줄", "size": 10.5, "offset": [0, 0]},
+    {"id": "row3_arrow", "type": "use", "part": "arrow_bold_right", "at": [17.74, 14.14]},
+    {"id": "seat31", "type": "shape", "line": "main", "width": 0.13, "d": "M 21.87 18.01 L 35.92 18.01 L 35.92 10.48 L 21.87 10.48 Z"},
+    {"id": "seat32", "type": "shape", "line": "main", "width": 0.13, "d": "M 40.49 18.01 L 54.55 18.01 L 54.55 10.48 L 40.49 10.48 Z"},
+    {"id": "row4_a", "type": "label", "at": [4.57, 4.0], "tex": "넷째", "size": 10.5, "offset": [0, 0]},
+    {"id": "row4_b", "type": "label", "at": [12.15, 4.0], "tex": "줄", "size": 10.5, "offset": [0, 0]},
+    {"id": "row4_arrow", "type": "use", "part": "arrow_bold_right", "at": [17.74, 3.85]},
+    {"id": "seat41", "type": "shape", "line": "main", "width": 0.13, "d": "M 21.87 7.73 L 35.92 7.73 L 35.92 0.21 L 21.87 0.21 Z"},
+    {"id": "seat42", "type": "shape", "line": "main", "width": 0.13, "d": "M 40.49 7.73 L 54.55 7.73 L 54.55 0.21 L 40.49 0.21 Z"}
+  ],
+  "size": {"variant": "small"}
+}

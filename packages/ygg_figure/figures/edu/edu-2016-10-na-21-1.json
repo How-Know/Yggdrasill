@@ -1,0 +1,18 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2016-10-na-21-1",
+  "kind": "graph",
+  "tags": ["single-function", "polynomial-curve"],
+  "params": {"ox": 26.3, "oy": 43.0, "u": 6.5, "k": 4.1},
+  "fit": ["ox", "oy", "u", "k"],
+  "canvas": {"width": 54.88, "height": 80.29, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-26.3/u", "28.2/u"], "y": ["-37.3/u", "42.6/u"]},
+    {"id": "f", "type": "function", "expr": "k*x*(x^2-2)", "domain": [-1.712, 1.737]},
+    {"id": "lm", "type": "label", "at": ["-sqrt(2)", 0], "text": "-\\sqrt{2}", "dir": "SW", "dist": 1.2},
+    {"id": "lp", "type": "label", "at": ["sqrt(2)", 0], "text": "\\sqrt{2}", "dir": "SE", "dist": 1.2},
+    {"id": "lf", "type": "on", "of": "f", "x": 1.72, "label": {"text": "y=f'(x)", "dir": "E", "dist": 2.0}}
+  ],
+  "size": {"variant": "small"}
+}

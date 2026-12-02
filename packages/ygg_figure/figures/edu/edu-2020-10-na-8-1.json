@@ -1,0 +1,205 @@
+{
+ "format": "ygg-figure/1",
+ "style": "csat-2026.2",
+ "ref": "edu-2020-10-na-8-1",
+ "kind": "graph",
+ "tags": [
+  "piecewise-graph"
+ ],
+ "params": {
+  "ox": 47.0,
+  "oy": 63.4,
+  "u": 13.45
+ },
+ "fit": [
+  "ox",
+  "oy",
+  "u"
+ ],
+ "canvas": {
+  "width": 110.02,
+  "height": 70.88,
+  "origin": [
+   "ox",
+   "oy"
+  ],
+  "unit": "u"
+ },
+ "objects": [
+  {
+   "id": "ax",
+   "type": "axes",
+   "x": [
+    "-16.0/u",
+    "35.8/u"
+   ],
+   "y": [
+    "-6.7/u",
+    "61.5/u"
+   ],
+   "labels": {
+    "origin": {
+     "offset": [
+      -2.2,
+      -2.6
+     ]
+    }
+   }
+  },
+  {
+   "type": "segment",
+   "from": [
+    0,
+    4
+   ],
+   "to": [
+    1,
+    4
+   ],
+   "line": "dashed"
+  },
+  {
+   "type": "segment",
+   "from": [
+    1,
+    4
+   ],
+   "to": [
+    1,
+    0
+   ],
+   "line": "dashed"
+  },
+  {
+   "type": "segment",
+   "from": [
+    0,
+    2
+   ],
+   "to": [
+    1,
+    2
+   ],
+   "line": "dashed"
+  },
+  {
+   "id": "f1",
+   "type": "function",
+   "expr": "4",
+   "domain": [
+    "-16.0/u",
+    0
+   ]
+  },
+  {
+   "id": "f2",
+   "type": "function",
+   "expr": "4*x^2",
+   "domain": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "f3",
+   "type": "function",
+   "expr": "-2*x+4",
+   "domain": [
+    1,
+    2.2
+   ]
+  },
+  {
+   "type": "dot",
+   "at": [
+    0,
+    4
+   ],
+   "kind": "open"
+  },
+  {
+   "type": "dot",
+   "at": [
+    1,
+    4
+   ],
+   "kind": "filled"
+  },
+  {
+   "type": "dot",
+   "at": [
+    1,
+    2
+   ],
+   "kind": "open"
+  },
+  {
+   "type": "dot",
+   "at": [
+    0,
+    0
+   ],
+   "kind": "filled"
+  },
+  {
+   "id": "y4",
+   "type": "label",
+   "at": [
+    0,
+    4
+   ],
+   "text": "4",
+   "dir": "NW",
+   "dist": 1.4
+  },
+  {
+   "id": "y2",
+   "type": "label",
+   "at": [
+    0,
+    2
+   ],
+   "text": "2",
+   "dir": "W",
+   "dist": 1.6
+  },
+  {
+   "id": "x1",
+   "type": "label",
+   "at": [
+    1,
+    0
+   ],
+   "text": "1",
+   "dir": "S",
+   "dist": 1.4
+  },
+  {
+   "id": "x2",
+   "type": "label",
+   "at": [
+    2,
+    0
+   ],
+   "text": "2",
+   "dir": "SW",
+   "dist": 1.2
+  },
+  {
+   "id": "lf",
+   "type": "label",
+   "at": [
+    2.04,
+    1.18
+   ],
+   "text": "y=f(x)",
+   "offset": [
+    0,
+    0
+   ]
+  }
+ ],
+ "size": {
+  "variant": "large"
+ }
+}

@@ -1,0 +1,192 @@
+{
+ "format": "ygg-figure/1",
+ "style": "csat-2026.2",
+ "ref": "edu-2020-10-ga-27-1",
+ "kind": "graph",
+ "tags": [
+  "area-between",
+  "single-function"
+ ],
+ "params": {
+  "ox": 32.75,
+  "oy": 37.61,
+  "u": 22.37,
+  "k": 1.112
+ },
+ "fit": [
+  "ox",
+  "oy",
+  "u",
+  "k"
+ ],
+ "canvas": {
+  "width": 110.02,
+  "height": 61.36,
+  "origin": [
+   "ox",
+   "oy"
+  ],
+  "unit": "u"
+ },
+ "objects": [
+  {
+   "id": "f",
+   "type": "function",
+   "expr": "k*(-4.6343*x+8.8579*x^2-6.1176*x^3+2.0186*x^4-0.2662*x^5)",
+   "domain": [
+    -0.21,
+    2.31
+   ],
+   "samples": 600
+  },
+  {
+   "type": "fill",
+   "path": [
+    [
+     0,
+     0
+    ],
+    {
+     "curve": "f",
+     "to": [
+      1.09687,
+      0
+     ]
+    },
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "type": "fill",
+   "shade": "dark",
+   "path": [
+    [
+     1.09687,
+     0
+    ],
+    {
+     "curve": "f",
+     "to": [
+      2,
+      "k"
+     ]
+    },
+    [
+     2,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "ax",
+   "type": "axes",
+   "x": [
+    "-8.3/u",
+    "52.0/u"
+   ],
+   "y": [
+    "-22.7/u",
+    "36.0/u"
+   ],
+   "labels": {
+    "origin": {
+     "offset": [
+      -2.2,
+      -2.4
+     ]
+    }
+   }
+  },
+  {
+   "type": "segment",
+   "from": [
+    0,
+    "k"
+   ],
+   "to": [
+    2,
+    "k"
+   ],
+   "line": "dashed"
+  },
+  {
+   "type": "segment",
+   "from": [
+    2,
+    "-19.0/u"
+   ],
+   "to": [
+    2,
+    "34.4/u"
+   ],
+   "line": "main"
+  },
+  {
+   "id": "y1",
+   "type": "label",
+   "at": [
+    0,
+    "k"
+   ],
+   "text": "1",
+   "dir": "W",
+   "dist": 1.2
+  },
+  {
+   "id": "lv",
+   "type": "label",
+   "at": [
+    2,
+    "-19.0/u"
+   ],
+   "text": "x=2",
+   "dir": "S",
+   "dist": 1.0
+  },
+  {
+   "id": "lA",
+   "type": "label",
+   "at": [
+    0.5,
+    "-0.36*k"
+   ],
+   "text": "A",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "lB",
+   "type": "label",
+   "at": [
+    1.69,
+    "0.33*k"
+   ],
+   "text": "B",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "lf",
+   "type": "label",
+   "at": [
+    1.2,
+    "0.6*k"
+   ],
+   "text": "y=f(x)",
+   "offset": [
+    0,
+    0
+   ]
+  }
+ ],
+ "size": {
+  "variant": "large"
+ }
+}

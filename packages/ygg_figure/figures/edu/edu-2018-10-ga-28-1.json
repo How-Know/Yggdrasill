@@ -1,0 +1,20 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2018-10-ga-28-1",
+  "kind": "illustration",
+  "tags": ["pouch", "number-card"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 38.62, "height": 44.94, "origin": [0, 44.94], "unit": 1},
+  "objects": [
+    {"id": "pouch", "type": "use", "part": "pouch_edu_2018_cards", "stretch": [1.0, 0.99944]},
+    {"id": "card1", "type": "use", "part": "card_edu_blank", "at": [9.729, 22.174]},
+    {"id": "card2", "type": "use", "part": "card_edu_blank", "at": [19.458, 22.216]},
+    {"id": "card3", "type": "use", "part": "card_edu_blank", "at": [29.018, 22.216]},
+    {"id": "card4", "type": "use", "part": "card_edu_blank", "at": [14.509, 10.717]},
+    {"id": "card5", "type": "use", "part": "card_edu_blank", "at": [24.28, 10.759]},
+    {"id": "star1", "type": "use", "part": "star_edu_sticker", "at": [9.771, 24.542]},
+    {"id": "star2", "type": "use", "part": "star_edu_sticker", "at": [19.458, 24.711]}
+  ],
+  "size": {"variant": "small"}
+}

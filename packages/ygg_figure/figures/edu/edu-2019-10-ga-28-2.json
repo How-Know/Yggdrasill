@@ -1,0 +1,42 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2019-10-ga-28-2",
+  "kind": "illustration",
+  "tags": [
+    "plain-polygon"
+  ],
+  "library": [
+    "csat-illust"
+  ],
+  "canvas": {
+    "width": 109.57,
+    "height": 29.62,
+    "origin": [
+      0,
+      29.62
+    ],
+    "unit": 1
+  },
+  "objects": [
+    {"id": "frame_l", "type": "polygon", "points": [[8.43, 2.08], [47.02, 2.08], [47.02, 14.94], [34.15, 14.94], [34.15, 27.78], [21.29, 27.78], [21.29, 14.94], [8.43, 14.94]]},
+    {"type": "segment", "from": [21.29, 2.08], "to": [21.29, 14.94]},
+    {"type": "segment", "from": [34.15, 2.08], "to": [34.15, 14.94]},
+    {"type": "segment", "from": [21.29, 14.94], "to": [34.15, 14.94]},
+    {"id": "frame_r", "type": "polygon", "points": [[62.67, 2.08], [101.27, 2.08], [101.27, 14.94], [88.4, 14.94], [88.4, 27.78], [75.54, 27.78], [75.54, 14.94], [62.67, 14.94]]},
+    {"type": "segment", "from": [75.54, 2.08], "to": [75.54, 14.94]},
+    {"type": "segment", "from": [88.4, 2.08], "to": [88.4, 14.94]},
+    {"type": "segment", "from": [75.54, 14.94], "to": [88.4, 14.94]},
+    {"type": "segment", "from": [75.54, 27.78], "to": [88.4, 14.94]},
+    {"type": "segment", "from": [62.67, 14.94], "to": [75.54, 2.08]},
+    {"type": "segment", "from": [75.54, 2.08], "to": [88.4, 14.94]},
+    {"id": "mark1", "type": "use", "part": "piece_mark_star", "at": [66.54, 5.53]},
+    {"id": "mark2", "type": "use", "part": "piece_mark_double_circle", "at": [71.84, 11.12]},
+    {"id": "mark3", "type": "use", "part": "piece_mark_double_circle", "at": [79.59, 18.87]},
+    {"id": "mark4", "type": "use", "part": "piece_mark_double_circle", "at": [79.59, 11.12]},
+    {"id": "mark5", "type": "use", "part": "piece_mark_double_circle", "at": [84.48, 6.1]},
+    {"id": "mark6", "type": "use", "part": "piece_mark_circle", "at": [84.73, 24.11]},
+    {"id": "mark7", "type": "use", "part": "piece_mark_diamond", "at": [94.87, 8.48]}
+  ],
+  "size": {"variant": "large"}
+}

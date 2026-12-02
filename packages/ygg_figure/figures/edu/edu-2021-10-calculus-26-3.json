@@ -1,0 +1,44 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2021-10-calculus-26-3",
+  "kind": "plane",
+  "tags": ["series-repeat", "semicircle"],
+  "params": {"ox": 79.3181, "oy": 32.2733, "u": 32.1267, "gap": 44.2753},
+  "fit": ["ox", "oy", "u", "gap"],
+  "canvas": {"width": 80.13, "height": 92.67, "origin": ["ox", "oy"], "unit": "u"},
+  "parts": {
+    "stage": [
+      {"id": "A#{k}", "type": "point", "at": [-2, 0], "label": {"dir": "S", "dist": 1.2}},
+      {"id": "Bk", "type": "point", "at": [0, 0]},
+      {"id": "c1", "type": "point", "at": [-1, 0]},
+      {"id": "c2", "type": "point", "at": ["-2/3", 0]},
+      {"id": "n", "type": "point", "at": ["-4/3", 0]},
+      {"id": "C#{k}", "type": "polar", "center": "c1", "radius": 1, "angle": 60, "label": {"dir": "NE", "dist": 0.8}},
+      {"id": "D#{k}", "type": "foot", "from": "c2", "to": ["A#{k}", "C#{k}"], "label": {"dir": "NW", "dist": 0.8}},
+      {"type": "fill", "path": ["A#{k}", "n", {"arc": "c2", "to": "D#{k}", "dir": "cw"}]},
+      {"type": "fill", "path": ["D#{k}", "C#{k}", {"arc": "c1", "to": "Bk", "dir": "cw"}, {"arc": "c2", "to": "D#{k}", "dir": "ccw"}]},
+      {"type": "arc", "center": "c1", "radius": 1, "angles": [0, 180]},
+      {"type": "segment", "from": "A#{k}", "to": "C#{k}"}
+    ],
+    "panel": [
+      {"id": "s", "type": "use", "part": "stage", "count": "#{n}", "step": {"scale": "2/3"}},
+      {"id": "B", "type": "point", "at": [0, 0], "label": {"dir": "S", "dist": 1.2}},
+      {"id": "Al", "type": "point", "at": ["-2*(2/3)^#{n}", 0], "label": {"text": "\\mathrm{A}_{#{m}}", "dir": "S", "dist": 1.2}},
+      {"type": "arc", "center": ["-(2/3)^#{n}", 0], "radius": "(2/3)^#{n}", "angles": [0, 180]},
+      {"type": "segment", "from": [-2, 0], "to": "B"},
+      {"id": "O1", "type": "label", "at": ["-59.8/u", "20.7/u"], "text": "O_{1}", "offset": [0, 0]},
+      {"id": "O2", "type": "label", "at": ["-45/u", "4.2/u"], "text": "O_{2}", "offset": [0, 0]},
+      {"id": "R", "type": "label", "at": ["-76/u", "15.7/u"], "text": "\\symbfit{R}_{#{n}}", "offset": [0, 0]}
+    ]
+  },
+  "objects": [
+    {"id": "p1", "type": "use", "part": "panel", "with": {"n": 1, "m": 2}},
+    {"id": "p2", "type": "use", "part": "panel", "at": [0, "-gap/u"], "with": {"n": 2, "m": 3}},
+    {"id": "O3", "type": "label", "at": ["-30/u", "(1.9-gap)/u"], "text": "O_{3}", "offset": [0, 0]},
+    {"id": "v1", "type": "label", "at": ["(2.2-ox)/u", "(oy-89.5)/u"], "text": "\\vdots", "offset": [0, 0]},
+    {"id": "v2", "type": "label", "at": ["(46.7-ox)/u", "(oy-90.0)/u"], "text": "\\vdots", "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"p1/s.1/A1": [0.19, -0.254], "p1/s.1/C1": [0.571, -1.206], "p1/s.1/D1": [1.524, 0.635], "p1/B": [-0.381, -0.127], "p1/Al": [0.635, -0.317], "p1/O1": [0.444, 1.651], "p1/O2": [0.381, 1.651], "p1/R": [-1.27, 0.381], "p2/s.1/A1": [0.19, -0.381], "p2/s.1/C1": [0.571, -1.016], "p2/s.1/D1": [1.524, 0.762], "p2/s.2/A2": [0.635, -0.444], "p2/s.2/C2": [-2.476, -0.254], "p2/s.2/D2": [0.444, 0.0], "p2/B": [-0.381, -0.254], "p2/Al": [0.762, -0.444], "p2/O1": [0.444, 1.841], "p2/O2": [0.381, 1.905], "p2/R": [-1.27, 0.381], "O3": [-0.571, 1.397], "v1": [-0.19, 0.444], "v2": [-0.19, -0.254]}
+}

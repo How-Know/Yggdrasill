@@ -1,0 +1,72 @@
+{
+  "format": "ygg-figure-parts/1",
+  "library": "csat-illust",
+  "parts": {
+    "ball_edu_crescent": {
+      "note": "굵은 고딕 숫자가 적힌 흰 공(왼쪽 아래 가장자리에 초승달 모양 그늘). 가운데가 (0,0), 바깥 지름 6.08mm. 쓸 때 with: {n: 숫자}. 2018년 10월 교육청 나형 16번에서 잰 값.",
+      "source": "edu-2018-10-na-16-1",
+      "size": [6.08, 6.08],
+      "defaults": {"pt": 9.6, "dx": 0, "dy": 0},
+      "objects": [
+        {"id": "rim", "type": "circle", "center": [0, 0], "radius": 2.95, "line": "main", "width": 0.18, "fill": "white", "layer": 20},
+        {"id": "shade", "type": "shade", "of": "rim", "center": [0.5, 0.3], "steps": 200, "stops": [[2.86, 1], [2.88, 0.84]]},
+        {"id": "number", "type": "label", "at": [0, 0], "tex": "\\textsf{\\bfseries #{n}}", "size": "pt", "offset": ["dx", "dy"], "attach": true}
+      ]
+    },
+    "ball_edu_charcoal": {
+      "note": "굵은 고딕 흰 숫자가 적힌 검은 공(고르게 짙은 회색). 가운데가 (0,0), 바깥 지름 6.08mm. 쓸 때 with: {n: 숫자}. 2018년 10월 교육청 나형 16번에서 잰 값.",
+      "source": "edu-2018-10-na-16-1",
+      "size": [6.08, 6.08],
+      "defaults": {"pt": 9.6, "dx": 0, "dy": 0},
+      "objects": [
+        {"id": "rim", "type": "circle", "center": [0, 0], "radius": 2.95, "line": "main", "width": 0.18, "fill": 0.165, "layer": 20},
+        {"id": "number", "type": "label", "at": [0, 0], "tex": "\\textsf{\\bfseries #{n}}", "size": "pt", "offset": ["dx", "dy"], "attach": true, "color": "white"}
+      ]
+    },
+    "ball_edu_pearl": {
+      "note": "숫자가 적힌 흰 공(회색 가는 테두리, 가장자리가 옅게 어두움). 가운데가 (0,0), 바깥 지름 8.48mm. 쓸 때 with: {n: 숫자}. 2019년 10월 교육청 가형 15번에서 잰 값.",
+      "source": "edu-2019-10-ga-15-1",
+      "size": [8.48, 8.48],
+      "defaults": {"pt": 12.3, "dx": 0, "dy": 0},
+      "objects": [
+        {"id": "edge", "type": "shape", "fill": 0.5, "d": "M 4.24 0 C 4.24 2.342 2.342 4.24 0 4.24 C -2.342 4.24 -4.24 2.342 -4.24 0 C -4.24 -2.342 -2.342 -4.24 0 -4.24 C 2.342 -4.24 4.24 -2.342 4.24 0 Z"},
+        {"id": "rim", "type": "circle", "center": [0, 0], "radius": 4.09, "line": "none", "draw": false},
+        {"id": "shade", "type": "shade", "of": "rim", "center": [-0.35, 0.35], "steps": 30, "stops": [[0, 1], [2.6, 1], [3.2, 0.985], [3.8, 0.96], [4.5, 0.94]]},
+        {"id": "number", "type": "label", "at": [0, 0], "text": "#{n}", "size": "pt", "offset": ["dx", "dy"], "attach": true}
+      ]
+    },
+    "ball_edu_ivory": {
+      "note": "숫자가 적힌 흰 공(굵은 검은 테두리, 아주 옅은 회색). 가운데가 (0,0), 바깥 지름 7.05mm. 쓸 때 with: {n: 숫자}. 2023년 10월 교육청 확통 30번에서 잰 값.",
+      "source": "edu-2023-10-probstats-30-1",
+      "size": [7.05, 7.05],
+      "defaults": {"pt": 13, "dx": 0, "dy": 0},
+      "objects": [
+        {"id": "rim", "type": "circle", "center": [0, 0], "radius": 3.4, "line": "main", "width": 0.25, "layer": 20},
+        {"id": "shade", "type": "shade", "of": "rim", "center": [-1.2, 1.2], "steps": 20, "stops": [[0, 1], [1.8, 0.995], [3.2, 0.975], [5, 0.962]]},
+        {"id": "number", "type": "label", "at": [0, 0], "text": "#{n}", "size": "pt", "offset": ["dx", "dy"], "attach": true}
+      ]
+    },
+    "ball_edu_slate": {
+      "note": "흰 숫자가 적힌 짙은 회색 공(굵은 검은 테두리, 왼쪽 위가 밝다). 가운데가 (0,0), 바깥 지름 7.05mm. 쓸 때 with: {n: 숫자}. 2023년 10월 교육청 확통 30번에서 잰 값.",
+      "source": "edu-2023-10-probstats-30-1",
+      "size": [7.05, 7.05],
+      "defaults": {"pt": 13, "dx": 0, "dy": 0},
+      "objects": [
+        {"id": "rim", "type": "circle", "center": [0, 0], "radius": 3.4, "line": "main", "width": 0.25, "layer": 20},
+        {"id": "shade", "type": "shade", "of": "rim", "center": [-0.6, 1.1], "steps": 40, "stops": [[0, 0.61], [1.3, 0.5], [3, 0.39], [3.8, 0.32], [4.6, 0.26], [5.2, 0.22]]},
+        {"id": "number", "type": "label", "at": [0, 0], "text": "#{n}", "size": "pt", "offset": ["dx", "dy"], "attach": true, "color": "white"}
+      ]
+    },
+    "ball_edu_silver": {
+      "note": "숫자가 적힌 회색 공(왼쪽이 밝다). 가운데가 (0,0), 바깥 지름 6.21mm. 쓸 때 with: {n: 숫자}. 2026년 10월 교육청 확통 30번에서 잰 값.",
+      "source": "edu-2026-10-probstats-30-1",
+      "size": [6.21, 6.21],
+      "defaults": {"pt": 9.8, "dx": 0, "dy": 0},
+      "objects": [
+        {"id": "rim", "type": "circle", "center": [0, 0], "radius": 3.02, "line": "main", "width": 0.17, "layer": 20},
+        {"id": "shade", "type": "shade", "of": "rim", "center": [-0.85, 0.5], "steps": 40, "stops": [[0, 0.975], [1, 0.94], [2, 0.87], [3, 0.8], [3.9, 0.77]]},
+        {"id": "number", "type": "label", "at": [0, 0], "text": "#{n}", "size": "pt", "offset": ["dx", "dy"], "attach": true}
+      ]
+    }
+  }
+}

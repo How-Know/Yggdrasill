@@ -1,0 +1,229 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2026-10-probstats-28-1",
+  "kind": "illustration",
+  "tags": [
+    "slot-caption"
+  ],
+  "library": [
+    "csat-illust"
+  ],
+  "canvas": {
+    "width": 110.79,
+    "height": 27.29,
+    "origin": [
+      0,
+      27.29
+    ],
+    "unit": 1
+  },
+  "parts": {
+    "slot_box": [
+      {
+        "id": "edge",
+        "type": "shape",
+        "line": "main",
+        "width": 0.2,
+        "d": "M -3.9 -4.78 L 3.9 -4.78 L 3.9 4.78 L -3.9 4.78 Z"
+      }
+    ]
+  },
+  "objects": [
+    {
+      "id": "box1",
+      "type": "use",
+      "part": "slot_box",
+      "at": [
+        22.25,
+        18.51
+      ]
+    },
+    {
+      "id": "slot1",
+      "type": "use",
+      "part": "slot_caption_sans",
+      "at": [
+        22.25,
+        11.72
+      ],
+      "with": {
+        "n": 1,
+        "pt": 9.0,
+        "y1": -3.45,
+        "y2": -7.25,
+        "x1": 0.12,
+        "x2": 0.12
+      },
+      "override": {
+        "arrow": {
+          "part": "arrow_up_plain",
+          "scale": 0.78
+        }
+      }
+    },
+    {
+      "id": "box2",
+      "type": "use",
+      "part": "slot_box",
+      "at": [
+        35.49,
+        18.51
+      ]
+    },
+    {
+      "id": "slot2",
+      "type": "use",
+      "part": "slot_caption_sans",
+      "at": [
+        35.49,
+        11.72
+      ],
+      "with": {
+        "n": 2,
+        "pt": 9.0,
+        "y1": -3.45,
+        "y2": -7.25,
+        "x1": 0.12,
+        "x2": 0.12
+      },
+      "override": {
+        "arrow": {
+          "part": "arrow_up_plain",
+          "scale": 0.78
+        }
+      }
+    },
+    {
+      "id": "box3",
+      "type": "use",
+      "part": "slot_box",
+      "at": [
+        48.74,
+        18.51
+      ]
+    },
+    {
+      "id": "slot3",
+      "type": "use",
+      "part": "slot_caption_sans",
+      "at": [
+        48.74,
+        11.72
+      ],
+      "with": {
+        "n": 3,
+        "pt": 9.0,
+        "y1": -3.45,
+        "y2": -7.25,
+        "x1": 0.12,
+        "x2": 0.12
+      },
+      "override": {
+        "arrow": {
+          "part": "arrow_up_plain",
+          "scale": 0.78
+        }
+      }
+    },
+    {
+      "id": "box4",
+      "type": "use",
+      "part": "slot_box",
+      "at": [
+        61.99,
+        18.51
+      ]
+    },
+    {
+      "id": "slot4",
+      "type": "use",
+      "part": "slot_caption_sans",
+      "at": [
+        61.99,
+        11.72
+      ],
+      "with": {
+        "n": 4,
+        "pt": 9.0,
+        "y1": -3.45,
+        "y2": -7.25,
+        "x1": 0.12,
+        "x2": 0.12
+      },
+      "override": {
+        "arrow": {
+          "part": "arrow_up_plain",
+          "scale": 0.78
+        }
+      }
+    },
+    {
+      "id": "box5",
+      "type": "use",
+      "part": "slot_box",
+      "at": [
+        75.27,
+        18.51
+      ]
+    },
+    {
+      "id": "slot5",
+      "type": "use",
+      "part": "slot_caption_sans",
+      "at": [
+        75.27,
+        11.72
+      ],
+      "with": {
+        "n": 5,
+        "pt": 9.0,
+        "y1": -3.45,
+        "y2": -7.25,
+        "x1": 0.12,
+        "x2": 0.12
+      },
+      "override": {
+        "arrow": {
+          "part": "arrow_up_plain",
+          "scale": 0.78
+        }
+      }
+    },
+    {
+      "id": "box6",
+      "type": "use",
+      "part": "slot_box",
+      "at": [
+        88.54,
+        18.51
+      ]
+    },
+    {
+      "id": "slot6",
+      "type": "use",
+      "part": "slot_caption_sans",
+      "at": [
+        88.54,
+        11.72
+      ],
+      "with": {
+        "n": 6,
+        "pt": 9.0,
+        "y1": -3.45,
+        "y2": -7.25,
+        "x1": 0.12,
+        "x2": 0.12
+      },
+      "override": {
+        "arrow": {
+          "part": "arrow_up_plain",
+          "scale": 0.78
+        }
+      }
+    }
+  ],
+  "size": {
+    "variant": "large"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2023-10-common-10-1",
+  "kind": "graph",
+  "tags": ["parabola", "curve-and-line", "polynomial-curve"],
+  "params": {"ox": 28.9103, "oy": 57.9672, "u": 7.9732, "k": 1.0042, "t": 1.1503},
+  "fit": ["ox", "oy", "u", "k", "t"],
+  "canvas": {"width": 76.96, "height": 73.2, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-28.9/u", "48.0/u"], "y": ["-15.2/u", "56.4/u"], "labels": {"origin": {"offset": [2.2, -2.4]}}},
+    {"id": "f", "type": "function", "expr": "k*(x^2-t*x-1)", "domain": ["(10.3-ox)/u", "(56.6-ox)/u"]},
+    {"id": "h", "type": "function", "expr": "k*(t*x+t+1)", "domain": ["(7.0-ox)/u", "(63.2-ox)/u"]},
+    {"id": "A", "type": "point", "at": ["t-sqrt(t^2+t+2)", "k*(t*(t-sqrt(t^2+t+2))+t+1)"], "label": {"dir": "W", "dist": 1.4}},
+    {"id": "B", "type": "point", "at": ["t+sqrt(t^2+t+2)", "k*(t*(t+sqrt(t^2+t+2))+t+1)"], "label": {"dir": "NW", "dist": 1.0}},
+    {"id": "lf", "type": "label", "at": [4.3, 3.4], "text": "y=x^2-tx-1", "offset": [0, 0]},
+    {"id": "lh", "type": "label", "at": [-2.2, -1.25], "text": "y=tx+t+1", "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"ax:x": [-0.127, 0.0], "ax:y": [-0.254, 0.127], "ax:origin": [0.063, 0.127], "A": [0.254, 0.951], "B": [-0.063, -0.507], "lf": [0.697, 1.205], "lh": [-0.824, -0.254]}
+}

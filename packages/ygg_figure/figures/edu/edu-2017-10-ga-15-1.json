@@ -1,0 +1,25 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2017-10-ga-15-1",
+  "kind": "solid",
+  "tags": ["tetrahedron", "pyramid"],
+  "params": {"bx": 3.2989, "by": -48.5155, "cx": 44.0831, "cy": -61.7902, "dx": 48.3069, "dy": -38.3303, "ah": 36.2152, "ex": 76.8229, "ey": -3.5415},
+  "fit": ["bx", "by", "cx", "cy", "dx", "dy", "ah", "ex", "ey"],
+  "canvas": {"width": 92.27, "height": 66.18, "origin": [0, 0], "unit": 1},
+  "objects": [
+    {"id": "B", "type": "point", "at": ["bx", "by"], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "C", "type": "point", "at": ["cx", "cy"], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "D", "type": "point", "at": ["dx", "dy"], "label": {"dir": "N", "dist": 1.2}},
+    {"id": "G", "type": "translate", "of": "C", "by": ["B", "D"], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "A", "type": "point", "at": ["(bx+cx+dx)/3", "(by+cy+dy)/3+ah"], "label": {"dir": "N", "dist": 0.8}},
+    {"id": "E", "type": "point", "at": ["ex", "ey"], "label": {"dir": "N", "dist": 0.8}},
+    {"id": "F", "type": "translate", "of": "E", "by": ["D", "C"], "label": {"dir": "NW", "dist": 0.8}},
+    {"type": "polyline", "points": ["B", "D", "G"], "line": "main_dashed"},
+    {"type": "polyline", "points": ["A", "B", "C", "G", "E", "D", "A", "C", "D"]},
+    {"type": "polyline", "points": ["C", "F", "E"]},
+    {"type": "segment", "from": "F", "to": "G"}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"B": [0.286, -0.286], "C": [-0.095, 0.095], "D": [0.381, 1.048], "G": [-0.476, -0.381], "A": [0.095, -0.476], "E": [0.0, -0.191], "F": [0.381, -0.476]}
+}

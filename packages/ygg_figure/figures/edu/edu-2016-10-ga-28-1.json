@@ -1,0 +1,23 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2016-10-ga-28-1",
+  "kind": "plane",
+  "tags": ["circle-in-triangle", "theta-limit"],
+  "params": {"ox": 3.4131, "oy": 39.8087, "u": 73.8067, "th": 1.1349},
+  "fit": ["ox", "oy", "u", "th"],
+  "canvas": {"width": 80.5, "height": 41.99, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "B", "type": "point", "at": [0, 0], "label": {"dir": "W", "dist": 0.8}},
+    {"id": "C", "type": "point", "at": [1, 0], "label": {"dir": "E", "dist": 0.8}},
+    {"id": "A", "type": "point", "at": ["cos(th)^2", "cos(th)*sin(th)"], "label": {"dir": "NW", "dist": 0.8}},
+    {"id": "M", "type": "point", "at": ["cos(th)^2+sin(th)*cos(th)*sin(th)/(1+cos(th))", "cos(th)*sin(th)/(1+cos(th))"]},
+    {"id": "k", "type": "circle", "center": "M", "through": "A"},
+    {"id": "D", "type": "reflect", "of": "A", "across": "M", "label": {"dir": "NE", "dist": 0.8}},
+    {"type": "polygon", "points": ["A", "B", "C"]},
+    {"type": "right_angle", "at": "A", "from": "B", "to": "C", "size": 2.3},
+    {"id": "at", "type": "angle", "at": "B", "from": "C", "to": "A", "radius": 3.6, "label": {"text": "\\theta", "dist": 6.2}}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"B": [0.085, 0.085], "C": [-0.254, 0.169], "A": [-0.085, -0.423], "D": [1.439, -0.762], "at": [-0.593, 0.339]}
+}

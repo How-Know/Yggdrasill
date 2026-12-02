@@ -1,0 +1,24 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2020-10-na-19-1",
+  "kind": "plane",
+  "tags": ["triangle-in-circle"],
+  "params": {"ox": 55.3449, "oy": 33.1985, "u": 27.6724},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 110.02, "height": 62.63, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "O", "type": "point", "at": [0, 0]},
+    {"id": "k", "type": "circle", "center": "O", "radius": 1, "line": "mid"},
+    {"id": "A", "type": "on", "of": "k", "angle": 90, "label": {"dir": "N", "dist": 0.8}},
+    {"id": "B", "type": "on", "of": "k", "angle": 210, "label": {"dir": "W", "dist": 1.0}},
+    {"id": "C", "type": "on", "of": "k", "angle": 330, "label": {"dir": "E", "dist": 1.0}},
+    {"id": "D", "type": "on", "of": "k", "angle": "-30+2*atan2(1,sqrt(2))*180/pi", "label": {"dir": "NE", "dist": 0.8}},
+    {"type": "polygon", "points": ["A", "B", "C"]},
+    {"type": "polyline", "points": ["B", "D", "C"]},
+    {"id": "d", "type": "dimension", "from": "B", "to": "D", "bulge": 4.6, "label": "\\sqrt{2}"},
+    {"id": "a", "type": "angle", "at": "B", "from": "C", "to": "D", "radius": 4.6, "label": {"text": "\\theta", "dist": 6.6}}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"A": [0.17, 0.084], "B": [0.423, -1.016], "C": [-0.423, -1.016], "D": [0.254, 0.17], "d": [-0.931, 0.169], "a": [0.084, -0.085]}
+}

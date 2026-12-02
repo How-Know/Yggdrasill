@@ -1,0 +1,32 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2020-10-ga-21-1",
+  "kind": "plane",
+  "tags": ["semicircle", "theta-limit"],
+  "params": {"ox": 55.3703, "oy": 40.9076, "u": 38.8695, "t": 21.9489},
+  "fit": ["ox", "oy", "u", "t"],
+  "canvas": {"width": 110.02, "height": 46.34, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "A", "type": "point", "at": [-1, 0], "label": {"dir": "SW", "dist": 0.8}},
+    {"id": "B", "type": "point", "at": [1, 0], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "k", "type": "arc", "center": [0, 0], "radius": 1, "angles": [0, 180]},
+    {"id": "P", "type": "polar", "center": [0, 0], "radius": 1, "angle": "2*t", "label": {"dir": "NE", "dist": 0.8}},
+    {"id": "C", "type": "point", "at": ["cos(2*t*pi/180)-sin(2*t*pi/180)/tan(3*t*pi/180)", 0], "label": {"dir": "S", "dist": 1.0}},
+    {"id": "lc", "type": "perpendicular", "to": ["P", "C"], "through": "C", "draw": false},
+    {"id": "D", "type": "foot", "from": "A", "to": "lc", "label": {"dir": "N", "dist": 0.8}},
+    {"id": "lap", "type": "line", "through": ["A", "P"], "draw": false},
+    {"id": "E", "type": "intersect", "of": ["lap", "lc"], "label": {"dir": "S", "dist": 1.2}},
+    {"type": "fill", "path": ["D", "E", "P"]},
+    {"type": "segment", "from": "A", "to": "B"},
+    {"type": "polygon", "points": ["A", "D", "P"]},
+    {"type": "segment", "from": "D", "to": "C"},
+    {"type": "segment", "from": "P", "to": "C"},
+    {"type": "right_angle", "at": "D", "from": "A", "to": "C", "size": 2.6},
+    {"type": "right_angle", "at": "C", "from": "D", "to": "P", "size": 2.6},
+    {"id": "a1", "type": "angle", "at": "A", "from": "C", "to": "P", "radius": 7.2, "label": {"text": "\\theta", "dist": 9.5}},
+    {"id": "a2", "type": "angle", "at": "P", "from": "A", "to": "C", "radius": 4.8, "label": {"text": "2\\theta", "dist": 8.5}}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"A": [0.593, 0.762], "B": [0.169, 0.677], "P": [0.085, 0.169], "C": [1.524, 0.085], "D": [1.185, 0.169], "E": [0.085, -0.339], "a1": [-0.423, 0.0], "a2": [0.593, 0.847]}
+}

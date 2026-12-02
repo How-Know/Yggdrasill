@@ -1,0 +1,30 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2016-10-ga-10-1",
+  "kind": "graph",
+  "tags": ["single-function", "exp-log-curve"],
+  "params": {"ox": 9.9203, "oy": 8.6436, "x1": 6.0817, "s": 5.5465, "y1": 21.5877, "m": 22.18},
+  "fit": ["ox", "oy", "x1", "s", "y1", "m"],
+  "canvas": {"width": 81.15, "height": 67.99, "origin": ["ox", "oy"], "unit": 1},
+  "objects": [
+    {"id": "axd", "type": "segment", "from": [0, 0], "to": [67.3, 0], "line": "thin", "arrow": "end"},
+    {"id": "axr", "type": "segment", "from": [0, 0], "to": [0, -55.3], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": ["x1", 0], "to": ["x1", "-y1"], "line": "thin"},
+    {"type": "segment", "from": [0, "-y1"], "to": ["x1", "-y1"], "line": "thin"},
+    {"type": "segment", "from": ["x1+9s", 0], "to": ["x1+9s", "-y1-m"], "line": "thin"},
+    {"type": "segment", "from": [0, "-y1-m"], "to": ["x1+9s", "-y1-m"], "line": "thin"},
+    {"id": "f", "type": "function", "expr": "-y1-m*log(10,(x-x1)/s+1)", "domain": ["x1", 64.8]},
+    {"id": "g", "type": "function", "expr": "-y1+1.73*(x1-x)+0.127*(x1-x)^2", "domain": [0.5, "x1"], "line": "dashed"},
+    {"id": "brk", "type": "label", "at": [0, -5.6], "text": "\\approx", "offset": [0, 0], "bg": true},
+    {"id": "lo", "type": "label", "at": [0, 0], "text": "\\mathrm{O}", "dir": "NW", "dist": 1.0},
+    {"id": "l1", "type": "label", "at": ["x1", 0], "text": "1", "dir": "N", "dist": 1.2},
+    {"id": "l10", "type": "label", "at": ["x1+9s", 0], "text": "10", "dir": "N", "dist": 1.2},
+    {"id": "ld", "type": "label", "at": [65.8, 0], "text": "d", "dir": "N", "dist": 1.5},
+    {"id": "l35", "type": "label", "at": [0, "-y1"], "text": "-35", "dir": "W", "dist": 1.2},
+    {"id": "l55", "type": "label", "at": [0, "-y1-m"], "text": "-55", "dir": "W", "dist": 1.2},
+    {"id": "lr", "type": "label", "at": [0, -52.5], "text": "R", "dir": "W", "dist": 1.5}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"brk": [0.762, 0.169], "lo": [0.423, -0.931], "l1": [0.169, -0.423], "l10": [0.169, -0.508], "ld": [0.085, 0.169], "l35": [0.254, -0.339], "l55": [0.169, -0.085], "lr": [0.339, 1.101]}
+}

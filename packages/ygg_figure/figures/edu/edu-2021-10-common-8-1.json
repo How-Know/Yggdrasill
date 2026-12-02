@@ -1,0 +1,158 @@
+{
+ "format": "ygg-figure/1",
+ "style": "csat-2026.2",
+ "ref": "edu-2021-10-common-8-1",
+ "kind": "graph",
+ "tags": [
+  "exp-log-curve",
+  "points-on-curve"
+ ],
+ "params": {
+  "ox": 7.7,
+  "oy": 44.2,
+  "u": 10.4,
+  "k": 1.05
+ },
+ "fit": [
+  "ox",
+  "oy",
+  "u",
+  "k"
+ ],
+ "canvas": {
+  "width": 81.83,
+  "height": 52.89,
+  "origin": [
+   "ox",
+   "oy"
+  ],
+  "unit": "u"
+ },
+ "objects": [
+  {
+   "id": "ax",
+   "type": "axes",
+   "x": [
+    "-6.3/u",
+    "58.3/u"
+   ],
+   "y": [
+    "-7.5/u",
+    "42.8/u"
+   ],
+   "labels": {
+    "origin": {
+     "offset": [
+      -2.0,
+      -2.6
+     ]
+    }
+   }
+  },
+  {
+   "id": "a1",
+   "type": "function",
+   "expr": "-k*ln(x)/ln(2)",
+   "domain": [
+    0.076,
+    1
+   ],
+   "samples": 600
+  },
+  {
+   "id": "a2",
+   "type": "function",
+   "expr": "k*ln(x)/ln(2)",
+   "domain": [
+    1,
+    5.27
+   ],
+   "samples": 600
+  },
+  {
+   "id": "b1",
+   "type": "function",
+   "expr": "k*ln(4-x)/ln(2)",
+   "domain": [
+    -0.62,
+    3
+   ],
+   "samples": 600
+  },
+  {
+   "id": "b2",
+   "type": "function",
+   "expr": "-k*ln(4-x)/ln(2)",
+   "domain": [
+    3,
+    3.925
+   ],
+   "samples": 600
+  },
+  {
+   "id": "P",
+   "type": "point",
+   "at": [
+    "2-sqrt(3)",
+    "k*ln(2+sqrt(3))/ln(2)"
+   ],
+   "label": {
+    "dir": "NE",
+    "dist": 1.2
+   }
+  },
+  {
+   "id": "Q",
+   "type": "point",
+   "at": [
+    2,
+    "k"
+   ],
+   "label": {
+    "dir": "N",
+    "dist": 1.4
+   }
+  },
+  {
+   "id": "R",
+   "type": "point",
+   "at": [
+    "2+sqrt(3)",
+    "k*ln(2+sqrt(3))/ln(2)"
+   ],
+   "label": {
+    "dir": "NW",
+    "dist": 1.2
+   }
+  },
+  {
+   "id": "lb",
+   "type": "label",
+   "at": [
+    5.75,
+    3.55
+   ],
+   "text": "y=\\left|\\log_{2}(-x+k)\\right|",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "la",
+   "type": "label",
+   "at": [
+    6.45,
+    2.35
+   ],
+   "text": "y=\\left|\\log_{2}x\\right|",
+   "offset": [
+    0,
+    0
+   ]
+  }
+ ],
+ "size": {
+  "variant": "large"
+ }
+}

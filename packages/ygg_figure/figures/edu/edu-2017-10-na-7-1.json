@@ -1,0 +1,30 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2017-10-na-7-1",
+  "kind": "graph",
+  "tags": ["piecewise-graph", "polynomial-curve"],
+  "params": {"ox": 34.0, "oy": 49.5, "u": 16.1},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 84.19, "height": 87.47, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-34.0/u", "50.0/u"], "y": ["-37.8/u", "49.2/u"]},
+    {"type": "segment", "from": [-1, 2], "to": [0, 2], "line": "dashed"},
+    {"type": "segment", "from": [-1, 2], "to": [-1, 0], "line": "dashed"},
+    {"type": "segment", "from": [1, 0], "to": [1, -2], "line": "dashed"},
+    {"type": "segment", "from": [0, -2], "to": [1, -2], "line": "dashed"},
+    {"id": "f1", "type": "function", "expr": "x^2-1", "domain": [-1.86, -1]},
+    {"id": "f2", "type": "function", "expr": "1-x^2", "domain": [-1, 1]},
+    {"id": "f3", "type": "function", "expr": "3x-5", "domain": [1, 2.51]},
+    {"type": "dot", "at": [-1, 2], "kind": "filled"},
+    {"type": "dot", "at": [-1, 0], "kind": "open"},
+    {"type": "dot", "at": [1, 0], "kind": "filled"},
+    {"type": "dot", "at": [1, -2], "kind": "open"},
+    {"id": "y2", "type": "label", "at": [0, 2], "text": "2", "dir": "NW", "dist": 1.2},
+    {"id": "ym2", "type": "label", "at": [0, -2], "text": "-2", "dir": "W", "dist": 1.2},
+    {"id": "tm1", "type": "label", "at": [-1, 0], "text": "-1", "dir": "S", "dist": 1.8},
+    {"id": "t1", "type": "label", "at": [1, 0], "text": "1", "dir": "SW", "dist": 1.5},
+    {"id": "lf", "type": "on", "of": "f3", "x": 2.51, "label": {"text": "y=f(x)", "dir": "N", "dist": 1.5}}
+  ],
+  "size": {"variant": "large"}
+}

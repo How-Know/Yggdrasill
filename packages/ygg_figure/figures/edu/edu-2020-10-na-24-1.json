@@ -1,0 +1,284 @@
+{
+ "format": "ygg-figure/1",
+ "style": "csat-2026.2",
+ "ref": "edu-2020-10-na-24-1",
+ "kind": "graph",
+ "tags": [
+  "piecewise-graph",
+  "polyline-graph"
+ ],
+ "params": {
+  "ox": 54.8,
+  "oy": 33.6,
+  "u": 12.95
+ },
+ "fit": [
+  "ox",
+  "oy",
+  "u"
+ ],
+ "canvas": {
+  "width": 110.02,
+  "height": 54.16,
+  "origin": [
+   "ox",
+   "oy"
+  ],
+  "unit": "u"
+ },
+ "objects": [
+  {
+   "id": "ax",
+   "type": "axes",
+   "x": [
+    "-30.5/u",
+    "33.0/u"
+   ],
+   "y": [
+    "-19.3/u",
+    "32.0/u"
+   ],
+   "labels": {
+    "origin": {
+     "offset": [
+      -2.2,
+      -2.6
+     ]
+    }
+   }
+  },
+  {
+   "type": "segment",
+   "from": [
+    -2,
+    0
+   ],
+   "to": [
+    -2,
+    1
+   ],
+   "line": "dashed"
+  },
+  {
+   "type": "segment",
+   "from": [
+    -2,
+    1
+   ],
+   "to": [
+    0,
+    1
+   ],
+   "line": "dashed"
+  },
+  {
+   "type": "segment",
+   "from": [
+    -1,
+    0
+   ],
+   "to": [
+    -1,
+    -1
+   ],
+   "line": "dashed"
+  },
+  {
+   "type": "segment",
+   "from": [
+    -1,
+    -1
+   ],
+   "to": [
+    0,
+    -1
+   ],
+   "line": "dashed"
+  },
+  {
+   "type": "segment",
+   "from": [
+    0,
+    2
+   ],
+   "to": [
+    1,
+    2
+   ],
+   "line": "dashed"
+  },
+  {
+   "type": "segment",
+   "from": [
+    1,
+    2
+   ],
+   "to": [
+    1,
+    0
+   ],
+   "line": "dashed"
+  },
+  {
+   "id": "f1",
+   "type": "function",
+   "expr": "-x-1",
+   "domain": [
+    -2.36,
+    -1
+   ]
+  },
+  {
+   "id": "f2",
+   "type": "function",
+   "expr": "2*x+1",
+   "domain": [
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "f3",
+   "type": "function",
+   "expr": "1",
+   "domain": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "f4",
+   "type": "function",
+   "expr": "-2*x+4",
+   "domain": [
+    1,
+    2.35
+   ]
+  },
+  {
+   "type": "dot",
+   "at": [
+    -1,
+    0
+   ],
+   "kind": "open"
+  },
+  {
+   "type": "dot",
+   "at": [
+    -1,
+    -1
+   ],
+   "kind": "filled"
+  },
+  {
+   "type": "dot",
+   "at": [
+    1,
+    1
+   ],
+   "kind": "open"
+  },
+  {
+   "type": "dot",
+   "at": [
+    1,
+    2
+   ],
+   "kind": "filled"
+  },
+  {
+   "id": "xm2",
+   "type": "label",
+   "at": [
+    -2,
+    0
+   ],
+   "text": "-2",
+   "dir": "S",
+   "dist": 1.4
+  },
+  {
+   "id": "xm1",
+   "type": "label",
+   "at": [
+    -1,
+    0
+   ],
+   "text": "-1",
+   "dir": "SW",
+   "dist": 1.2
+  },
+  {
+   "id": "x1",
+   "type": "label",
+   "at": [
+    1,
+    0
+   ],
+   "text": "1",
+   "dir": "S",
+   "dist": 1.4
+  },
+  {
+   "id": "x2",
+   "type": "label",
+   "at": [
+    2,
+    0
+   ],
+   "text": "2",
+   "dir": "SW",
+   "dist": 1.2
+  },
+  {
+   "id": "y2",
+   "type": "label",
+   "at": [
+    0,
+    2
+   ],
+   "text": "2",
+   "dir": "W",
+   "dist": 1.2
+  },
+  {
+   "id": "y1",
+   "type": "label",
+   "at": [
+    0,
+    1
+   ],
+   "text": "1",
+   "dir": "NW",
+   "dist": 1.2
+  },
+  {
+   "id": "ym1",
+   "type": "label",
+   "at": [
+    0,
+    -1
+   ],
+   "text": "-1",
+   "dir": "E",
+   "dist": 1.4
+  },
+  {
+   "id": "lf",
+   "type": "label",
+   "at": [
+    1.8,
+    2.0
+   ],
+   "text": "y=f(x)",
+   "offset": [
+    0,
+    0
+   ]
+  }
+ ],
+ "size": {
+  "variant": "large"
+ }
+}

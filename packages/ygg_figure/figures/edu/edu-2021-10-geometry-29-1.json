@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2021-10-geometry-29-1",
+  "kind": "graph",
+  "tags": ["hyperbola", "conic-with-foci", "conic-focus-triangle"],
+  "params": {"ox": 36.481, "oy": 59.0685, "u": 6.2811},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 74.85, "height": 77.86, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-36.6/u", "38.2/u"], "y": ["-18.5/u", "57.5/u"]},
+    {"id": "hr", "type": "parametric", "var": "s", "t": [-3.0, 9.3], "x": "sqrt(1+s^2/16)", "y": "s"},
+    {"id": "hl", "type": "parametric", "var": "s", "t": [-3.0, 9.3], "x": "-sqrt(1+s^2/16)", "y": "s"},
+    {"id": "F", "type": "point", "at": ["sqrt(17)", 0], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "F'", "type": "point", "at": ["-sqrt(17)", 0], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "P", "type": "on", "of": "hr", "t": "32/sqrt(17)", "label": {"dir": "W", "dist": 1.2}},
+    {"id": "Q", "type": "foot", "from": "F", "to": ["F'", "P"], "label": {"dir": "NW", "dist": 0.8}},
+    {"id": "R", "type": "divide", "of": ["P", "F"], "ratio": [3, 4], "label": {"dir": "E", "dist": 1.2}},
+    {"type": "polygon", "points": ["P", "F'", "F"], "id": "tri"},
+    {"type": "segment", "from": "Q", "to": "F"},
+    {"type": "segment", "from": "Q", "to": "R"},
+    {"type": "right_angle", "at": "Q", "from": "F'", "to": "F", "size": 2.0},
+    {"id": "m1", "type": "angle", "at": "Q", "from": "R", "to": "P", "radius": 4.6, "line": "none", "mark": "dot", "mark_size": 0.35},
+    {"id": "m2", "type": "angle", "at": "Q", "from": "F", "to": "R", "radius": 4.6, "line": "none", "mark": "dot", "mark_size": 0.35}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"ax:x": [-0.127, 0.127], "ax:y": [0.127, 0.127], "ax:origin": [-0.634, -0.444], "F": [0.063, -0.063], "F'": [0.634, 0.127], "P": [-0.063, 0.063], "Q": [0.444, 0.444], "R": [0.127, 0.127]}
+}

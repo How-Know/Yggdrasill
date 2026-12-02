@@ -1,0 +1,22 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2022-10-geometry-29-1",
+  "kind": "graph",
+  "tags": ["parabola", "tangent-line", "conic-with-foci"],
+  "params": {"ox": 36.6685, "oy": 49.8649, "u": 2.4387},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 109.95, "height": 72.57, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-29.0/u", "63.5/u"], "y": ["-21.2/u", "47.8/u"], "labels": {"origin": {"offset": [-2.0, -2.4]}}},
+    {"id": "pb", "type": "parametric", "var": "s", "t": [-8.5, 17.6], "x": "s^2/16", "y": "s"},
+    {"id": "F1", "type": "point", "at": [4, 0], "dot": "filled", "label": {"text": "\\mathrm{F}_1", "dir": "S", "dist": 1.4}},
+    {"id": "F2", "type": "point", "at": [-6, 0], "dot": "filled", "label": {"text": "\\mathrm{F}_2", "dir": "S", "dist": 1.4}},
+    {"id": "F3", "type": "point", "at": [-8, 0], "label": {"text": "\\mathrm{F}_3", "dir": "NW", "dist": 1.0}},
+    {"id": "P", "type": "point", "at": [8, "8*sqrt(2)"], "label": {"dir": "NW", "dist": 1.0}},
+    {"type": "segment", "from": [-12.0, "-4/sqrt(2)"], "to": [19.4, "27.4/sqrt(2)"]},
+    {"id": "lp", "type": "label", "at": [22.2, 17.3], "text": "y^2=16x", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [-0.571, -0.254], "ax:y": [-0.444, -0.508], "ax:origin": [0.127, 0.19], "F1": [0.888, -0.19], "F2": [0.825, -0.19], "F3": [1.332, 0.508], "P": [1.523, 0.444], "lp": [0.19, 0.381]}
+}

@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2017-10-ga-17-1",
+  "kind": "graph",
+  "tags": ["exp-log-curve", "curve-and-line", "triangle-on-graph"],
+  "params": {"ox": 14.9, "oy": 40.5, "u": 11.3, "px": 0.726},
+  "fit": ["ox", "oy", "u", "px"],
+  "canvas": {"width": 59.99, "height": 60.68, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "O", "type": "point", "at": [0, 0]},
+    {"id": "P", "type": "point", "at": ["px", "ln(px)"], "label": {"dir": "S", "dist": 1.5}},
+    {"id": "H", "type": "point", "at": ["px", 0], "label": {"dir": "NE", "dist": 1.0}},
+    {"id": "Q", "type": "point", "at": ["px", "exp(px)"], "label": {"dir": "E", "dist": 1.2}},
+    {"type": "fill", "path": ["O", "H", "Q"]},
+    {"id": "ax", "type": "axes", "x": ["-14.9/u", "45.1/u"], "y": ["-20.2/u", "40.1/u"]},
+    {"id": "fe", "type": "function", "expr": "exp(x)", "domain": [-1.25, 1.1]},
+    {"id": "fl", "type": "function", "expr": "ln(x)", "domain": [0.19, 3.6]},
+    {"id": "ln", "type": "segment", "from": ["-13.9/u", "px+ln(px)+13.9/u"], "to": ["20.8/u", "px+ln(px)-20.8/u"]},
+    {"type": "segment", "from": "O", "to": "Q"},
+    {"type": "segment", "from": "Q", "to": "P"},
+    {"type": "right_angle", "at": "H", "from": "O", "to": "Q", "size": 1.5},
+    {"id": "le", "type": "on", "of": "fe", "x": 1.1, "label": {"text": "y=e^x", "dir": "N", "dist": 1.5}},
+    {"id": "ll", "type": "on", "of": "fl", "x": 3.3, "label": {"text": "y=\\ln x", "dir": "N", "dist": 1.5}},
+    {"id": "lt", "type": "label", "at": ["20.8/u", "px+ln(px)-20.8/u"], "text": "x+y=t", "dir": "E", "dist": 1.0}
+  ],
+  "size": {"variant": "small"}
+}

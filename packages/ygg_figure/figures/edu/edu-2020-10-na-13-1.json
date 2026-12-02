@@ -1,0 +1,101 @@
+{
+ "format": "ygg-figure/1",
+ "style": "csat-2026.2",
+ "ref": "edu-2020-10-na-13-1",
+ "kind": "graph",
+ "tags": [
+  "exp-log-curve"
+ ],
+ "params": {
+  "ox": 31.3,
+  "oy": 70.6,
+  "u": 3.7,
+  "k": 0.97
+ },
+ "fit": [
+  "ox",
+  "oy",
+  "u",
+  "k"
+ ],
+ "canvas": {
+  "width": 104.52,
+  "height": 75.37,
+  "origin": [
+   "ox",
+   "oy"
+  ],
+  "unit": "u"
+ },
+ "objects": [
+  {
+   "id": "ax",
+   "type": "axes",
+   "x": [
+    "-8.2/u",
+    "49.0/u"
+   ],
+   "y": [
+    "-4.6/u",
+    "66.5/u"
+   ],
+   "labels": {
+    "origin": {
+     "offset": [
+      -1.8,
+      -2.6
+     ]
+    }
+   }
+  },
+  {
+   "id": "g1",
+   "type": "function",
+   "expr": "k*3^(x-1)",
+   "domain": [
+    -1.9,
+    3.6
+   ],
+   "samples": 600
+  },
+  {
+   "id": "g2",
+   "type": "function",
+   "expr": "k*(3^(2-x)+8)",
+   "domain": [
+    -0.19,
+    12.7
+   ],
+   "samples": 600
+  },
+  {
+   "id": "l1",
+   "type": "label",
+   "at": [
+    6.2,
+    "18.3*k"
+   ],
+   "text": "y=3^{x-1}",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "l2",
+   "type": "label",
+   "at": [
+    11.2,
+    "7.05*k"
+   ],
+   "text": "y=3^{2-x}+8",
+   "offset": [
+    0,
+    0
+   ]
+  }
+ ],
+ "size": {
+  "variant": "large"
+ }
+}

@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2021-10-common-21-1",
+  "kind": "plane",
+  "tags": ["triangle-in-circle", "circle-and-chords"],
+  "params": {"ox": 57.25, "oy": 50.8, "u": 7.4, "bc": 8.03},
+  "fit": ["ox", "oy", "u", "bc"],
+  "canvas": {"width": 114.85, "height": 79.76, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "B", "type": "point", "at": ["-bc/2", 0], "label": {"dir": "SW", "dist": 0.8}},
+    {"id": "C", "type": "point", "at": ["bc/2", 0], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "kb", "type": "circle", "center": "B", "radius": 6, "draw": false},
+    {"id": "kc", "type": "circle", "center": "C", "radius": 8, "draw": false},
+    {"id": "A", "type": "intersect", "of": ["kb", "kc"], "near": [-1, 5], "label": {"dir": "NW", "dist": 0.8}},
+    {"id": "k", "type": "circle", "through3": ["A", "B", "C"]},
+    {"id": "ax", "type": "line", "through": [[0, 0], [0, -1]], "draw": false},
+    {"id": "D", "type": "intersect", "of": ["ax", "k"], "near": [0, -3], "label": {"dir": "S", "dist": 1.0}},
+    {"id": "E", "type": "foot", "from": "D", "to": ["A", "C"], "label": {"dir": "NE", "dist": 0.8}},
+    {"type": "polygon", "points": ["A", "B", "C"]},
+    {"type": "segment", "from": "A", "to": "D"},
+    {"type": "segment", "from": "D", "to": "E"},
+    {"type": "right_angle", "at": "E", "from": "D", "to": "A", "size": 3.4},
+    {"id": "m1", "type": "angle", "at": "A", "from": "B", "to": "D", "radius": 10.8, "line": "none", "mark": "dot", "mark_size": 0.75},
+    {"id": "m2", "type": "angle", "at": "A", "from": "D", "to": "C", "radius": 10.8, "line": "none", "mark": "dot", "mark_size": 0.75}
+  ],
+  "size": {"variant": "large"}
+}

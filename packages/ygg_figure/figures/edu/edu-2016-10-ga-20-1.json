@@ -1,0 +1,23 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2016-10-ga-20-1",
+  "kind": "graph",
+  "tags": ["conic-with-circle", "conic-with-foci", "ellipse", "tangent-line"],
+  "params": {"ox": 35.1297, "oy": 34.8169, "u": 3.5489},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 89.2, "height": 64.35, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-35.2/u", "53.8/u"], "y": ["-29.5/u", "34.6/u"], "labels": {"origin": {"offset": [2.0, -2.4]}}},
+    {"id": "F", "type": "point", "at": [6, 0], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "Fp", "type": "point", "at": [-6, 0], "label": {"text": "\\mathrm{F}'", "dir": "SW", "dist": 0.8}},
+    {"id": "c", "type": "circle", "center": [0, 0], "radius": 6},
+    {"id": "e", "type": "ellipse", "center": [0, 0], "a": "3+3*sqrt(3)", "b": "sqrt((3+3*sqrt(3))^2-36)", "angles": [0, 360]},
+    {"id": "P", "type": "point", "at": [3, "3*sqrt(3)"], "label": {"dir": "NE", "dist": 1.0}},
+    {"id": "T", "type": "point", "at": [12, 0]},
+    {"id": "t", "type": "segment", "from": ["-17.7/u", "(12+17.7/u)/sqrt(3)"], "to": ["53.5/u", "(12-53.5/u)/sqrt(3)"]},
+    {"id": "an", "type": "angle", "at": "T", "from": [13, 0], "to": "P", "radius": 2.2, "label": {"text": "\\dfrac{5\\pi}{6}", "dist": 6.5}}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [-0.762, 0.169], "ax:origin": [-0.254, -0.169], "F": [-0.085, -0.677], "Fp": [-0.169, -0.508], "P": [-0.847, 0.593], "an": [1.439, -0.762]}
+}

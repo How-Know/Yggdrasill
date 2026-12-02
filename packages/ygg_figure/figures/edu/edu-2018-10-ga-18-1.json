@@ -1,0 +1,26 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2018-10-ga-18-1",
+  "kind": "graph",
+  "tags": ["sector"],
+  "params": {"ox": 7.6, "oy": 46.0, "u": 37.4, "th": 0.598},
+  "fit": ["ox", "oy", "u", "th"],
+  "canvas": {"width": 58.5, "height": 53.5, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-7.6/u", "50.6/u"], "y": ["-7.5/u", "45.2/u"], "labels": {"origin": {"offset": [-1.9, -2.3]}}},
+    {"id": "O", "type": "point", "at": [0, 0]},
+    {"id": "A", "type": "point", "at": [1, 0], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "B", "type": "point", "at": [0, 1], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "P", "type": "point", "at": ["cos(th)", "sin(th)"], "label": {"dir": "NE", "dist": 1.2}},
+    {"id": "ab", "type": "segment", "from": "A", "to": "B"},
+    {"id": "op", "type": "segment", "from": "O", "to": "P"},
+    {"id": "Q", "type": "intersect", "of": ["ab", "op"], "label": {"dir": "S", "dist": 1.5}},
+    {"type": "arc", "center": "O", "radius": 1, "angles": [0, 90]},
+    {"type": "dot", "at": "P", "kind": "filled"},
+    {"type": "dot", "at": "Q", "kind": "filled"},
+    {"type": "segment", "from": ["cos(th)-0.2/u", "sin(th)+2.2/u"], "to": ["cos(th)-3.8/u", "sin(th)+6.4/u"], "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": ["Q.x-0.3/u", "Q.y+2.0/u"], "to": ["Q.x-3.7/u", "Q.y+5.3/u"], "line": "thin", "arrow": "end"}
+  ],
+  "size": {"variant": "small"}
+}
