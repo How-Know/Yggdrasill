@@ -8,7 +8,7 @@
   "fit": ["ox", "oy", "u"],
   "canvas": {"width": 89.2, "height": 64.35, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
-    {"id": "ax", "type": "axes", "x": ["-35.2/u", "53.8/u"], "y": ["-29.5/u", "34.6/u"], "labels": {"origin": {"offset": [2.0, -2.4]}}},
+    {"id": "ax", "type": "axes", "x": ["-35.2/u", "53.8/u"], "y": ["-29.5/u", "34.6/u"], "labels": {"origin": {"offset": [2.0, -2.4]}, "y": {"offset": [2.0, -1.2]}}},
     {"id": "F", "type": "point", "at": [6, 0], "label": {"dir": "SE", "dist": 0.8}},
     {"id": "Fp", "type": "point", "at": [-6, 0], "label": {"text": "\\mathrm{F}'", "dir": "SW", "dist": 0.8}},
     {"id": "c", "type": "circle", "center": [0, 0], "radius": 6},

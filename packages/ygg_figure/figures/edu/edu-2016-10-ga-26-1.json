@@ -1,0 +1,24 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2016-10-ga-26-1",
+  "kind": "illustration",
+  "tags": [],
+  "library": [
+    "csat-illust"
+  ],
+  "canvas": {
+    "width": 63.98,
+    "height": 46.67,
+    "origin": [
+      0,
+      46.67
+    ],
+    "unit": 1
+  },
+  "objects": [
+    {"id": "vaseA", "type": "use", "part": "vase_slim", "at": [0, 0]},
+    {"id": "vaseB", "type": "use", "part": "vase_wide", "at": [33.867, 0]}
+  ],
+  "size": {"variant": "medium"}
+}

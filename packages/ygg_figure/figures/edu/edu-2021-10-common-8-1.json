@@ -16,8 +16,8 @@
     {"id": "P", "type": "point", "at": ["2-sqrt(3)", "k*ln(2+sqrt(3))/ln(2)"], "label": {"dir": "NE", "dist": 1.2}},
     {"id": "Q", "type": "point", "at": [2, "k"], "label": {"dir": "N", "dist": 1.4}},
     {"id": "R", "type": "point", "at": ["2+sqrt(3)", "k*ln(2+sqrt(3))/ln(2)"], "label": {"dir": "NW", "dist": 1.2}},
-    {"id": "lb", "type": "label", "at": [5.6, 3.7], "text": "y=\\left|\\log_{2}(-x+k)\\right|", "offset": [0, 0]},
-    {"id": "la", "type": "label", "at": [6.27, 2.78], "text": "y=\\left|\\log_{2}x\\right|", "offset": [0, 0]}
+    {"id": "lb", "type": "label", "at": [5.5, 3.7], "text": "y=\\left|\\log_{2}(-x+k)\\right|", "offset": [0, 0]},
+    {"id": "la", "type": "label", "at": [6.02, 2.85], "text": "y=\\left|\\log_{2}x\\right|", "offset": [0, 0]}
   ],
   "snap_skip": ["P", "la", "lb"],
   "size": {"variant": "large"},

@@ -4,7 +4,7 @@
   "ref": "edu-2021-10-geometry-29-1",
   "kind": "graph",
   "tags": ["hyperbola", "conic-with-foci", "conic-focus-triangle"],
-  "params": {"ox": 36.481, "oy": 59.0685, "u": 6.2811},
+  "params": {"ox": 36.4827, "oy": 59.0669, "u": 6.2805},
   "fit": ["ox", "oy", "u"],
   "canvas": {"width": 74.85, "height": 77.86, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
@@ -24,5 +24,5 @@
     {"id": "m2", "type": "angle", "at": "Q", "from": "F", "to": "R", "radius": 4.6, "line": "none", "mark": "dot", "mark_size": 0.35}
   ],
   "size": {"variant": "medium"},
-  "label_nudge": {"ax:x": [-0.127, 0.127], "ax:y": [0.127, 0.127], "ax:origin": [-0.634, -0.444], "F": [0.063, -0.063], "F'": [0.634, 0.127], "P": [-0.063, 0.063], "Q": [0.444, 0.444], "R": [0.127, 0.127]}
+  "label_nudge": {"ax:x": [-0.127, 0.127], "ax:y": [0.127, 0.127], "ax:origin": [-0.697, -0.444], "F": [0.063, -0.063], "F'": [0.634, 0.127], "P": [-0.063, 0.063], "Q": [0.444, 0.444], "R": [0.127, 0.127]}
 }

@@ -4,7 +4,7 @@
   "ref": "edu-2025-10-common-14-1",
   "kind": "plane",
   "tags": ["triangle-inner-lines"],
-  "params": {"ox": 18.6, "oy": 36.8, "u": 11.98},
+  "params": {"ox": 18.5077, "oy": 37.0606, "u": 12.085},
   "fit": ["ox", "oy", "u"],
   "canvas": {"width": 110.79, "height": 40.41, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
@@ -19,5 +19,6 @@
     {"id": "a1", "type": "angle", "at": "A", "from": "E", "to": "D", "radius": 9.0},
     {"id": "a2", "type": "angle", "at": "B", "from": "C", "to": "D", "radius": 9.0}
   ],
-  "size": {"variant": "large"}
+  "size": {"variant": "large"},
+  "label_nudge": {"B": [0.824, -0.38], "C": [-0.824, -0.254], "D": [0.254, -0.19], "A": [0.063, 0.127], "E": [1.204, 0.254]}
 }
