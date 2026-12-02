@@ -59,3 +59,20 @@ test('반영 대기 표 선지 제목(2~4개)을 덮어쓰고, 개수가 맞지 
   assert.equal(row.meta.blank_choice_labels, undefined);
   assert.equal(applyQuestionOverride(row, { blank_choice_labels: ['하나'] }).meta.blank_choice_labels, undefined);
 });
+
+// 2016 고3 7월 나형 13~14번: 14번은 공통 그래프와 자기 그림(주머니)을 둘 다 가진다.
+test('a set question with its own figure and a common figure slot needs a borrowed common figure', async () => {
+  const { needsBorrowedCommonFigure, commonFigureDonor } = await import('../src/problem_bank/preview_overrides.js');
+  const model = { set_type: 'independent_set', set_key: 'k', common_stem: '이차함수 f(x)에 대하여 답하시오.\n[그림]' };
+  const own = { stem: '주머니 A와 B\n[그림]', meta: { set_model: model, figure_assets: [{ path: 'bag.png', figure_index: 1 }] } };
+  assert.equal(needsBorrowedCommonFigure(own), true);
+  // 본문에 그림 자리가 없는 문항(그림은 공통 그림의 사본), 공통 그림이 이미 있는 문항, 세트가 아닌 문항은 아니다.
+  assert.equal(needsBorrowedCommonFigure({ ...own, stem: '수열의 합' }), false);
+  assert.equal(needsBorrowedCommonFigure({ ...own, meta: { set_model: { ...model, common_figure_assets: [{ path: 'g.png' }] } } }), false);
+  assert.equal(needsBorrowedCommonFigure({ stem: '[그림]', meta: {} }), false);
+
+  const sibling = { stem: '수열의 합', meta: { figure_assets: [{ path: 'graph.png', figure_index: 1 }], figure_layout: { version: 1, items: [] } } };
+  assert.deepEqual(commonFigureDonor([own, sibling]), { assets: sibling.meta.figure_assets, layout: sibling.meta.figure_layout });
+  // 형제가 모두 자기 그림 자리를 가지면 공통 그림으로 쓸 그림이 없다.
+  assert.equal(commonFigureDonor([own]), null);
+});

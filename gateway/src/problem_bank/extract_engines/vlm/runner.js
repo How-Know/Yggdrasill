@@ -530,7 +530,9 @@ function normalizeIndependentSetPayloadQuestions(
     const to = Number(range?.to);
     if (!Number.isFinite(from) || !Number.isFinite(to) || to < from) continue;
     const rangeKey = compact(range?.headerNumber) || `${from}-${to}`;
-    const setKey = `textbook:${stableShortHash(`${scopeKey}:${rangeKey}:${from}:${to}`)}`;
+    // 모의고사는 교재 범위가 없어 scopeKey 가 비므로 회차·구간(setScope)을 넣는다. 안 넣으면 모든 회차의 같은 번호 묶음이 한 키가 된다.
+    const setScope = compact(range?.setScope);
+    const setKey = `textbook:${stableShortHash(`${setScope ? `${setScope}:` : ''}${scopeKey}:${rangeKey}:${from}:${to}`)}`;
     for (let n = from; n <= to; n += 1) {
       rangeByQuestionKey.set(String(n), { ...range, setKey, itemOrder: n - from + 1 });
     }
@@ -1682,8 +1684,33 @@ async function fetchMockItemIndex({ supa, mockScope, log = null }) {
       });
     }
   }
-  log?.('vlm_mock_items_loaded', { itemCount: byNumber.size, answerCount: answers.size });
-  return { byNumber, setHeaderRanges: [], answers };
+  // 공통 지시문(세트 머리): 교재의 머리 크롭과 같은 모양의 범위로 넘긴다. 표가 없으면(마이그레이션 전) 머리 없이 간다.
+  const setHeaderRanges = [];
+  const headers = await supa
+    .from('mock_exam_set_headers')
+    .select('paper_id,raw_page,set_from,set_to')
+    .eq('exam_id', mockScope.exam_id)
+    .eq('section', mockScope.section);
+  for (const row of Array.isArray(headers.data) ? headers.data : []) {
+    if (mockScope.paper_id && compact(row.paper_id) !== compact(mockScope.paper_id)) continue;
+    const range = normalizeSetHeaderRange({
+      problem_number: `${row.set_from}~${row.set_to}`,
+      set_from: row.set_from,
+      set_to: row.set_to,
+      raw_page: row.raw_page,
+      display_page: row.raw_page,
+    });
+    if (range && byNumber.has(problemNumberKey(range.from))) {
+      setHeaderRanges.push({ ...range, setScope: `mock:${compact(mockScope.exam_id)}:${compact(mockScope.section)}` });
+    }
+  }
+  setHeaderRanges.sort((a, b) => a.from - b.from);
+  log?.('vlm_mock_items_loaded', {
+    itemCount: byNumber.size,
+    answerCount: answers.size,
+    setHeaderRangeCount: setHeaderRanges.length,
+  });
+  return { byNumber, setHeaderRanges, answers };
 }
 
 function applyTextbookAnswerSidecar(vlmQ, sidecar) {

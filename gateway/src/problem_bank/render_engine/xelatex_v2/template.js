@@ -2486,6 +2486,88 @@ export function collapseAlignedDisplayBlocks(lines, lineAligns = []) {
   return { lines: outLines, lineAligns: outAligns };
 }
 
+/**
+ * 상자([박스시작]…[박스끝]) 안에서 표시 없이 여러 줄에 걸쳐 적힌 aligned 를 한 줄짜리 수식 제시줄
+ * "[수식제시]\begin{aligned} … \\ … \end{aligned}" 로 바꾼다.
+ *
+ * 상자 밖의 같은 모양은 본문 조판이 한 식으로 묶지만(alignedEnvironmentEndIndex), 상자 줄은 줄마다 따로
+ * 조판해 "$\displaystyle \begin{aligned}$" 가 되고 "Missing } inserted" 로 카드가 실패한다
+ * (2020 고3 7월 나형 16번). 그림 표시가 든 블록과 끝이 없는 블록은 그대로 둔다.
+ */
+/// 중괄호 밖의 첫 등호 위치(없으면 -1).
+function topLevelEqualsIndex(text) {
+  let depth = 0;
+  for (let k = 0; k < text.length; k += 1) {
+    const ch = text[k];
+    if (ch === '\\') { k += 1; continue; }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') depth = Math.max(0, depth - 1);
+    else if (ch === '=' && depth === 0) return k;
+  }
+  return -1;
+}
+
+/// 수식 묶음의 줄들을 aligned 한 식으로 잇는다. 첫 줄에 등호가 있으면 "="로 시작하는 뒷줄을 그 등호에
+/// 맞추고, 없으면 모든 줄을 왼쪽에 맞춘다.
+function boxedDisplayBlockAsAligned(body) {
+  const rows = body.map((l) => l.replace(/\\\\\s*$/, '').trim());
+  const eq = topLevelEqualsIndex(rows[0]);
+  const aligned = eq > 0
+    ? rows.map((r, idx) => {
+      if (idx === 0) return `${r.slice(0, eq)}&${r.slice(eq)}`;
+      return r.startsWith('=') ? `&${r}` : `&\\quad ${r}`;
+    })
+    : rows.map((r) => `&${r}`);
+  return `\\begin{aligned} ${aligned.join(' \\\\ ')} \\end{aligned}`;
+}
+
+export function collapseBoxedAlignedLines(lines, lineAligns = []) {
+  const outLines = [];
+  const outAligns = [];
+  let inBox = false;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = String(lines[i] ?? '');
+    // 상자 안의 수식 묶음([수식제시시작]…[수식제시끝]): 묶음은 상자를 닫으므로(본문 조판) 한 줄짜리
+    //   등호 맞춤 제시줄로 바꾼다. 상자 안에서 따로 한 줄을 차지하고 들여쓴다(2016 고3 7월 나형 19번).
+    if (inBox && line.trim().search(MATH_DISPLAY_BLOCK_START_RE) === 0) {
+      let blockEnd = -1;
+      for (let j = i; j < lines.length; j += 1) {
+        const l = String(lines[j] ?? '');
+        if (j > i && /\[박스(?:시작|끝)\]/.test(l)) break;
+        if (MATH_DISPLAY_BLOCK_END_RE.test(l)) { blockEnd = j; break; }
+      }
+      const endLine = blockEnd < 0 ? '' : String(lines[blockEnd] ?? '').trim();
+      const endMatch = endLine.match(MATH_DISPLAY_BLOCK_END_RE);
+      const body = blockEnd < 0 ? [] : lines.slice(i, blockEnd + 1)
+        .map((l) => stripMathDisplayBlockMarkers(String(l ?? '')).trim()).filter(Boolean);
+      const plain = body.length > 0
+        && endMatch && endMatch.index + endMatch[0].length === endLine.length
+        && !body.some((l) => /\[(?:그림|PB_FIG_|박스|문단|수식줄바꿈)|\\(?:begin|end)\{/.test(l) || hasAlignmentTab(l));
+      if (plain) {
+        outLines.push(`[수식제시]${boxedDisplayBlockAsAligned(body)}`);
+        outAligns.push(lineAligns[i] || 'left');
+        i = blockEnd;
+        continue;
+      }
+    }
+    const end = inBox && /^\\begin\{aligned\}/.test(line.trim()) ? alignedEnvironmentEndIndex(lines, i) : -1;
+    const block = end > i ? lines.slice(i, end + 1).map((l) => String(l ?? '')) : null;
+    if (block && !block.some((l) => /\[(?:그림|\[PB_FIG_)|\[박스(?:시작|끝)\]/.test(l))) {
+      outLines.push(`[수식제시]${joinAlignedEnvironmentLines(block).replace(/\n/g, ' ')}`);
+      outAligns.push(lineAligns[i] || 'left');
+      i = end;
+      continue;
+    }
+    // 한 줄에 시작·끝 표시가 같이 있으면 마지막 표시가 그 줄 뒤의 상태다.
+    const lastStart = line.lastIndexOf('[박스시작]');
+    const lastEnd = line.lastIndexOf('[박스끝]');
+    if (lastStart >= 0 || lastEnd >= 0) inBox = lastStart > lastEnd;
+    outLines.push(lines[i]);
+    outAligns.push(lineAligns[i] || 'left');
+  }
+  return { lines: outLines, lineAligns: outAligns };
+}
+
 function parseStemSegments(stem, stemLineAligns = [], opts = {}) {
   const onFigureMarker = typeof opts.onFigureMarker === 'function' ? opts.onFigureMarker : null;
   // VLM 이 보내는 [보기시작]/[보기끝] 을 기존 [박스시작]+<보기> 표기로 정규화.
@@ -2516,7 +2598,8 @@ function parseStemSegments(stem, stemLineAligns = [], opts = {}) {
     }
   }
   {
-    const collapsed = collapseAlignedDisplayBlocks(lines, lineAligns);
+    const displayCollapsed = collapseAlignedDisplayBlocks(lines, lineAligns);
+    const collapsed = collapseBoxedAlignedLines(displayCollapsed.lines, displayCollapsed.lineAligns);
     lines.length = 0;
     lineAligns.length = 0;
     lines.push(...collapsed.lines);
@@ -3451,6 +3534,12 @@ function renderDecoBoxLatex(lines, equations, replaceFigureMarkers = null, optio
               .replace(/\\par\s*$/g, '');
             contentParts.push(`\\begin{center}${cleaned}\\end{center}`);
           }
+        } else if (options?.proof && hasMathDisplayLineMarker(line)
+          && !/^\s*\[공백:/.test(stripMathDisplayLineMarker(line))
+          && !/^\s*\\(?:par|begin\{center\})/.test(rendered)) {
+          // 증명 유형의 수식 제시줄: 원본처럼 따로 한 줄에 들여쓴다(등호 맞춤 제시줄과 같은 폭).
+          const shown = rendered.trim().replace(/^\\noindent\s*/, '').replace(/\\par\s*$/, '');
+          contentParts.push(`\\par\\noindent\\hspace*{${BOX_ALIGNED_DISPLAY_INDENT_EM.toFixed(2)}em}${shown}\\par`);
         } else if (options?.proof && !/\\(?:par|end\{center\})\s*$/.test(rendered)) {
           // 증명 유형: 저장된 줄마다 줄을 바꾼다.
           contentParts.push(`${rendered}\\par`);
@@ -6411,6 +6500,15 @@ function formatIndependentSetHeaderLabelLatex(group) {
     .filter(Boolean);
   if (labels.length === 0) return '';
   const nums = labels.map((label) => Number.parseInt(String(label).replace(/\D/g, ''), 10));
+  // 세트의 일부만 찍을 때(문항 카드 한 장 등)는 원본 머리의 범위를 그대로 적는다: 13번 카드도 "[13~14]".
+  const model = items[0]?.meta?.set_model && typeof items[0].meta.set_model === 'object' ? items[0].meta.set_model : {};
+  const rangeFrom = Number.parseInt(String(model.range_from ?? ''), 10);
+  const rangeTo = Number.parseInt(String(model.range_to ?? ''), 10);
+  if (Number.isFinite(rangeFrom) && Number.isFinite(rangeTo) && rangeTo > rangeFrom
+    && items.length < rangeTo - rangeFrom + 1
+    && nums.every((n) => Number.isFinite(n) && n >= rangeFrom && n <= rangeTo)) {
+    return `[${rangeFrom}~${rangeTo}]`;
+  }
   const continuous = nums.length === labels.length
     && nums.every((n) => Number.isFinite(n))
     && nums.every((n, idx) => idx === 0 || n === nums[idx - 1] + 1);
@@ -6468,6 +6566,8 @@ function renderIndependentSetGroupLatex(group, {
   questionNumberFormat = 'source',
   stemSizePt = 11,
   aboveNumberFontPtOverride = null,
+  includeQuestionScore = false,
+  questionScoreByQuestionId = null,
 } = {}) {
   const items = Array.isArray(group?.items) ? group.items : [];
   const commonStem = String(group?.common_stem || group?.commonStem || '').trim();
@@ -6581,6 +6681,8 @@ function renderIndependentSetGroupLatex(group, {
       stemSizePt,
       aboveNumberFontPtOverride,
       inlineNumberFontPtOverride: stemSizePt,
+      includeQuestionScore,
+      questionScoreByQuestionId,
     }));
   }
   lines.push('\\endgroup');
@@ -6633,6 +6735,9 @@ function renderOneQuestion(question, {
       questionNumberFormat,
       stemSizePt,
       aboveNumberFontPtOverride,
+      // 세트 문항도 배점을 찍는다(모의고사 카드는 원본처럼 배점을 찍어 대조한다).
+      includeQuestionScore,
+      questionScoreByQuestionId,
     });
   }
   // DB 에 form feed(^^L) 같은 제어문자가 박혀 저장된 경우(과거 VLM 파이프라인 버그)
@@ -9261,6 +9366,11 @@ export function figureRowTex(cells, gapEm = 1) {
   if (!cells.length) return '';
   const cols = cells.map(() => 'c').join(`@{\\hspace{${gapEm.toFixed(2)}em}}`);
   const rows = [cells.map((c) => c.include).join(' & ')];
+  // 이름표(headTex)는 그림 위 줄에 왼쪽으로 맞춰 둔다("(ⅰ) $a<1$일 때" 아래에 그래프가 오는 원본 모양).
+  if (cells.some((c) => c.headTex)) {
+    const spec = (k) => `${k === 0 ? '@{}' : ''}l${k < cells.length - 1 ? `@{\\hspace{${gapEm.toFixed(2)}em}}` : '@{}'}`;
+    rows.unshift(cells.map((c, k) => (c.headTex ? `\\multicolumn{1}{${spec(k)}}{${c.headTex}}` : '')).join(' & '));
+  }
   if (cells.some((c) => c.captionTex)) rows.push(cells.map((c) => c.captionTex || '').join(' & '));
   return `\\par\\noindent\\adjustbox{max width=\\linewidth,center}{\\begin{tabular}{@{}${cols}@{}}`
     + `${rows.join('\\\\[0.2em]\n')}\\end{tabular}}\\par`;
@@ -13000,8 +13110,11 @@ function renderQuickAnswerTableLatex(questions, options = {}) {
     let match;
     const edge = (fragment, side) => {
       let value = String(fragment || '');
-      if (side !== 'start') value = value.replace(/(?:\\\]|\\\)|\$)+\s*$/g, '');
-      if (side !== 'end') value = value.replace(/^\s*(?:\\\[|\\\(|\$)+/g, '');
+      // $ 가 짝이 맞는 조각("…\end{cases}$ $\cdots$ ㉠" 의 뒷부분)은 온전한 식들이므로 가장자리 $ 를 벗기지 않는다.
+      //   벗기면 "\cdots$ ㉠" 처럼 짝이 어긋나 컴파일이 멈춘다(2023 고3 7월 미적분 30번 해설).
+      const paired = (value.match(/(?<!\\)\$/g) || []).length % 2 === 0;
+      if (side !== 'start') value = value.replace(paired ? /(?:\\\]|\\\))+\s*$/g : /(?:\\\]|\\\)|\$)+\s*$/g, '');
+      if (side !== 'end') value = value.replace(paired ? /^\s*(?:\\\[|\\\()+/g : /^\s*(?:\\\[|\\\(|\$)+/g, '');
       return value.trim();
     };
     const dollarRe = /(?<!\\)\$/g;
@@ -13072,11 +13185,16 @@ function renderQuickAnswerTableLatex(questions, options = {}) {
     const paragraphTex = (raw) => resolveInline(renderExplanationParagraph(raw, equations));
     const blocks = [];
     let textSince = 0;
+    // 마지막으로 찍은 글 문단의 items 순번과 blocks 순번(가로 묶음 첫 그림 앞 이름표를 되찾는 데 쓴다).
+    let lastTextBlock = { item: -1, block: -1 };
     for (let k = 0; k < items.length; k += 1) {
       const item = items[k];
       if (item.fig == null) {
         const tex = paragraphTex(flat(item.raw));
-        if (tex) blocks.push(tex);
+        if (tex) {
+          lastTextBlock = { item: k, block: blocks.length };
+          blocks.push(tex);
+        }
         continue;
       }
       const i = item.fig;
@@ -13084,17 +13202,58 @@ function renderQuickAnswerTableLatex(questions, options = {}) {
       let rowSize = 0;
       while (spec?.row != null && specs[i + rowSize]?.row === spec.row) rowSize += 1;
       if (rowSize >= 2) {
+        // 가로 묶음 그림 사이에 낀 짧은 글: 이름표("(ⅱ) $a<0$" 한 줄씩, 첫 그림 앞에도 있다)는 그 뒤 그림의 위 이름표로,
+        //   그림 밑 설명(한두 줄씩, 마지막 그림 뒤에도 같은 줄 수)은 그 앞 그림의 설명으로 옮긴다. 글이 사이에 남으면
+        //   묶음이 풀려 그림이 세로로 쌓인다(2018 고3 7월 가형 30번·2023 고3 7월 공통 22번 해설).
+        const shortText = (it) => (it && it.fig == null && !it.raw.trimStart().startsWith(EXPLANATION_SAME_LINE)
+          && flat(it.raw).length <= 40 && !/\n\s*\n/.test(it.raw.trim()) ? flat(it.raw) : '');
+        const moved = new Map();
+        let labelRow = false;
+        {
+          const gaps = [];
+          let pos = k + 1;
+          let ok = true;
+          for (let m = 1; m < rowSize && ok; m += 1) {
+            const gap = [];
+            while (items[pos] && items[pos].fig == null) { gap.push(pos); pos += 1; }
+            ok = items[pos]?.fig === i + m && gap.length >= 1 && gap.length <= 2 && gap.every((p) => shortText(items[p]));
+            gaps.push(gap);
+            pos += 1;
+          }
+          const n = ok ? gaps[0].length : 0;
+          if (ok && gaps.every((gap) => gap.length === n)) {
+            const prev = items[k - 1];
+            const tail = [];
+            for (let p = pos; tail.length < n && shortText(items[p]); p += 1) tail.push(p);
+            const labelFirst = n === 1 && shortText(prev) && lastTextBlock.item === k - 1;
+            if (labelFirst) {
+              labelRow = true;
+              moved.set(0, shortText(prev));
+              gaps.forEach((gap, g) => moved.set(g + 1, shortText(items[gap[0]])));
+              blocks.splice(lastTextBlock.block, 1);
+            } else if (tail.length === n) {
+              gaps.forEach((gap, g) => moved.set(g, gap.map((p) => shortText(items[p])).join(' ')));
+              moved.set(rowSize - 1, tail.map((p) => shortText(items[p])).join(' '));
+            }
+            if (moved.size > 0) {
+              const drop = new Set([...gaps.flat(), ...(labelFirst ? [] : tail)]);
+              for (const p of [...drop].sort((a, b) => b - a)) items.splice(p, 1);
+            }
+          }
+        }
         const cells = [];
         for (let m = 0; m < rowSize; m += 1) {
           if (m > 0) {
             if (items[k + 1]?.fig !== i + m) break;
             k += 1;
           }
-          const caption = takeSameLine(k + 1);
+          const head = labelRow ? moved.get(m) || '' : '';
+          const caption = (labelRow ? '' : moved.get(m)) || takeSameLine(k + 1);
           const f = specs[i + m];
           cells.push({
             include: `\\includegraphics[width=${f.widthEm.toFixed(2)}em,keepaspectratio]{${f.path}}`,
             captionTex: caption ? resolveInline(smartTexLine(caption, equations)) : '',
+            headTex: head ? resolveInline(smartTexLine(head, equations)) : '',
           });
         }
         blocks.push(figureRowTex(cells));

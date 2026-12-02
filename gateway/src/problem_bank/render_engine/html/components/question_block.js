@@ -1166,6 +1166,15 @@ function formatIndependentSetHeaderLabel(group) {
     .filter(Boolean);
   if (labels.length === 0) return '';
   const nums = labels.map((label) => Number.parseInt(String(label).replace(/\D/g, ''), 10));
+  // 세트의 일부만 그릴 때는 원본 머리의 범위를 그대로 적는다(xelatex_v2 의 formatIndependentSetHeaderLabelLatex 와 같다).
+  const model = items[0]?.meta?.set_model && typeof items[0].meta.set_model === 'object' ? items[0].meta.set_model : {};
+  const rangeFrom = Number.parseInt(String(model.range_from ?? ''), 10);
+  const rangeTo = Number.parseInt(String(model.range_to ?? ''), 10);
+  if (Number.isFinite(rangeFrom) && Number.isFinite(rangeTo) && rangeTo > rangeFrom
+    && items.length < rangeTo - rangeFrom + 1
+    && nums.every((n) => Number.isFinite(n) && n >= rangeFrom && n <= rangeTo)) {
+    return `[${rangeFrom}~${rangeTo}]`;
+  }
   const continuous = nums.length === labels.length
     && nums.every((n) => Number.isFinite(n))
     && nums.every((n, idx) => idx === 0 || n === nums[idx - 1] + 1);

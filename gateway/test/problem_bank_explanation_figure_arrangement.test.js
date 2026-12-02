@@ -92,6 +92,38 @@ test('가로 묶음 그림은 한 줄에 놓고 같은 줄 글을 그림 밑 설
   assert.doesNotMatch(side.slice(0, side.indexOf('꼬인 위치일')), /꼬인 위치일/);
 });
 
+// 2018 고3 7월 가형 30번 해설: 가로 묶음 그림마다 앞에 이름표가 한 줄씩 있다.
+test('가로 묶음 그림 사이의 이름표는 그림 설명으로 옮겨 묶음을 지킨다', () => {
+  const tex = explanationTex(
+    '개형은 다음과 같다.\n\n(ⅰ) $a>0$\n\n[그림]\n\n(ⅱ) $a<0$\n\n[그림]\n\n따라서 $a<0$이다.',
+    [{ row: 1 }, { row: 1 }],
+  );
+  // 이름표는 그림 위 줄에 둔다.
+  assert.match(tex, /\\begin\{tabular\}[^\n]*\\multicolumn\{1\}\{@\{\}l@\{\\hspace\{1\.00em\}\}\}\{[^\n]*a>0[^\n]*& \\multicolumn\{1\}\{l@\{\}\}\{[^\n]*a<0[^\n]*\\\\\[0\.2em\]\n[^\n]*f1\.png[^\n]*& [^\n]*f2\.png[^\n]*\\end\{tabular\}/);
+  assert.ok(tex.indexOf('개형은') < tex.indexOf('f1.png'));
+  assert.ok(tex.indexOf('따라서') > tex.indexOf('f2.png'));
+  assert.equal(tex.split('a>0').length, 2);
+});
+
+// 2023 고3 7월 공통 22번 해설: 가로 묶음 그림마다 밑에 설명이 두 줄씩 있다.
+test('가로 묶음 그림 사이의 짧은 설명 줄은 각 그림 밑 설명으로 옮긴다', () => {
+  const tex = explanationTex(
+    '(ⅱ) 경우\n\n[그림]\n\n$p=2$이므로\n\n$q=0$\n\n[그림]\n\n$p=4$이므로\n\n$q=2$\n\n따라서 조건을 만족시키는 값을 모두 구하면 다음과 같이 정리할 수 있다는 것을 알 수 있다.',
+    [{ row: 3 }, { row: 3 }],
+  );
+  assert.match(tex, /\\begin\{tabular\}[^\n]*f1\.png[^\n]*& [^\n]*f2\.png[^\n]*\\\\\[0\.2em\]\n[^\n]*p=2[^\n]*q=0[^\n]*&[^\n]*p=4[^\n]*q=2[^\n]*\\end\{tabular\}/);
+  assert.ok(tex.indexOf('따라서') > tex.indexOf('f2.png'));
+});
+
+test('가로 묶음 그림 사이에 긴 풀이 글이 있으면 그대로 둔다', () => {
+  const tex = explanationTex(
+    '[그림]\n\n이때 함수의 그래프는 다음과 같이 여러 줄에 걸쳐 설명되는 긴 풀이 글이 이어지므로 이름표가 아니다.\n\n[그림]',
+    [{ row: 1 }, { row: 1 }],
+  );
+  assert.doesNotMatch(tex, /f1\.png[^\n]*& [^\n]*f2\.png/);
+  assert.match(tex, /이름표가 아니다/);
+});
+
 test('카드 가로 묶음 배치에 caption 이 있으면 그림 줄 아래 설명 줄을 둔다', () => {
   const item = (k, extra = {}) => ({ assetKey: `idx:${k}`, position: 'below-stem', widthEm: 6, ...extra });
   const tex = buildTexSource({

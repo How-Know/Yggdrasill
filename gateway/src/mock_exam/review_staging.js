@@ -46,6 +46,16 @@ function chunk(list, size) {
   return out;
 }
 
+// 구간의 공통 지시문(세트 머리). 표가 아직 없는 DB(마이그레이션 전)에서는 머리 없이 준비한다.
+async function loadSetHeaders(supa, examId, section) {
+  const { data, error } = await supa
+    .from('mock_exam_set_headers')
+    .select('paper_id,raw_page,set_from,set_to,region_1k')
+    .eq('exam_id', examId)
+    .eq('section', section);
+  return error || !Array.isArray(data) ? [] : data;
+}
+
 function validRegion(raw) {
   if (!Array.isArray(raw) || raw.length !== 4) return null;
   const v = raw.map((x) => Math.round(Number(x)));
@@ -569,7 +579,8 @@ export async function previewMockSolutionRefs({
       .eq('big_order', MOCK_SCOPE.bigOrder)
       .eq('mid_order', MOCK_SCOPE.midOrder)
       .eq('sub_key', MOCK_SCOPE.subKey)
-      .eq('sub_index', MOCK_SCOPE.subIndex),
+      .eq('sub_index', MOCK_SCOPE.subIndex)
+      .eq('is_set_header', false),
     'mock_review_crops_reload_failed',
   );
   const cropIdByNumber = new Map((crops || []).map((c) => [compact(c.problem_number), c.id]));
@@ -821,7 +832,7 @@ export async function prepareMockReview({
   const existingCrops = await must(
     supa
       .from('textbook_problem_crops')
-      .select('id,problem_number,raw_page,item_region_1k,pb_question_uid,region_source,grade_label,big_order,mid_order,sub_key,sub_index')
+      .select('id,problem_number,raw_page,item_region_1k,pb_question_uid,region_source,grade_label,big_order,mid_order,sub_key,sub_index,is_set_header,set_from,set_to')
       .eq('academy_id', academyId)
       .eq('book_id', documentId),
     'mock_review_crops_fetch_failed',
@@ -832,11 +843,29 @@ export async function prepareMockReview({
     Number(c.mid_order) === MOCK_SCOPE.midOrder &&
     compact(c.sub_key) === MOCK_SCOPE.subKey &&
     Number(c.sub_index || 0) === MOCK_SCOPE.subIndex;
+  // 공통 지시문(세트 머리): 이 구간 문제지에서 읽은 것만, 범위 안 문항이 하나라도 있을 때 머리 크롭으로 둔다.
+  //   검수 화면은 머리 크롭(is_set_header)의 쪽·영역으로 원본 머리 그림을 보여 주고 머리 그림을 자른다.
+  const setHeaders = new Map();
+  for (const h of await loadSetHeaders(supa, exam.id, section)) {
+    const region = validRegion(h.region_1k);
+    const page = Number(h.raw_page) > 0 ? Number(h.raw_page) : 0;
+    const from = Number(h.set_from);
+    const to = Number(h.set_to);
+    if (!region || page <= 0 || !(to > from)) continue;
+    if (bodyPaper && compact(h.paper_id) !== bodyPaper.id) continue;
+    let covered = false;
+    for (let n = from; n <= to; n += 1) covered = covered || byNumber.has(String(n));
+    if (covered) setHeaders.set(`${from}~${to}`, { from, to, page, region });
+  }
   const cropByNumber = new Map();
+  const headerCropByNumber = new Map();
   const staleCropIds = [];
   for (const c of existingCrops || []) {
     const number = compact(c.problem_number);
-    if (inScope(c) && byNumber.has(number) && !cropByNumber.has(number)) cropByNumber.set(number, c);
+    if (c.is_set_header === true) {
+      if (inScope(c) && setHeaders.has(number) && !headerCropByNumber.has(number)) headerCropByNumber.set(number, c);
+      else staleCropIds.push(c.id);
+    } else if (inScope(c) && byNumber.has(number) && !cropByNumber.has(number)) cropByNumber.set(number, c);
     else staleCropIds.push(c.id);
   }
   const cropRows = [];
@@ -903,6 +932,39 @@ export async function prepareMockReview({
       pb_question_uid: q.question_uid,
       category_code: 'A',
       region_source: manual ? 'manual' : 'vlm',
+    });
+  }
+  for (const [number, h] of setHeaders) {
+    const crop = headerCropByNumber.get(number);
+    const unchanged =
+      Boolean(crop) &&
+      Number(crop.raw_page) === h.page &&
+      sameInts(crop.item_region_1k, h.region) &&
+      Number(crop.set_from) === h.from &&
+      Number(crop.set_to) === h.to;
+    if (unchanged) continue;
+    cropRows.push({
+      academy_id: academyId,
+      book_id: documentId,
+      grade_label: gradeLabel,
+      big_order: MOCK_SCOPE.bigOrder,
+      mid_order: MOCK_SCOPE.midOrder,
+      sub_key: MOCK_SCOPE.subKey,
+      sub_index: MOCK_SCOPE.subIndex,
+      big_name: title,
+      mid_name: label,
+      raw_page: h.page,
+      display_page: h.page,
+      problem_number: number,
+      label: '',
+      is_set_header: true,
+      set_from: h.from,
+      set_to: h.to,
+      item_region_1k: h.region,
+      storage_key: `academies/${academyId}/books/${documentId}/exam/0_0_A/set_${h.from}_${h.to}.png`,
+      pb_question_uid: null,
+      category_code: 'A',
+      region_source: 'vlm',
     });
   }
   for (const rows of chunk(cropRows, 100)) {
@@ -976,7 +1038,8 @@ export async function prepareMockReview({
       .eq('big_order', MOCK_SCOPE.bigOrder)
       .eq('mid_order', MOCK_SCOPE.midOrder)
       .eq('sub_key', MOCK_SCOPE.subKey)
-      .eq('sub_index', MOCK_SCOPE.subIndex),
+      .eq('sub_index', MOCK_SCOPE.subIndex)
+      .eq('is_set_header', false),
     'mock_review_crops_reload_failed',
   );
   const cropIdByNumber = new Map((crops || []).map((c) => [compact(c.problem_number), c.id]));

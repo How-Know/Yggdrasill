@@ -52,3 +52,80 @@ export function overridePreviewKey(qid, override) {
   const hash = createHash("sha256").update(JSON.stringify(override ?? {})).digest("hex").slice(0, 16);
   return `${qid}-${hash}`;
 }
+
+const FIGURE_MARKER_RE = /\[\s*(?:그림|도형|도표)\s*\]|\[\[PB_FIG_/;
+
+/// 자기 그림과 공통 그림을 둘 다 가진 세트 문항인가: 공통 발문과 본문에 모두 그림 자리가 있고, 세트 공통 그림은 아직 없다.
+export function needsBorrowedCommonFigure(row) {
+  const model = row?.meta?.set_model;
+  if (!model || typeof model !== "object" || String(model.set_type || "") !== "independent_set") return false;
+  if (!String(model.set_key || "").trim()) return false;
+  if (Array.isArray(model.common_figure_assets) && model.common_figure_assets.length > 0) return false;
+  return FIGURE_MARKER_RE.test(String(model.common_stem || "")) && FIGURE_MARKER_RE.test(String(row?.stem || ""));
+}
+
+/// 형제 문항들(반영 대기 값을 얹은 것) 가운데 본문에 그림 자리가 없고 그림을 가진 첫 문항의 그림이 공통 그림이다
+/// (그 문항의 그림은 공통 그림을 잘라 둔 사본이다). 없으면 null.
+export function commonFigureDonor(siblings) {
+  for (const s of siblings || []) {
+    const assets = Array.isArray(s?.meta?.figure_assets) ? s.meta.figure_assets : [];
+    if (assets.length === 0 || FIGURE_MARKER_RE.test(String(s?.stem || ""))) continue;
+    const layout = s.meta.figure_layout && typeof s.meta.figure_layout === "object" ? s.meta.figure_layout : {};
+    return { assets, layout };
+  }
+  return null;
+}
+
+// 확정 전 카드: 자기 그림과 공통 그림을 둘 다 가진 세트 문항에 형제 문항의 공통 그림을 얹는다(DB 는 바꾸지 않는다).
+// 확정하면 세트 공통 그림(set_model.common_figure_assets)이 생기지만, 그 전에는 이 문항 카드에 공통 그림을 그릴 값이 없어
+// 공통 발문의 그림 자리가 비어 찍힌다(2016 고3 7월 나형 14번: 공통 그래프 + 주머니 그림).
+// 돌려주는 값: { row, borrowed } — borrowed 는 카드 캐시 키에 넣을 그림 경로들(얹지 않았으면 null).
+export async function borrowSetCommonFigure(supa, academyId, row) {
+  if (!supa || !needsBorrowedCommonFigure(row)) return { row, borrowed: null };
+  const model = row.meta.set_model;
+  const { data: rows } = await supa
+    .from("pb_questions")
+    .select("id,question_uid,stem,meta,source_order")
+    .eq("academy_id", academyId)
+    .eq("document_id", row.document_id)
+    .neq("id", row.id)
+    .eq("meta->set_model->>set_key", String(model.set_key).trim())
+    .order("source_order", { ascending: true });
+  const siblings = Array.isArray(rows) ? rows : [];
+  if (siblings.length === 0) return { row, borrowed: null };
+  const uids = siblings.map((s) => String(s.question_uid || "").trim()).filter(Boolean);
+  const stagedByUid = new Map();
+  if (uids.length > 0) {
+    const { data: crops } = await supa
+      .from("textbook_problem_crops")
+      .select("id,pb_question_uid")
+      .in("pb_question_uid", uids);
+    const cropIds = (crops || []).map((c) => c.id);
+    if (cropIds.length > 0) {
+      const { data: analyses } = await supa
+        .from("textbook_problem_analyses")
+        .select("crop_id,staged_changes")
+        .in("crop_id", cropIds);
+      for (const a of analyses || []) {
+        const crop = (crops || []).find((c) => c.id === a.crop_id);
+        if (crop && a.staged_changes && typeof a.staged_changes === "object") {
+          stagedByUid.set(String(crop.pb_question_uid), a.staged_changes);
+        }
+      }
+    }
+  }
+  const donor = commonFigureDonor(
+    siblings.map((s) => applyQuestionOverride(s, stagedByUid.get(String(s.question_uid || "")) || null)),
+  );
+  if (!donor) return { row, borrowed: null };
+  return {
+    row: {
+      ...row,
+      meta: {
+        ...row.meta,
+        set_model: { ...model, common_figure_assets: donor.assets, common_figure_layout: donor.layout },
+      },
+    },
+    borrowed: donor.assets.map((a) => String(a?.path || "")),
+  };
+}
