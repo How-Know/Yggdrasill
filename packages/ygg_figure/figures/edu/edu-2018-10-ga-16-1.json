@@ -4,7 +4,7 @@
   "ref": "edu-2018-10-ga-16-1",
   "kind": "solid_graph",
   "tags": ["cross-section-volume", "section-square", "trig-curve", "root-curve"],
-  "params": {"ox": 11.5752, "oy": 34.9198, "exx": 15.9003, "exy": -4.5194, "eyx": 7.068, "eyy": 10.0532, "ezz": 12.3905, "a": 0.886227, "b": 1.53499, "xs": 1.3497},
+  "params": {"ox": 11.5751, "oy": 34.9197, "exx": 15.9004, "exy": -4.5195, "eyx": 7.0681, "eyy": 10.0532, "ezz": 12.3905, "a": 0.886227, "b": 1.53499, "xs": 1.3497},
   "fit": ["ox", "oy", "exx", "exy", "eyx", "eyy", "ezz", "xs"],
   "canvas": {"width": 56.88, "height": 57.33, "origin": ["ox", "oy"], "unit": 1},
   "projection": {"x": ["exx", "exy"], "y": ["eyx", "eyy"], "z": [0, "ezz"]},
