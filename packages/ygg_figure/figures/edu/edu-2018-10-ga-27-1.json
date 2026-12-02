@@ -20,7 +20,7 @@
     {"id": "xk", "type": "segment", "from": ["k", "-43.1/u"], "to": ["k", "42.9/u"]},
     {"type": "polyline", "points": ["A", "F1", "B"]},
     {"type": "polyline", "points": ["C", "F2", "D"]},
-    {"id": "lk", "type": "label", "at": ["k", "-43.1/u"], "text": "x=k", "dir": "S", "dist": 1.5},
+    {"id": "lk", "type": "label", "at": ["k+1.0/u", "-46.6/u"], "text": "x=k", "offset": [0, 0]},
     {"id": "lp1", "type": "label", "at": [5.88, "4.85v"], "text": "P_1", "dir": "E", "dist": 1.0},
     {"id": "lp2", "type": "label", "at": [2.4, "6.2v"], "text": "P_2", "dir": "NE", "dist": 0.8}
   ],

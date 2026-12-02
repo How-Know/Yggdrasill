@@ -4,7 +4,7 @@
   "ref": "edu-2022-10-geometry-26-1",
   "kind": "solid",
   "tags": ["tetrahedron"],
-  "params": {"bx": 30.0, "by": -60.4, "cx": 71.9, "cy": -64.0, "dx": 80.0, "dy": -45.0, "ah": 49.2},
+  "params": {"bx": 29.9448, "by": -60.4227, "cx": 71.9513, "cy": -64.088, "dx": 80.1924, "dy": -45.0271, "ah": 49.3279},
   "fit": ["bx", "by", "cx", "cy", "dx", "dy", "ah"],
   "canvas": {"width": 109.95, "height": 69.82, "origin": [0, 0], "unit": 1},
   "objects": [
@@ -18,5 +18,6 @@
     {"type": "polyline", "points": ["A", "B", "C", "D", "A", "C"]},
     {"type": "right_angle", "at": "C", "from": "D", "to": "B", "size": 2.0}
   ],
-  "size": {"variant": "large"}
+  "size": {"variant": "large"},
+  "label_nudge": {"B": [0.127, -0.698], "C": [0.888, 0.444], "D": [-0.317, 0.254], "H": [0.254, -0.063], "A": [-0.508, 0.317]}
 }

@@ -4,7 +4,7 @@
   "ref": "edu-2025-10-calculus-26-1",
   "kind": "solid_graph",
   "tags": ["cross-section-volume", "section-square", "exp-log-curve"],
-  "params": {"ox": 29.3488, "oy": 38.0777, "exx": 22.4304, "exy": -6.5848, "eyx": 13.9988, "eyy": 11.7725, "ezz": 22.0285, "xs": 0.7222},
+  "params": {"ox": 29.3486, "oy": 38.0776, "exx": 22.4305, "exy": -6.5848, "eyx": 13.9989, "eyy": 11.7725, "ezz": 22.0285, "xs": 0.7222},
   "fit": ["ox", "oy", "exx", "exy", "eyx", "eyy", "ezz", "xs"],
   "canvas": {"width": 110.79, "height": 61.36, "origin": ["ox", "oy"], "unit": 1},
   "projection": {"x": ["exx", "exy"], "y": ["eyx", "eyy"], "z": [0, "ezz"]},

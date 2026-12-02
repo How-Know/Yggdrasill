@@ -29,7 +29,7 @@
     {"id": "t7", "type": "label", "at": [7, 0], "text": "7", "dir": "SE", "dist": 1.0},
     {"id": "y2", "type": "label", "at": [0, 2], "text": "2", "dir": "SE", "dist": 0.8},
     {"id": "ly", "type": "label", "at": ["43.5/u", 2], "text": "y=2", "dir": "N", "dist": 1.2},
-    {"id": "lf", "type": "label", "at": ["25.4/u", "20.1/u"], "text": "y=f(x)", "offset": [0, 0]}
+    {"id": "lf", "type": "label", "at": ["26.4/u", "23.0/u"], "text": "y=f(x)", "offset": [0, 0]}
   ],
   "snap_skip": ["lf"],
   "size": {"variant": "large"},

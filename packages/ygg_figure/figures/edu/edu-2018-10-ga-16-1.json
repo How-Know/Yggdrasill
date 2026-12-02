@@ -46,7 +46,7 @@
     {"type": "polygon", "points": ["Lb", "Fb", "Bb", "Hb"]},
     {"id": "la", "type": "label", "at": ["14.5-ox", "oy-43.4"], "text": "\\dfrac{\\sqrt{\\pi}}{2}", "offset": [0, 0]},
     {"type": "arc", "through3": [["18.1-ox", "oy-41.4"], ["20.5-ox", "oy-39.6"], ["24.4-ox", "oy-39.3"]], "from": ["18.1-ox", "oy-41.4"], "to": ["24.4-ox", "oy-39.3"], "dir": "short", "line": "thin", "arrow": "end", "arrow_size": 0.7},
-    {"id": "lb", "type": "label", "at": ["37.5-ox", "oy-47.5"], "text": "\\dfrac{\\sqrt{3\\pi}}{2}", "offset": [0, 0]},
+    {"id": "lb", "type": "label", "at": ["37.4-ox", "oy-48.4"], "text": "\\dfrac{\\sqrt{3\\pi}}{2}", "offset": [0, 0]},
     {"id": "lf", "type": "label", "at": ["50.6-ox", "oy-29.6"], "text": "y=f(x)", "offset": [0, 0], "size": 8.5},
     {"type": "arc", "through3": [["46.8-ox", "oy-26.2"], ["43.2-ox", "oy-26.7"], ["39.2-ox", "oy-28.8"]], "from": ["46.8-ox", "oy-26.2"], "to": ["39.2-ox", "oy-28.8"], "dir": "short", "line": "thin", "arrow": "end", "arrow_size": 0.7},
     {"id": "lg", "type": "label", "at": ["33-ox", "oy-57"], "text": "y=-f(x)", "offset": [0, 0]},
