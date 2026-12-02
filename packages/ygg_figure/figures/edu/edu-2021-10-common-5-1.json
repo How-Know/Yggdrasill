@@ -1,0 +1,31 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2021-10-common-5-1",
+  "kind": "graph",
+  "tags": ["piecewise-graph", "polyline-graph"],
+  "params": {"ox": 26.9049, "oy": 46.4826, "u": 11.1848, "k": 0.8614},
+  "fit": ["ox", "oy", "u", "k"],
+  "canvas": {"width": 68.93, "height": 59.03, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-25.8/u", "40.6/u"], "y": ["-10.6/u", "45.0/u"]},
+    {"type": "segment", "from": [0, "3k"], "to": [1, "3k"], "line": "dashed"},
+    {"type": "segment", "from": [1, "3k"], "to": [1, 0], "line": "dashed"},
+    {"type": "segment", "from": [-1, "k"], "to": [-1, 0], "line": "dashed"},
+    {"type": "segment", "from": [1, "k"], "to": [2, "k"], "line": "dashed"},
+    {"type": "segment", "from": [2, "k"], "to": [2, 0], "line": "dashed"},
+    {"id": "f1", "type": "function", "expr": "-k*x", "domain": [-2.31, -1]},
+    {"id": "f2", "type": "function", "expr": "k", "domain": [-1, 1]},
+    {"id": "f3", "type": "function", "expr": "k*(5-2x)", "domain": [1, 2.85]},
+    {"type": "dot", "at": [1, "3k"], "kind": "open"},
+    {"type": "dot", "at": [1, "k"], "kind": "filled"},
+    {"id": "tm1", "type": "label", "at": [-1, 0], "text": "-1", "dir": "S", "dist": 1.4},
+    {"id": "t1", "type": "label", "at": [1, 0], "text": "1", "dir": "S", "dist": 1.4},
+    {"id": "t2", "type": "label", "at": [2, 0], "text": "2", "dir": "S", "dist": 1.4},
+    {"id": "y1", "type": "label", "at": [0, "k"], "text": "1", "dir": "NW", "dist": 1.2},
+    {"id": "y3", "type": "label", "at": [0, "3k"], "text": "3", "dir": "W", "dist": 1.2},
+    {"id": "lf", "type": "on", "of": "f3", "x": 1.35, "label": {"text": "y=f(x)", "dir": "E", "dist": 4.0}}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"ax:x": [-0.593, 0.169], "ax:y": [-0.169, -0.254], "ax:origin": [-0.085, -0.254], "tm1": [-1.524, 0.339], "t1": [0.0, 0.085], "t2": [0.085, 0.169], "y1": [0.0, 1.101], "y3": [0.423, -0.169], "lf": [-0.931, -2.117]}
+}

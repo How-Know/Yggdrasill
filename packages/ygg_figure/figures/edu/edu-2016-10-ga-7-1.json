@@ -1,0 +1,22 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2016-10-ga-7-1",
+  "kind": "plane",
+  "tags": ["triangle-inner-lines"],
+  "params": {"ox": 55.6536, "oy": 43.815, "u": 39.3414, "r": 1.0956},
+  "fit": ["ox", "oy", "u", "r"],
+  "canvas": {"width": 78.44, "height": 48.39, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "B", "type": "point", "at": [-1, 0], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "C", "type": "point", "at": [0, 0], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "A", "type": "rotate", "of": "B", "center": "C", "angle": -60, "label": {"dir": "N", "dist": 0.8}},
+    {"id": "D", "type": "polar", "center": "C", "radius": "r", "angle": 75, "label": {"dir": "E", "dist": 1.5}},
+    {"id": "base", "type": "segment", "from": ["-55.4/u", 0], "to": ["22.6/u", 0]},
+    {"type": "polyline", "points": ["B", "A", "C", "D"]},
+    {"type": "dot", "at": "D", "kind": "filled"},
+    {"id": "a", "type": "angle", "at": "C", "from": "D", "to": "A", "radius": 4.5, "label": {"text": "\\frac{\\pi}{4}", "dist": 12.0}}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"B": [0.169, -0.085], "C": [0.0, 0.085], "A": [0.339, 0.423], "D": [0.339, 0.339], "a": [0.847, -3.217]}
+}

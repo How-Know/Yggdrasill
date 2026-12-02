@@ -1,0 +1,23 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2023-10-geometry-28-1",
+  "kind": "graph",
+  "tags": ["conic-tangent"],
+  "params": {"ox": 53.7024, "oy": 40.2468, "u": 4.7298},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 109.95, "height": 65.38, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-48.1/u", "50.9/u"], "y": ["-23.2/u", "38.2/u"], "labels": {"origin": {"offset": [-2.2, -2.4]}}},
+    {"id": "F", "type": "point", "at": [3, 0], "label": {"dir": "S", "dist": 1.4}},
+    {"id": "F'", "type": "point", "at": [-3, 0], "label": {"dir": "S", "dist": 1.4}},
+    {"id": "Q", "type": "point", "at": [-9, 0], "label": {"dir": "S", "dist": 1.4}},
+    {"id": "R", "type": "point", "at": [0, "3*sqrt(3)"], "label": {"dir": "NW", "dist": 0.8}},
+    {"id": "P", "type": "point", "at": [-3, "2*sqrt(3)"], "label": {"dir": "NW", "dist": 0.8}},
+    {"id": "e", "type": "ellipse", "center": [0, 0], "a": "sqrt(27)", "b": "sqrt(18)"},
+    {"id": "t", "type": "segment", "from": [-10.2, "-1.2/sqrt(3)"], "to": [4.72, "13.72/sqrt(3)"]},
+    {"type": "polygon", "points": ["R", "F'", "F"]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [-0.889, -0.063], "ax:y": [-0.19, -0.19], "ax:origin": [0.127, 0.19], "F": [0.317, 0.127], "F'": [-0.254, 0.127], "Q": [0.698, 0.19], "R": [-0.127, 0.0], "P": [0.952, 0.0]}
+}

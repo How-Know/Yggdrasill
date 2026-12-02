@@ -139,6 +139,7 @@ Future<void> main(List<String> args) async {
         // 가형·나형 공통 문항은 그림 자리가 한쪽 문제지 기준으로만 적혀 있어, 다른 쪽에서는 빈 곳이 찍힌다.
         source = _hasInk(rendered) ? 'page_render' : 'empty';
       }
+      final pageScale = pageInfo.width < 700 ? 842 / pageInfo.width : 1.0;
       final imageFile = File(p.join(imagesDir.path, '$id.png'));
       if (source == 'empty') {
         if (imageFile.existsSync()) imageFile.deleteSync();
@@ -162,11 +163,13 @@ Future<void> main(List<String> args) async {
         'source': source,
         'pieces': matched.length,
         'rect_pt': [_r2(rect.x), _r2(rect.y), _r2(rect.w), _r2(rect.h)],
-        'width_mm': _r2(rect.w / 72 * 25.4),
-        'height_mm': _r2(rect.h / 72 * 25.4),
+        // 문제지는 A3 크기(너비 842pt)가 기준이다. A4 로 줄여 저장된 PDF 는 그 비율만큼 키워 적는다.
+        if (pageScale != 1) 'page_scale': _r2(pageScale * 1000) / 1000,
+        'width_mm': _r2(rect.w * pageScale / 72 * 25.4),
+        'height_mm': _r2(rect.h * pageScale / 72 * 25.4),
         'width_px': out.width,
         'height_px': out.height,
-        'ppi': _r2(pxPerPt * 72),
+        'ppi': _r2(pxPerPt / pageScale * 72),
         'layout_position': _layoutPosition(row['figure_layout'], order),
       });
     }

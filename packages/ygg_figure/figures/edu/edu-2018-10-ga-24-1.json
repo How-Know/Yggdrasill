@@ -1,0 +1,26 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2018-10-ga-24-1",
+  "kind": "graph",
+  "tags": ["exp-log-curve", "triangle-on-graph"],
+  "params": {"ox": 3.5181, "oy": 17.9146, "u": 6.6174, "s": 1.0203},
+  "fit": ["ox", "oy", "u", "s"],
+  "canvas": {"width": 58.92, "height": 39.02, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "f", "type": "function", "expr": "s*ln(x)/ln(2)", "domain": [0.18, 4.98], "samples": 600},
+    {"id": "g", "type": "function", "expr": "-s*ln(x)/ln(2)", "domain": [0.18, 4.98], "samples": 600},
+    {"id": "A", "type": "point", "at": [1, 0], "label": {"dir": "S", "dist": 1.6}},
+    {"id": "B", "type": "point", "at": [4, "2s"], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "C", "type": "point", "at": [4, "-2s"], "label": {"dir": "NE", "dist": 0.8}},
+    {"type": "fill", "path": ["A", "B", "C"]},
+    {"id": "ax", "type": "axes", "x": ["-3.5/u", "55.2/u"], "y": ["-17.0/u", "16.6/u"]},
+    {"id": "v", "type": "segment", "from": [4, "-16.8/u"], "to": [4, "16.8/u"], "line": "thin"},
+    {"type": "polygon", "points": ["A", "B", "C"]},
+    {"id": "lv", "type": "label", "at": [4, "-16.8/u"], "text": "x=k", "dir": "S", "dist": 0.8},
+    {"id": "lf", "type": "on", "of": "f", "x": 4.98, "label": {"text": "y=\\log_{2}x", "dir": "E", "dist": 1.8}},
+    {"id": "lg", "type": "on", "of": "g", "x": 4.98, "label": {"text": "y=\\log_{\\frac{1}{2}}x", "dir": "E", "dist": 1.8}}
+  ],
+  "size": {"variant": "small"},
+  "label_nudge": {"A": [0.286, 0.0], "B": [0.191, 0.0], "C": [0.095, -0.191], "ax:x": [-0.572, 0.381], "ax:y": [0.286, 0.095], "ax:origin": [0.095, 0.0], "lg": [-2.192, -0.762]}
+}

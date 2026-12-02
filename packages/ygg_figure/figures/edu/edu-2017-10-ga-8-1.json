@@ -1,0 +1,22 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2017-10-ga-8-1",
+  "kind": "graph",
+  "tags": ["parabola-focus"],
+  "params": {"ox": 11.8052, "oy": 30.7983, "u": 4.273, "a": 4.4713},
+  "fit": ["ox", "oy", "u", "a"],
+  "canvas": {"width": 64.84, "height": 58.23, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-11.6/u", "52.8/u"], "y": ["-27.3/u", "30.0/u"]},
+    {"id": "p", "type": "parametric", "var": "s", "t": [-6.07, 6.07], "x": "s^2/4", "y": "s"},
+    {"id": "A", "type": "point", "at": ["a^2/4", "a"], "label": {"dir": "N", "dist": 1.0}},
+    {"id": "H", "type": "point", "at": ["a^2/4", 0], "label": {"dir": "S", "dist": 1.4}},
+    {"id": "F", "type": "point", "at": [1, 0], "label": {"dir": "S", "dist": 1.4}},
+    {"type": "polyline", "points": ["F", "A", "H"]},
+    {"type": "right_angle", "at": "H", "from": "A", "to": [20, 0], "size": 1.7},
+    {"id": "eq", "type": "label", "at": ["6.07^2/4", 6.07], "text": "y^{2}=4x", "dir": "E", "dist": 2.5}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"ax:x": [-0.476, 0.19], "ax:y": [0.095, -0.381], "ax:origin": [0.0, -0.381], "A": [0.0, 0.286], "H": [0.0, 0.19], "F": [-0.286, 0.19]}
+}

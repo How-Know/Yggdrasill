@@ -1,0 +1,23 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2022-10-common-7-1",
+  "kind": "graph",
+  "tags": ["area-between"],
+  "params": {"ox": 9.4477, "oy": 24.5936, "u": 8.4685, "k": 0.8369},
+  "fit": ["ox", "oy", "u", "k"],
+  "canvas": {"width": 60.26, "height": 54.37, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "f", "type": "function", "expr": "k*(x^2-4x)", "domain": [-0.64, 4.48]},
+    {"id": "g1", "type": "function", "expr": "k*(-x^2+2x)", "domain": [-1.09, 2]},
+    {"id": "g2", "type": "function", "expr": "k*(-x^2+6x-8)", "domain": [2, 5.11]},
+    {"type": "fill", "path": [[0, 0], {"curve": "g1", "to": [2, 0]}, {"curve": "g2", "to": [4, 0]}, {"curve": "f", "to": [0, 0]}]},
+    {"id": "ax", "type": "axes", "x": ["-9.2/u", "48.6/u"], "y": ["-29.6/u", "23.2/u"], "labels": {"origin": {"offset": [2.9, -2.6]}}},
+    {"id": "t2", "type": "label", "at": [2, 0], "text": "2", "dir": "S", "dist": 1.4},
+    {"id": "t4", "type": "label", "at": [4, 0], "text": "4", "dir": "S", "dist": 2.2},
+    {"id": "lf", "type": "on", "of": "f", "x": 4.48, "label": {"text": "y=f(x)", "dir": "N", "dist": 1.2}},
+    {"id": "lg", "type": "on", "of": "g2", "x": 5.11, "label": {"text": "y=g(x)", "dir": "S", "dist": 1.0}}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"ax:x": [-1.267, -0.253], "ax:y": [-0.253, -0.063], "ax:origin": [0.063, 0.063], "t2": [-0.063, 0.127], "t4": [0.253, -0.127], "lf": [2.344, 0.697], "lg": [0.507, 0.317]}
+}

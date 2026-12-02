@@ -1,0 +1,27 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2021-10-geometry-26-1",
+  "kind": "plane",
+  "tags": ["quadrilateral"],
+  "params": {"ox": 2.6175, "oy": 29.5447, "u": 13.194},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 58.78, "height": 32.16, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "B", "type": "point", "at": [0, 0], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "C", "type": "point", "at": [4, 0], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "A", "type": "point", "at": [1, 2], "label": {"dir": "NW", "dist": 0.6}},
+    {"id": "D", "type": "point", "at": [3, 2], "label": {"dir": "NE", "dist": 0.6}},
+    {"type": "polygon", "points": ["A", "B", "C", "D"]},
+    {"id": "ab", "type": "angle", "at": "B", "from": "C", "to": "A", "radius": 4.9},
+    {"id": "ac", "type": "angle", "at": "C", "from": "D", "to": "B", "radius": 4.9},
+    {"id": "b1", "type": "polar", "center": "B", "radius": "4.1/u", "angle": "atan2(2,1)*90/pi"},
+    {"id": "b2", "type": "polar", "center": "B", "radius": "5.7/u", "angle": "atan2(2,1)*90/pi"},
+    {"id": "c1", "type": "polar", "center": "C", "radius": "4.1/u", "angle": "180-atan2(2,1)*90/pi"},
+    {"id": "c2", "type": "polar", "center": "C", "radius": "5.7/u", "angle": "180-atan2(2,1)*90/pi"},
+    {"type": "segment", "from": "b1", "to": "b2", "line": "thin"},
+    {"type": "segment", "from": "c1", "to": "c2", "line": "thin"}
+  ],
+  "size": {"variant": "small"},
+  "label_nudge": {"B": [1.014, -0.506], "C": [-0.063, -0.506], "A": [-0.887, -0.38], "D": [0.254, -0.38]}
+}

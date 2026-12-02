@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2018-10-ga-17-1",
+  "kind": "plane",
+  "tags": ["triangle-with-arc"],
+  "params": {"ox": 2.7658, "oy": 30.246, "u": 54.1698, "th": 0.5128},
+  "fit": ["ox", "oy", "u", "th"],
+  "canvas": {"width": 55.03, "height": 35.73, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "A", "type": "point", "at": [0, 0], "label": {"dir": "SW", "dist": 0.8}},
+    {"id": "B", "type": "point", "at": ["cos(th)", 0], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "C", "type": "point", "at": ["cos(th)", "sin(th)"], "label": {"dir": "N", "dist": 0.8}},
+    {"id": "kk", "type": "circle", "center": "B", "through": "C", "draw": false},
+    {"id": "ac", "type": "segment", "from": "A", "to": "C"},
+    {"id": "D", "type": "intersect", "of": ["kk", "ac"], "near": [0.45, 0.25], "label": {"dir": "NW", "dist": 0.8}},
+    {"id": "E", "type": "foot", "from": "D", "to": ["A", "B"], "label": {"dir": "S", "dist": 1.2}},
+    {"type": "fill", "path": ["E", "D", "C", "B"]},
+    {"id": "k", "type": "arc", "center": "B", "radius": "sin(th)", "angles": [79, 195]},
+    {"type": "polyline", "points": ["A", "B", "C"]},
+    {"type": "segment", "from": "D", "to": "E"},
+    {"type": "right_angle", "at": "E", "from": "B", "to": "D", "size": 1.7},
+    {"type": "right_angle", "at": "B", "from": "A", "to": "C", "size": 1.7},
+    {"id": "at", "type": "angle", "at": "A", "from": "B", "to": "C", "radius": 4.8, "label": {"text": "\\theta", "dist": 7.2}}
+  ],
+  "size": {"variant": "small"},
+  "label_nudge": {"A": [0.667, 0.095], "B": [-0.191, 0.0], "C": [0.0, -0.095], "D": [0.667, 0.191], "E": [0.286, 0.191], "at": [-0.477, -0.095]}
+}

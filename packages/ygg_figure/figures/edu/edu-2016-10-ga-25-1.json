@@ -1,0 +1,30 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2016-10-ga-25-1",
+  "kind": "plane",
+  "tags": ["incircle"],
+  "params": {"ox": 3.5175, "oy": 47.5239, "c": 70.9515, "d": 28.3001, "r": 16.6522},
+  "fit": ["ox", "oy", "c", "d", "r"],
+  "canvas": {"width": 77.58, "height": 52.2, "origin": ["ox", "oy"], "unit": 1},
+  "objects": [
+    {"id": "B", "type": "point", "at": [0, 0], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "C", "type": "point", "at": ["c", 0], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "I", "type": "point", "at": ["d", "r"], "label": {"dir": "E", "dist": 1.2}},
+    {"id": "D", "type": "foot", "from": "I", "to": ["B", "C"], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "k", "type": "circle", "center": "I", "through": "D"},
+    {"id": "tb", "type": "tangent_point", "circle": "k", "from": "B", "near": [12, 22]},
+    {"id": "tc", "type": "tangent_point", "circle": "k", "from": "C", "near": [42, 28]},
+    {"id": "lb", "type": "line", "through": ["B", "tb"], "draw": false},
+    {"id": "lc", "type": "line", "through": ["C", "tc"], "draw": false},
+    {"id": "A", "type": "intersect", "of": ["lb", "lc"], "label": {"dir": "N", "dist": 0.8}},
+    {"type": "polyline", "points": ["A", "C", "B"]},
+    {"type": "segment", "from": "B", "to": "A", "arrow": "end"},
+    {"type": "segment", "from": "B", "to": "I", "arrow": "end"},
+    {"type": "segment", "from": "I", "to": "D"},
+    {"type": "right_angle", "at": "D", "from": "C", "to": "I", "size": 2.0},
+    {"type": "dot", "at": "I", "kind": "filled"}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"B": [0.254, -0.085], "C": [-0.508, -0.085], "I": [0.085, 0.931], "D": [1.693, -0.169], "A": [0.085, 0.508]}
+}
