@@ -15,7 +15,7 @@
     {"id": "F", "type": "point", "at": [1, 0], "label": {"dir": "S", "dist": 1.4}},
     {"type": "polyline", "points": ["F", "A", "H"]},
     {"type": "right_angle", "at": "H", "from": "A", "to": [20, 0], "size": 1.7},
-    {"id": "eq", "type": "label", "at": ["6.07^2/4", 6.07], "text": "y^{2}=4x", "dir": "E", "dist": 2.5}
+    {"id": "eq", "type": "label", "at": ["6.07^2/4", 6.07], "text": "y^{2}=4x", "dir": "NW", "dist": 1.2}
   ],
   "size": {"variant": "medium"},
   "label_nudge": {"ax:x": [-0.476, 0.19], "ax:y": [0.095, -0.381], "ax:origin": [0.0, -0.381], "A": [0.0, 0.286], "H": [0.0, 0.19], "F": [-0.286, 0.19]}

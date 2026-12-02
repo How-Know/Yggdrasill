@@ -13,7 +13,7 @@
     {"id": "O", "type": "point", "at": [1, 0]},
     {"id": "P", "type": "point", "at": ["p", 0], "label": {"dir": "NE", "dist": 0.8}},
     {"id": "Q", "type": "point", "at": ["p", "sqrt(1-(p-1)^2)"], "label": {"dir": "NE", "dist": 0.8}},
-    {"type": "fill", "path": ["A", {"arc": "O", "to": "Q", "dir": "cw"}, "P"], "shade": "dark"},
+    {"type": "fill", "path": ["A", {"arc": "O", "to": "Q", "dir": "cw"}, "P"]},
     {"id": "k", "type": "arc", "center": "O", "radius": 1, "angles": [0, 180]},
     {"type": "segment", "from": "A", "to": "B"},
     {"id": "v", "type": "segment", "from": ["p", "-6.6/u"], "to": ["p", "30.2/u"]},
@@ -22,5 +22,6 @@
     {"id": "s", "type": "label", "at": [0.83, 0.44], "text": "S(x)"}
   ],
   "size": {"variant": "small"},
-  "label_nudge": {"A": [0.286, 1.143], "B": [0.095, 0.953], "P": [0.0, 0.381], "Q": [-0.191, -0.761], "s": [-0.571, -0.19], "dx": [-0.476, -0.286]}
+  "snap_skip": ["Q"],
+  "label_nudge": {"A": [0.286, 1.143], "B": [0.095, 0.953], "P": [0.0, 0.381], "Q": [0.109, 0.239], "s": [-0.571, -0.19], "dx": [-0.476, -0.286]}
 }

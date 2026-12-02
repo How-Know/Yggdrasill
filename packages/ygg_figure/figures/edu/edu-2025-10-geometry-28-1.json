@@ -4,7 +4,7 @@
   "ref": "edu-2025-10-geometry-28-1",
   "kind": "solid",
   "tags": ["sphere", "sphere-and-plane", "two-planes"],
-  "params": {"sx": 53.9, "sy": -32.6, "r": 28.8, "y1": -18.9, "y2": -46.35, "ea": 24.8, "eb": 8.0},
+  "params": {"sx": 53.8477, "sy": -32.6696, "r": 28.7902, "y1": -18.9115, "y2": -46.3801, "ea": 24.8017, "eb": 8.0101},
   "fit": ["sx", "sy", "r", "y1", "y2", "ea", "eb"],
   "canvas": {"width": 110.79, "height": 62.63, "origin": [0, 0], "unit": 1},
   "objects": [
@@ -49,5 +49,6 @@
     {"id": "la", "type": "label", "at": [18.2, -24.1], "text": "\\alpha", "offset": [0, 0]},
     {"id": "lb", "type": "label", "at": [18.2, -51.3], "text": "\\beta", "offset": [0, 0]}
   ],
-  "size": {"variant": "large"}
+  "size": {"variant": "large"},
+  "label_nudge": {"O": [-0.063, 0.063], "H1": [0.127, 0.254], "H2": [0.127, -1.078], "lS": [0.0, 0.127], "la": [-0.127, -0.317], "lb": [0.127, 0.063]}
 }

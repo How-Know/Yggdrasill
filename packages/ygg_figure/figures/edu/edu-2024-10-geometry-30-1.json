@@ -4,7 +4,7 @@
   "ref": "edu-2024-10-geometry-30-1",
   "kind": "solid",
   "tags": ["pyramid"],
-  "params": {"ax": 56.6, "ay": -5.7, "bx": 48.9, "by": -70.0, "cx": 78.5, "cy": -62.7, "dx": 63.9, "dy": -48.6},
+  "params": {"ax": 56.5129, "ay": -5.5801, "bx": 49.0626, "by": -70.084, "cx": 78.6238, "cy": -62.8555, "dx": 63.9936, "dy": -48.4908},
   "fit": ["ax", "ay", "bx", "by", "cx", "cy", "dx", "dy"],
   "canvas": {"width": 109.95, "height": 76.17, "origin": [0, 0], "unit": 1},
   "objects": [
@@ -21,5 +21,7 @@
     {"type": "polyline", "points": ["A", "E", "B", "C", "A", "B"]},
     {"type": "polygon", "points": ["P", "Q", "R"]}
   ],
-  "size": {"variant": "large"}
+  "size": {"variant": "large"},
+  "snap_skip": ["Q"],
+  "label_nudge": {"A": [0.19, 0.127], "B": [-0.19, -0.317], "C": [0.19, 0.698], "D": [0.698, -0.571], "E": [-0.19, 0.063], "P": [0.444, -0.19], "Q": [0.688, 0.002], "R": [0.063, 0.254]}
 }

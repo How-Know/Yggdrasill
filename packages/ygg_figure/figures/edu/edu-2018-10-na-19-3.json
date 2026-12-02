@@ -4,9 +4,9 @@
   "ref": "edu-2018-10-na-19-3",
   "kind": "plane",
   "tags": ["series-repeat", "semicircle"],
-  "params": {"ox": 28.2146, "oy": 50.6373, "u": 23.6984, "gy": 60.7837},
+  "params": {"ox": 29.1146, "oy": 50.6373, "u": 23.6984, "gy": 60.7837},
   "fit": ["ox", "oy", "u", "gy"],
-  "canvas": {"width": 56.82, "height": 116.39, "origin": ["ox", "oy"], "unit": "u"},
+  "canvas": {"width": 57.72, "height": 116.39, "origin": ["ox", "oy"], "unit": "u"},
   "parts": {
     "stage": [
       {"id": "a", "type": "point", "at": [-1, 0]},

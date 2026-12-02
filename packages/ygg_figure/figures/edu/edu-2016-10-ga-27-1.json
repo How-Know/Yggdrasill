@@ -28,10 +28,12 @@
     {"type": "segment", "from": "A", "to": "P", "line": "mid"},
     {"type": "segment", "from": "B", "to": "H", "line": "mid"},
     {"type": "segment", "from": "D", "to": "H", "line": "main_dashed"},
-    {"type": "right_angle", "at": "H", "from": "D", "to": "C", "size": 1.6},
+    {"id": "He", "type": "translate", "of": "H", "by": [5, 0]},
+    {"type": "right_angle", "at": "H", "from": "D", "to": "He", "size": 1.6},
     {"id": "la", "type": "label", "at": [77.5, -49.5], "text": "\\alpha", "offset": [0, 0]},
     {"id": "lb", "type": "label", "at": [54, -7.5], "text": "\\beta", "offset": [0, 0]}
   ],
   "size": {"variant": "large"},
-  "label_nudge": {"A": [-0.339, 1.101], "B": [-0.169, -0.085], "C": [-0.593, -0.254], "P": [1.27, 0.423], "Q": [-0.423, -1.185], "H": [0.593, -0.423], "D": [-0.593, 0.169], "la": [-0.254, 0.254], "lb": [-0.169, 0.085]}
+  "snap_skip": ["D", "Q", "P", "H"],
+  "label_nudge": {"A": [-0.339, 1.101], "B": [-0.169, -0.085], "C": [-0.593, -0.254], "P": [1.27, 0.303], "Q": [0.177, -1.185], "H": [1.093, -0.423], "D": [-0.093, 0.169], "la": [-0.254, 0.254], "lb": [-0.169, 0.085]}
 }
