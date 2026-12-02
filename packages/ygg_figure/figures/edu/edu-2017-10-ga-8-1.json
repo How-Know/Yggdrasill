@@ -3,7 +3,7 @@
   "style": "csat-2026.2",
   "ref": "edu-2017-10-ga-8-1",
   "kind": "graph",
-  "tags": ["parabola-focus"],
+  "tags": ["parabola", "conic-with-foci"],
   "params": {"ox": 11.8052, "oy": 30.7983, "u": 4.273, "a": 4.4713},
   "fit": ["ox", "oy", "u", "a"],
   "canvas": {"width": 64.84, "height": 58.23, "origin": ["ox", "oy"], "unit": "u"},

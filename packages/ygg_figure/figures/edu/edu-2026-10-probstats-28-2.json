@@ -1,0 +1,19 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2026-10-probstats-28-2",
+  "kind": "illustration",
+  "tags": ["number-card"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 110.79, "height": 27.5, "origin": [0, 27.5], "unit": 1},
+  "objects": [
+    {"id": "card1", "type": "use", "part": "card_plain", "at": [23.0, 9.1], "rotate": 28, "with": {"n": 1}},
+    {"id": "card2", "type": "use", "part": "card_plain", "at": [32.1, 18.3], "rotate": -33, "with": {"n": 1}},
+    {"id": "card3", "type": "use", "part": "card_plain", "at": [41.75, 7.9], "rotate": 0, "with": {"n": 2}},
+    {"id": "card4", "type": "use", "part": "card_plain", "at": [51.5, 18.8], "rotate": 20, "with": {"n": 2}},
+    {"id": "card5", "type": "use", "part": "card_plain", "at": [59.9, 8.55], "rotate": 12, "with": {"n": 3}},
+    {"id": "card6", "type": "use", "part": "card_plain", "at": [69.7, 17.6], "rotate": -22, "with": {"n": 3}},
+    {"id": "card7", "type": "use", "part": "card_plain", "at": [79.1, 8.7], "rotate": -6, "with": {"n": 4}},
+    {"id": "card8", "type": "use", "part": "card_plain", "at": [87.8, 18.25], "rotate": 35, "with": {"n": 4}}
+  ]
+}

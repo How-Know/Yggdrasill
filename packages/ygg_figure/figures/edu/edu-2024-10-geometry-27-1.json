@@ -1,0 +1,32 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2024-10-geometry-27-1",
+  "kind": "solid",
+  "tags": ["cube"],
+  "params": {"ox": 49.8886, "oy": 48.2599, "exx": -26.8513, "exy": -14.9562, "eyx": 35.8862, "eyy": -7.3659, "ezy": 39.4604},
+  "fit": ["ox", "oy", "exx", "exy", "eyx", "eyy", "ezy"],
+  "canvas": {"width": 109.95, "height": 76.38, "origin": ["ox", "oy"], "unit": 1},
+  "projection": {"x": ["exx", "exy"], "y": ["eyx", "eyy"], "z": [0, "ezy"]},
+  "objects": [
+    {"id": "E", "type": "point", "at": [0, 0, 0], "label": {"dir": "NW", "dist": 0.8}},
+    {"id": "F", "type": "point", "at": [1, 0, 0], "label": {"dir": "SW", "dist": 0.8}},
+    {"id": "G", "type": "point", "at": [1, 1, 0], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "H", "type": "point", "at": [0, 1, 0], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "A", "type": "point", "at": [0, 0, 1], "label": {"dir": "N", "dist": 0.8}},
+    {"id": "B", "type": "point", "at": [1, 0, 1], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "C", "type": "point", "at": [1, 1, 1], "label": {"dir": "N", "dist": 1.0}},
+    {"id": "D", "type": "point", "at": [0, 1, 1], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "M", "type": "midpoint", "of": ["D", "H"], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "N", "type": "midpoint", "of": ["G", "H"], "label": {"dir": "SE", "dist": 0.8}},
+    {"type": "segment", "from": "A", "to": "E", "line": "dashed"},
+    {"type": "polyline", "points": ["F", "E", "H"], "line": "dashed"},
+    {"type": "polygon", "points": ["A", "B", "C", "D"]},
+    {"type": "polyline", "points": ["B", "F", "G", "H", "D"]},
+    {"type": "segment", "from": "C", "to": "G"},
+    {"type": "segment", "from": "F", "to": "M", "width": 0.45},
+    {"type": "dot", "at": "N", "kind": "filled"}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"E": [-0.761, 0.063], "F": [-0.508, 0.825], "G": [0.317, 0.0], "H": [0.381, 0.127], "A": [0.0, 0.761], "B": [0.127, -0.19], "C": [-0.571, 0.571], "D": [0.317, -0.317], "M": [0.317, -0.127], "N": [1.396, -0.634]}
+}

@@ -15,8 +15,8 @@
     {"id": "base", "type": "segment", "from": ["-55.4/u", 0], "to": ["22.6/u", 0]},
     {"type": "polyline", "points": ["B", "A", "C", "D"]},
     {"type": "dot", "at": "D", "kind": "filled"},
-    {"id": "a", "type": "angle", "at": "C", "from": "D", "to": "A", "radius": 4.5, "label": {"text": "\\frac{\\pi}{4}", "dist": 12.0}}
+    {"id": "a", "type": "angle", "at": "C", "from": "D", "to": "A", "radius": 4.5, "label": {"text": "\\dfrac{\\pi}{4}", "dist": 12.0}}
   ],
   "size": {"variant": "medium"},
-  "label_nudge": {"B": [0.169, -0.085], "C": [0.0, 0.085], "A": [0.339, 0.423], "D": [0.339, 0.339], "a": [0.847, -3.217]}
+  "label_nudge": {"B": [0.169, -0.085], "C": [0.0, 0.085], "A": [0.339, 0.423], "D": [0.339, 0.339], "a": [0.678, -1.524]}
 }

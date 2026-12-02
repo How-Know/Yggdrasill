@@ -3,7 +3,7 @@
   "style": "csat-2026.2",
   "ref": "edu-2018-10-ga-17-1",
   "kind": "plane",
-  "tags": ["triangle-with-arc"],
+  "tags": ["theta-limit", "sector"],
   "params": {"ox": 2.7658, "oy": 30.246, "u": 54.1698, "th": 0.5128},
   "fit": ["ox", "oy", "u", "th"],
   "canvas": {"width": 55.03, "height": 35.73, "origin": ["ox", "oy"], "unit": "u"},

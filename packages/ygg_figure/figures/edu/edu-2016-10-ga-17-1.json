@@ -1,0 +1,30 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2016-10-ga-17-1",
+  "kind": "solid",
+  "tags": ["prism"],
+  "params": {"ox": 28.4919, "oy": 25.7362, "h": 29.3983, "w": 24.4672, "d": 9.5527, "e": 10.2431, "t": 21.552},
+  "fit": ["ox", "oy", "h", "w", "d", "e", "t"],
+  "canvas": {"width": 56.95, "height": 59.35, "origin": ["ox", "oy"], "unit": 1},
+  "objects": [
+    {"id": "B", "type": "point", "at": [0, 0], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "A", "type": "point", "at": ["-w", "d"], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "C", "type": "point", "at": ["w", "d"], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "D", "type": "point", "at": ["e", "t"], "label": {"dir": "N", "dist": 0.8}},
+    {"id": "E", "type": "point", "at": ["-e", "t"], "label": {"dir": "N", "dist": 0.8}},
+    {"id": "G", "type": "translate", "of": "B", "by": [0, "-h"], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "F", "type": "translate", "of": "A", "by": [0, "-h"], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "H", "type": "translate", "of": "C", "by": [0, "-h"], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "I", "type": "translate", "of": "D", "by": [0, "-h"], "label": {"dir": "NE", "dist": 0.6}},
+    {"id": "J", "type": "translate", "of": "E", "by": [0, "-h"], "label": {"dir": "NW", "dist": 0.6}},
+    {"type": "segment", "from": "E", "to": "J", "line": "main_dashed"},
+    {"type": "segment", "from": "D", "to": "I", "line": "main_dashed"},
+    {"type": "polyline", "points": ["F", "J", "I", "H"], "line": "main_dashed"},
+    {"type": "polygon", "points": ["A", "B", "C", "D", "E"]},
+    {"type": "polyline", "points": ["A", "F", "G", "H", "C"]},
+    {"type": "segment", "from": "B", "to": "G"}
+  ],
+  "size": {"variant": "small"},
+  "label_nudge": {"B": [0.254, -0.169], "A": [0.0, 0.508], "C": [-0.085, -0.085], "D": [-0.254, 0.339], "E": [0.0, 0.339], "G": [0.0, 0.423], "F": [0.0, -0.169], "H": [0.085, -0.169], "I": [0.169, 0.423], "J": [-0.085, -0.593]}
+}

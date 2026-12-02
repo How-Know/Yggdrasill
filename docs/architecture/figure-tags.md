@@ -93,6 +93,7 @@
 **공간도형**
 - `tetrahedron` 사면체 (5)
 - `pyramid-frustum` 각뿔대 (9월 평가원)
+- `pyramid` 각뿔 (10월 교육청)
 - `sphere` 구 (5)
 - `sphere-and-plane` 구와 평면(단면 원) (2)
 - `line-and-plane` 직선과 평면 (2)
@@ -179,8 +180,6 @@
 
 ## 미뤄 둔 것
 
-- `pyramid`(각뿔): 수능 그림에는 쓰인 곳이 없다. 평가원 그림을 옮길 때 다시 본다
-  (`tags.json` 의 `on_hold`).
 - 글줄 안 작은 모양(8장)은 아직 엔진으로 옮기지 않았다. 옮기기로 하면 그때
   태그를 정한다.
 - 삽화(15장)는 부품 묶음(`packages/ygg_figure/figures/parts`)을 조립해 옮겼고,

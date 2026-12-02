@@ -35,6 +35,7 @@
     "curve-and-circle": {"name": "함수 그래프와 원의 교점", "group": "composition"},
     "conic-with-foci": {"name": "이차곡선과 두 초점", "group": "composition"},
     "pyramid-frustum": {"name": "각뿔대", "group": "composition"},
+    "pyramid": {"name": "각뿔", "group": "composition"},
     "section-semicircle": {"name": "단면이 반원", "group": "composition"},
     "conic-focus-triangle": {"name": "초점과 곡선 위 점이 만드는 삼각형", "group": "composition"},
     "two-conics": {"name": "두 이차곡선", "group": "composition"},
@@ -92,7 +93,5 @@
     "folding-chair": {"name": "접이식 의자", "group": "object"},
     "slot-caption": {"name": "자리 표시(화살표와 글)", "group": "composition"}
   },
-  "on_hold": {
-    "pyramid": "각뿔(수능 그림에는 쓰인 곳이 없어 평가원 확장 때 다시 본다)"
-  }
+  "on_hold": {}
 }

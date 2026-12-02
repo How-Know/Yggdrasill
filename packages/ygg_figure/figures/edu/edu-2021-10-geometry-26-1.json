@@ -3,7 +3,7 @@
   "style": "csat-2026.2",
   "ref": "edu-2021-10-geometry-26-1",
   "kind": "plane",
-  "tags": ["quadrilateral"],
+  "tags": ["plain-polygon"],
   "params": {"ox": 2.6175, "oy": 29.5447, "u": 13.194},
   "fit": ["ox", "oy", "u"],
   "canvas": {"width": 58.78, "height": 32.16, "origin": ["ox", "oy"], "unit": "u"},

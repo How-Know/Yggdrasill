@@ -3,7 +3,7 @@
   "style": "csat-2026.2",
   "ref": "edu-2023-10-geometry-28-1",
   "kind": "graph",
-  "tags": ["conic-tangent"],
+  "tags": ["ellipse", "conic-focus-triangle", "tangent-line"],
   "params": {"ox": 53.7024, "oy": 40.2468, "u": 4.7298},
   "fit": ["ox", "oy", "u"],
   "canvas": {"width": 109.95, "height": 65.38, "origin": ["ox", "oy"], "unit": "u"},

@@ -3,7 +3,7 @@
   "style": "csat-2026.2",
   "ref": "edu-2016-10-ga-25-1",
   "kind": "plane",
-  "tags": ["incircle"],
+  "tags": ["circle-in-triangle"],
   "params": {"ox": 3.5175, "oy": 47.5239, "c": 70.9515, "d": 28.3001, "r": 16.6522},
   "fit": ["ox", "oy", "c", "d", "r"],
   "canvas": {"width": 77.58, "height": 52.2, "origin": ["ox", "oy"], "unit": 1},

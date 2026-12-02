@@ -1,0 +1,44 @@
+{
+ "format": "ygg-figure-parts/1",
+ "library": "csat-illust",
+ "parts": {
+  "card_plain": {
+   "note": "테두리만 있는 흰 숫자 카드(그림자 없음). 가운데가 (0,0), 7.0 x 8.9mm. 쓸 때 with: {n: 숫자}. 2026년 10월 교육청 확통 28번에서 잰 값.",
+   "source": "edu-2026-10-probstats-28-2",
+   "size": [
+    7.0,
+    8.9
+   ],
+   "defaults": {
+    "pt": 13,
+    "dx": 0,
+    "dy": 0
+   },
+   "objects": [
+    {
+     "id": "edge",
+     "type": "shape",
+     "fill": "white",
+     "line": "main",
+     "width": 0.2,
+     "d": "M -3.05 -4.45 L 3.05 -4.45 C 3.297 -4.45 3.5 -4.248 3.5 -4.0 L 3.5 4.0 C 3.5 4.248 3.297 4.45 3.05 4.45 L -3.05 4.45 C -3.297 4.45 -3.5 4.248 -3.5 4.0 L -3.5 -4.0 C -3.5 -4.248 -3.297 -4.45 -3.05 -4.45 Z"
+    },
+    {
+     "id": "number",
+     "type": "label",
+     "at": [
+      0,
+      0
+     ],
+     "text": "\\mathrm{#{n}}",
+     "size": "pt",
+     "offset": [
+      "dx",
+      "dy"
+     ],
+     "attach": true
+    }
+   ]
+  }
+ }
+}

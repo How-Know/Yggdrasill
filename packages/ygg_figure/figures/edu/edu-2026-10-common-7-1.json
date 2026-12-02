@@ -1,0 +1,22 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2026-10-common-7-1",
+  "kind": "graph",
+  "tags": ["area-between"],
+  "params": {"ox": 55.2865, "oy": 42.7202, "u": 6.7796},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 110.79, "height": 85.69, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "f", "type": "function", "expr": "x^2/2+2", "domain": [-2.89, 2.89]},
+    {"id": "g", "type": "function", "expr": "-x^2/4-1", "domain": [-4.6, 4.58]},
+    {"type": "fill", "path": [[0, 2], {"curve": "f", "to": [2, 4]}, [2, -2], {"curve": "g", "to": [0, -1]}]},
+    {"id": "ax", "type": "axes", "x": ["-46.6/u", "46.5/u"], "y": ["-42.3/u", "41.2/u"]},
+    {"id": "v", "type": "segment", "from": [2, "-37.6/u"], "to": [2, "41.7/u"]},
+    {"id": "lv", "type": "label", "at": [2, "-37.6/u"], "text": "x=2", "dir": "S", "dist": 1.0},
+    {"id": "lf", "type": "label", "at": [-3.6, 3.75], "text": "y=\\dfrac{1}{2}x^{2}+2", "offset": [0, 0]},
+    {"id": "lg", "type": "label", "at": [-4.9, -3.25], "text": "y=-\\dfrac{1}{4}x^{2}-1", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [-0.063, -0.063], "ax:y": [0.063, 0.317], "ax:origin": [0.0, -0.063], "lv": [-0.127, 0.254], "lf": [-2.155, 2.472]}
+}
