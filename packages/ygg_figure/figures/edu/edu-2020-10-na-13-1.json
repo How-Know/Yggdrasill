@@ -1,101 +1,20 @@
 {
- "format": "ygg-figure/1",
- "style": "csat-2026.2",
- "ref": "edu-2020-10-na-13-1",
- "kind": "graph",
- "tags": [
-  "exp-log-curve"
- ],
- "params": {
-  "ox": 31.3,
-  "oy": 70.6,
-  "u": 3.7,
-  "k": 0.97
- },
- "fit": [
-  "ox",
-  "oy",
-  "u",
-  "k"
- ],
- "canvas": {
-  "width": 104.52,
-  "height": 75.37,
-  "origin": [
-   "ox",
-   "oy"
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2020-10-na-13-1",
+  "kind": "graph",
+  "tags": ["exp-log-curve"],
+  "params": {"ox": 31.3822, "oy": 70.638, "u": 3.68, "k": 0.9752},
+  "fit": ["ox", "oy", "u", "k"],
+  "canvas": {"width": 104.52, "height": 75.37, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-8.2/u", "49.0/u"], "y": ["-4.6/u", "66.5/u"], "labels": {"origin": {"offset": [-1.8, -2.6]}}},
+    {"id": "g1", "type": "function", "expr": "k*3^(x-1)", "domain": [-1.9, 3.652], "samples": 600},
+    {"id": "g2", "type": "function", "expr": "k*(3^(2-x)+8)", "domain": [-0.133, 12.7], "samples": 600},
+    {"id": "l1", "type": "label", "at": [5.8, "18.3*k"], "text": "y=3^{x-1}", "offset": [0, 0]},
+    {"id": "l2", "type": "label", "at": [10.65, "7.05*k"], "text": "y=3^{2-x}+8", "offset": [0, 0]}
   ],
-  "unit": "u"
- },
- "objects": [
-  {
-   "id": "ax",
-   "type": "axes",
-   "x": [
-    "-8.2/u",
-    "49.0/u"
-   ],
-   "y": [
-    "-4.6/u",
-    "66.5/u"
-   ],
-   "labels": {
-    "origin": {
-     "offset": [
-      -1.8,
-      -2.6
-     ]
-    }
-   }
-  },
-  {
-   "id": "g1",
-   "type": "function",
-   "expr": "k*3^(x-1)",
-   "domain": [
-    -1.9,
-    3.6
-   ],
-   "samples": 600
-  },
-  {
-   "id": "g2",
-   "type": "function",
-   "expr": "k*(3^(2-x)+8)",
-   "domain": [
-    -0.19,
-    12.7
-   ],
-   "samples": 600
-  },
-  {
-   "id": "l1",
-   "type": "label",
-   "at": [
-    6.2,
-    "18.3*k"
-   ],
-   "text": "y=3^{x-1}",
-   "offset": [
-    0,
-    0
-   ]
-  },
-  {
-   "id": "l2",
-   "type": "label",
-   "at": [
-    11.2,
-    "7.05*k"
-   ],
-   "text": "y=3^{2-x}+8",
-   "offset": [
-    0,
-    0
-   ]
-  }
- ],
- "size": {
-  "variant": "large"
- }
+  "snap_skip": ["l1", "l2"],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [0.06, 0.241], "ax:y": [0.181, 2.414], "ax:origin": [0.181, 0.181]}
 }

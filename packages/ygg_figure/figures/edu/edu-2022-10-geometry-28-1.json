@@ -1,0 +1,25 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2022-10-geometry-28-1",
+  "kind": "plane",
+  "tags": ["sector", "two-circles"],
+  "params": {"ox": 34.5147, "oy": 42.214, "u": 8.443, "p": 71.4873, "q": 130.5953},
+  "fit": ["ox", "oy", "u", "p", "q"],
+  "canvas": {"width": 109.95, "height": 48.03, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "O", "type": "point", "at": [0, 0], "label": {"dir": "S", "dist": 1.0}},
+    {"id": "A", "type": "point", "at": [4, 0], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "B", "type": "polar", "center": "O", "radius": 4, "angle": 120, "label": {"dir": "W", "dist": 1.0}},
+    {"id": "C", "type": "point", "at": [6, "2*sqrt(3)"], "dot": "filled", "label": {"dir": "S", "dist": 1.4}},
+    {"id": "P", "type": "polar", "center": "O", "radius": 4, "angle": "p", "label": {"dir": "N", "dist": 1.0}},
+    {"id": "Q", "type": "polar", "center": "C", "radius": 1, "angle": "q", "label": {"dir": "NW", "dist": 0.8}},
+    {"type": "arc", "center": "O", "radius": 4, "angles": [0, 120]},
+    {"type": "polyline", "points": ["A", "O", "B"]},
+    {"id": "kc", "type": "circle", "center": "C", "radius": 1},
+    {"type": "segment", "from": "O", "to": "P", "line": "thin", "arrow": "end"},
+    {"type": "segment", "from": "P", "to": "Q", "line": "thin", "arrow": "end"}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"O": [-0.317, 0.19], "A": [-0.127, 0.571], "B": [0.444, 0.381], "C": [0.0, 0.063], "P": [0.19, 0.127], "Q": [0.761, 0.317]}
+}

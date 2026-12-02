@@ -1,0 +1,25 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2023-10-geometry-26-1",
+  "kind": "graph",
+  "tags": ["parabola", "curve-and-line", "conic-focus-triangle"],
+  "params": {"ox": 28.8238, "oy": 53.7112, "u": 9.03},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 109.95, "height": 72.78, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-13.0/u", "65.5/u"], "y": ["-17.3/u", "51.7/u"], "labels": {"origin": {"offset": [2.2, -2.8]}}},
+    {"id": "pb", "type": "parametric", "var": "s", "t": [-1.92, 4.81], "x": "1+s^2/4", "y": "s"},
+    {"id": "F", "type": "point", "at": [2, 0], "label": {"dir": "S", "dist": 1.4}},
+    {"id": "A", "type": "point", "at": [1.25, 1], "label": {"dir": "NW", "dist": 1.0}},
+    {"id": "B", "type": "point", "at": [5, 4], "label": {"dir": "NW", "dist": 1.0}},
+    {"id": "H", "type": "point", "at": [0, 1], "label": {"dir": "W", "dist": 1.2}},
+    {"type": "segment", "from": [-1.43, -1.144], "to": [6.78, 5.424]},
+    {"type": "segment", "from": "A", "to": "H", "line": "thin"},
+    {"type": "segment", "from": "A", "to": "F", "line": "thin"},
+    {"type": "segment", "from": "B", "to": "F", "line": "thin"},
+    {"type": "right_angle", "at": "H", "from": "A", "to": [0, 2], "size": 2.1}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:y": [-0.19, -0.254], "ax:origin": [0.063, 0.0], "F": [-0.127, -0.254], "A": [0.317, 0.762], "B": [0.317, 0.063], "H": [-0.317, 0.698]}
+}

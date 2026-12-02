@@ -1,0 +1,21 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2026-10-common-14-1",
+  "kind": "plane",
+  "tags": ["quadrilateral-in-circle"],
+  "params": {"ox": 55.0, "oy": 29.0, "u": 9.47},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 110.79, "height": 61.99, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "O", "type": "point", "at": [0, 0]},
+    {"id": "k", "type": "circle", "center": "O", "radius": 3},
+    {"id": "C", "type": "on", "of": "k", "angle": -90, "label": {"dir": "S", "dist": 1.0}},
+    {"id": "D", "type": "on", "of": "k", "angle": "90-atan2(2*sqrt(2),1)*180/pi", "label": {"dir": "E", "dist": 1.0}},
+    {"id": "B", "type": "on", "of": "k", "angle": "90+atan2(2*sqrt(2),1)*180/pi", "label": {"dir": "W", "dist": 1.0}},
+    {"id": "kd", "type": "circle", "center": "D", "radius": "sqrt(8/3)", "draw": false},
+    {"id": "A", "type": "intersect", "of": ["k", "kd"], "near": [2, 2.5], "label": {"dir": "NE", "dist": 0.8}},
+    {"type": "polygon", "points": ["A", "B", "C", "D"]}
+  ],
+  "size": {"variant": "large"}
+}

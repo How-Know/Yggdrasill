@@ -4,7 +4,7 @@
   "ref": "edu-2021-10-common-21-1",
   "kind": "plane",
   "tags": ["triangle-in-circle", "circle-and-chords"],
-  "params": {"ox": 57.25, "oy": 50.8, "u": 7.4, "bc": 8.03},
+  "params": {"ox": 57.3149, "oy": 50.8158, "u": 7.4203, "bc": 8.0518},
   "fit": ["ox", "oy", "u", "bc"],
   "canvas": {"width": 114.85, "height": 79.76, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
@@ -24,5 +24,6 @@
     {"id": "m1", "type": "angle", "at": "A", "from": "B", "to": "D", "radius": 10.8, "line": "none", "mark": "dot", "mark_size": 0.75},
     {"id": "m2", "type": "angle", "at": "A", "from": "D", "to": "C", "radius": 10.8, "line": "none", "mark": "dot", "mark_size": 0.75}
   ],
-  "size": {"variant": "large"}
+  "size": {"variant": "large"},
+  "label_nudge": {"B": [0.634, -0.19], "C": [-0.381, -0.063], "A": [1.395, 0.634], "D": [0.698, -0.381], "E": [-0.571, 0.571]}
 }

@@ -1,0 +1,23 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2016-10-ga-8-1",
+  "kind": "illustration",
+  "tags": [],
+  "library": [
+    "csat-illust"
+  ],
+  "canvas": {
+    "width": 51.31,
+    "height": 55.01,
+    "origin": [
+      0,
+      55.01
+    ],
+    "unit": 1
+  },
+  "objects": [
+    {"id": "board", "type": "use", "part": "menu_board", "at": [0, 0]}
+  ],
+  "size": {"variant": "small"}
+}

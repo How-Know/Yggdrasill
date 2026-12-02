@@ -1,0 +1,23 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2022-10-probstats-27-1",
+  "kind": "illustration",
+  "tags": ["pouch", "number-card"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 87.96, "height": 56.03, "origin": [0, 56.03], "unit": 1},
+  "objects": [
+    {"id": "pouch", "type": "use", "part": "pouch_edu_2022_twin_tassel", "at": [15.662, 0]},
+    {"id": "card1", "type": "use", "part": "card_edu_band", "at": [27.958, 25.214], "with": {"n": 1}},
+    {"id": "card2", "type": "use", "part": "card_edu_band", "at": [36.107, 25.214], "with": {"n": 2}},
+    {"id": "card3", "type": "use", "part": "card_edu_band", "at": [44.276, 25.214], "with": {"n": 3}},
+    {"id": "card4", "type": "use", "part": "card_edu_band", "at": [52.404, 25.214], "with": {"n": 4}},
+    {"id": "card5", "type": "use", "part": "card_edu_band", "at": [60.531, 25.214], "with": {"n": 5}},
+    {"id": "card6", "type": "use", "part": "card_edu_band", "at": [27.958, 15.5], "with": {"n": 6}},
+    {"id": "card7", "type": "use", "part": "card_edu_band", "at": [36.107, 15.5], "with": {"n": 7}},
+    {"id": "card8", "type": "use", "part": "card_edu_band", "at": [44.276, 15.5], "with": {"n": 8}},
+    {"id": "card9", "type": "use", "part": "card_edu_band", "at": [52.404, 15.5], "with": {"n": 9}},
+    {"id": "card10", "type": "use", "part": "card_edu_band", "at": [60.531, 15.5], "with": {"n": 10}}
+  ],
+  "size": {"variant": "large"}
+}

@@ -1,0 +1,24 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2023-10-calculus-29-1",
+  "kind": "plane",
+  "tags": ["triangle-inner-lines", "circle-and-chords", "theta-limit"],
+  "params": {"ox": 61.1749, "oy": 50.0568, "u": 18.0092, "t": 44.4487},
+  "fit": ["ox", "oy", "u", "t"],
+  "canvas": {"width": 109.95, "height": 55.43, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "B", "type": "point", "at": [-1, 0], "label": {"dir": "SW", "dist": 0.8}},
+    {"id": "C", "type": "point", "at": [1, 0], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "A", "type": "point", "at": [0, "1/tan(t*pi/360)"], "label": {"dir": "N", "dist": 1.0}},
+    {"id": "E", "type": "midpoint", "of": ["A", "B"], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "D", "type": "foot", "from": "B", "to": ["A", "C"], "label": {"dir": "E", "dist": 1.0}},
+    {"type": "fill", "path": ["C", "D", "E"]},
+    {"id": "k", "type": "circle", "center": "E", "through": "A"},
+    {"type": "polygon", "points": ["A", "B", "C"]},
+    {"type": "polyline", "points": ["D", "E", "C"]},
+    {"id": "a", "type": "angle", "at": "A", "from": "B", "to": "C", "radius": 3.8, "label": {"text": "\\theta", "dist": 6.8}}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"B": [0.762, -0.508], "C": [-0.635, -0.444], "A": [1.143, 0.889], "E": [0.0, 0.508], "D": [0.508, -0.317], "a": [-0.127, 0.381]}
+}

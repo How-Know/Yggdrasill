@@ -4,7 +4,7 @@
   "ref": "edu-2017-10-na-7-1",
   "kind": "graph",
   "tags": ["piecewise-graph", "polynomial-curve"],
-  "params": {"ox": 34.0, "oy": 49.5, "u": 16.1},
+  "params": {"ox": 34.0714, "oy": 49.649, "u": 16.0841},
   "fit": ["ox", "oy", "u"],
   "canvas": {"width": 84.19, "height": 87.47, "origin": ["ox", "oy"], "unit": "u"},
   "objects": [
@@ -13,9 +13,9 @@
     {"type": "segment", "from": [-1, 2], "to": [-1, 0], "line": "dashed"},
     {"type": "segment", "from": [1, 0], "to": [1, -2], "line": "dashed"},
     {"type": "segment", "from": [0, -2], "to": [1, -2], "line": "dashed"},
-    {"id": "f1", "type": "function", "expr": "x^2-1", "domain": [-1.86, -1]},
+    {"id": "f1", "type": "function", "expr": "x^2-1", "domain": [-1.89, -1]},
     {"id": "f2", "type": "function", "expr": "1-x^2", "domain": [-1, 1]},
-    {"id": "f3", "type": "function", "expr": "3x-5", "domain": [1, 2.51]},
+    {"id": "f3", "type": "function", "expr": "3x-5", "domain": [1, 2.47]},
     {"type": "dot", "at": [-1, 2], "kind": "filled"},
     {"type": "dot", "at": [-1, 0], "kind": "open"},
     {"type": "dot", "at": [1, 0], "kind": "filled"},
@@ -24,7 +24,9 @@
     {"id": "ym2", "type": "label", "at": [0, -2], "text": "-2", "dir": "W", "dist": 1.2},
     {"id": "tm1", "type": "label", "at": [-1, 0], "text": "-1", "dir": "S", "dist": 1.8},
     {"id": "t1", "type": "label", "at": [1, 0], "text": "1", "dir": "SW", "dist": 1.5},
-    {"id": "lf", "type": "on", "of": "f3", "x": 2.51, "label": {"text": "y=f(x)", "dir": "N", "dist": 1.5}}
+    {"id": "lf", "type": "label", "at": ["41.5/u", "42.0/u"], "text": "y=f(x)", "offset": [0, 0]}
   ],
-  "size": {"variant": "large"}
+  "snap_skip": ["lf"],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [-1.401, -0.788], "ax:y": [-0.613, -0.788], "ax:origin": [-0.525, -0.963], "y2": [-0.35, 0.788], "ym2": [0.175, -0.175], "tm1": [0.088, 0.088], "t1": [0.263, -1.051]}
 }

@@ -1,0 +1,18 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2023-10-probstats-30-1",
+  "kind": "illustration",
+  "tags": ["pouch", "ball"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 109.95, "height": 48.03, "origin": [0, 48.03], "unit": 1},
+  "objects": [
+    {"id": "pouch", "type": "use", "part": "pouch_edu_2023_bead_cord", "at": [31.741, 0]},
+    {"id": "ball1", "type": "use", "part": "ball_edu_ivory", "at": [50.912, 23.685], "with": {"n": 1}},
+    {"id": "ball2", "type": "use", "part": "ball_edu_ivory", "at": [63.894, 25.653], "with": {"n": 2}},
+    {"id": "ball3", "type": "use", "part": "ball_edu_slate", "at": [43.326, 14.417], "with": {"n": 1}},
+    {"id": "ball4", "type": "use", "part": "ball_edu_slate", "at": [55.515, 11.496], "with": {"n": 2}},
+    {"id": "ball5", "type": "use", "part": "ball_edu_slate", "at": [67.64, 14.861], "with": {"n": 3}}
+  ],
+  "size": {"variant": "large"}
+}

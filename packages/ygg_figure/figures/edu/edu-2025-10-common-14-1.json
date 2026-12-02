@@ -1,0 +1,23 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2025-10-common-14-1",
+  "kind": "plane",
+  "tags": ["triangle-inner-lines"],
+  "params": {"ox": 18.6, "oy": 36.8, "u": 11.98},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 110.79, "height": 40.41, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "B", "type": "point", "at": [0, 0], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "C", "type": "point", "at": [6, 0], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "D", "type": "point", "at": ["13/3", "sqrt(11)/3"], "label": {"dir": "NE", "dist": 0.8}},
+    {"id": "A", "type": "divide", "of": ["C", "D"], "t": "7/3", "label": {"dir": "N", "dist": 0.8}},
+    {"id": "E", "type": "divide", "of": ["B", "D"], "ratio": [5, 1], "label": {"dir": "S", "dist": 1.2}},
+    {"type": "polygon", "points": ["A", "B", "C"]},
+    {"type": "segment", "from": "B", "to": "D"},
+    {"type": "segment", "from": "A", "to": "E"},
+    {"id": "a1", "type": "angle", "at": "A", "from": "E", "to": "D", "radius": 9.0},
+    {"id": "a2", "type": "angle", "at": "B", "from": "C", "to": "D", "radius": 9.0}
+  ],
+  "size": {"variant": "large"}
+}

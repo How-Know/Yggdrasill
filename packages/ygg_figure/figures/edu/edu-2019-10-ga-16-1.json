@@ -1,0 +1,30 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2019-10-ga-16-1",
+  "kind": "plane",
+  "tags": ["two-circles", "theta-limit"],
+  "params": {"ox": 46.774, "oy": 27.1823, "u": 24.2344, "th": 25.3885},
+  "fit": ["ox", "oy", "u", "th"],
+  "canvas": {"width": 109.99, "height": 53.5, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "O", "type": "point", "at": [0, 0], "label": {"dir": "SW", "dist": 0.8}},
+    {"id": "A", "type": "point", "at": [-1, 0], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "B", "type": "point", "at": [1, 0], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "k1", "type": "circle", "center": "O", "radius": 1},
+    {"id": "P", "type": "polar", "center": "O", "radius": 1, "angle": "2*th", "label": {"dir": "N", "dist": 1.7}},
+    {"id": "k2", "type": "circle", "center": "B", "through": "P"},
+    {"id": "Q", "type": "tangent_point", "circle": "k2", "from": "O", "near": [0.3, 0.5], "label": {"dir": "NE", "dist": 0.8}},
+    {"id": "R", "type": "tangent_point", "circle": "k2", "from": "O", "near": [0.3, -0.5], "label": {"dir": "SW", "dist": 0.8}},
+    {"type": "fill", "path": ["O", "Q", "B", "R"]},
+    {"type": "segment", "from": "A", "to": "B"},
+    {"type": "segment", "from": "A", "to": "P"},
+    {"type": "polygon", "points": ["O", "Q", "B", "R"]},
+    {"id": "at", "type": "angle", "at": "A", "from": "B", "to": "P", "radius": 5.4, "label": {"text": "\\theta", "dist": 8.2}},
+    {"id": "c1", "type": "label", "at": [-1, 0], "text": "C_1", "offset": [4.2, 19.2]},
+    {"id": "c2", "type": "label", "at": [1, 0], "text": "C_2", "offset": [15, 18.3]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"O": [0.889, -0.826], "A": [0.064, -0.381], "B": [-0.254, -0.445], "Q": [1.334, -1.651], "R": [0.191, -0.699], "at": [-0.064, -0.254], "c1": [0.127, -0.318], "c2": [0.064, -0.191]},
+  "snap_skip": ["P"]
+}

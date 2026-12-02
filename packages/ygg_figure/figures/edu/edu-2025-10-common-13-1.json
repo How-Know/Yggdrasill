@@ -1,0 +1,29 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2025-10-common-13-1",
+  "kind": "graph",
+  "tags": ["polynomial-curve", "curve-and-line", "area-between"],
+  "params": {"ox": 37.1865, "oy": 93.268, "u": 7.7031},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 107.2, "height": 103.46, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "f", "type": "function", "expr": "x*(x-3)*(x-4)", "domain": [-0.1, 5.085]},
+    {"id": "O", "type": "point", "at": [0, 0]},
+    {"id": "P", "type": "point", "at": [2, 4], "label": {"dir": "W", "dist": 1.2}},
+    {"id": "Q", "type": "point", "at": [5, 10], "label": {"dir": "NW", "dist": 1.0}},
+    {"id": "R", "type": "point", "at": [3, 0], "label": {"dir": "SW", "dist": 1.0}},
+    {"id": "S", "type": "point", "at": [4, 0], "label": {"dir": "SE", "dist": 1.0}},
+    {"type": "fill", "path": ["O", "P", {"curve": "f", "to": "R"}], "shade": "dark"},
+    {"type": "fill", "path": ["R", {"curve": "f", "to": "S"}], "shade": "dark"},
+    {"id": "ax", "type": "axes", "x": ["-6.3/u", "55.2/u"], "y": ["-9.3/u", "91.2/u"], "labels": {"origin": {"offset": [2.3, -2.4]}}},
+    {"type": "segment", "from": [-0.56, -1.12], "to": [5.78, 11.56]},
+    {"id": "lA", "type": "label", "at": [1.69, 1.07], "text": "A", "offset": [0, 0]},
+    {"id": "lB", "type": "label", "at": [4.65, -0.92], "text": "B", "offset": [0, 0]},
+    {"type": "arc", "through3": [[4.45, -0.91], [4.06, -0.79], [3.58, -0.37]], "from": [4.45, -0.91], "to": [3.58, -0.37], "dir": "short", "line": "thin", "arrow": "end", "arrow_size": 0.7},
+    {"id": "lf", "type": "label", "at": [5.95, 4.36], "text": "y=f(x)", "offset": [0, 0]},
+    {"id": "ll", "type": "label", "at": [6.55, 10.7], "text": "y=2x", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"P": [0.317, -0.063], "Q": [0.063, -0.507], "R": [0.634, -0.317], "S": [0.0, -0.507], "ax:x": [-0.19, 0.063], "ax:y": [-0.063, -0.19], "ax:origin": [0.19, 0.19], "lA": [-0.063, 2.474], "lB": [0.0, -0.127]}
+}

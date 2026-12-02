@@ -1,0 +1,42 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2019-10-na-19-1",
+  "kind": "plane",
+  "tags": ["series-repeat", "sector", "triangle-inner-lines"],
+  "params": {"ox": 23.5, "oy": 33.0, "u": 15.95, "dx": -0.7, "gy": 51.2, "s2": 1.03},
+  "fit": ["ox", "oy", "u", "dx", "gy", "s2"],
+  "canvas": {"width": 110.23, "height": 90.54, "origin": ["ox", "oy"], "unit": "u"},
+  "parts": {
+    "stage": [
+      {"id": "b", "type": "point", "at": [0, 0]},
+      {"id": "d", "type": "point", "at": ["2/3", "2*sqrt(3)/3"]},
+      {"id": "e", "type": "point", "at": ["4/3", 0]},
+      {"id": "f", "type": "point", "at": [2, "2*sqrt(3)/3"]},
+      {"type": "fill", "path": ["d", "f", "e", {"arc": "b", "to": "d", "dir": "ccw"}]},
+      {"type": "arc", "center": "b", "from": "e", "to": "d", "dir": "ccw"},
+      {"type": "polyline", "points": ["d", "f", "e"]}
+    ],
+    "panel": [
+      {"id": "s", "type": "use", "part": "stage", "count": "#{n}", "step": {"scale": "2/3", "about": [4, 0]}},
+      {"type": "polygon", "points": [[0, 0], [4, 0], [1, "sqrt(3)"]]},
+      {"id": "A", "type": "label", "at": [1, "sqrt(3)"], "text": "\\mathrm{A}", "dir": "N", "dist": 0.8},
+      {"id": "B", "type": "label", "at": [0, 0], "text": "\\mathrm{B}", "dir": "W", "dist": 0.8},
+      {"id": "C", "type": "label", "at": [4, 0], "text": "\\mathrm{C}", "dir": "E", "dist": 0.8},
+      {"id": "D1", "type": "label", "at": ["2/3", "2*sqrt(3)/3"], "text": "\\mathrm{D}_1", "dir": "NW", "dist": 0.8},
+      {"id": "E1", "type": "label", "at": ["4/3", 0], "text": "\\mathrm{E}_1", "dir": "S", "dist": 1.2},
+      {"id": "F1", "type": "label", "at": [2, "2*sqrt(3)/3"], "text": "\\mathrm{F}_1", "dir": "NE", "dist": 0.8}
+    ],
+    "more": [
+      {"id": "D2", "type": "label", "at": ["4/3+4/9", "4*sqrt(3)/9"], "text": "\\mathrm{D}_2", "dir": "S", "dist": 1.6, "offset": [1.2, 0]},
+      {"id": "E2", "type": "label", "at": ["20/9", 0], "text": "\\mathrm{E}_2", "dir": "S", "dist": 1.2},
+      {"id": "F2", "type": "label", "at": ["8/3", "4*sqrt(3)/9"], "text": "\\mathrm{F}_2", "dir": "NE", "dist": 0.8}
+    ]
+  },
+  "objects": [
+    {"id": "p1", "type": "use", "part": "panel", "with": {"n": 1}},
+    {"id": "p2", "type": "use", "part": "panel", "at": ["dx/u", "-gy/u"], "scale": "s2", "with": {"n": 2}},
+    {"id": "q2", "type": "use", "part": "more", "at": ["dx/u", "-gy/u"], "scale": "s2"}
+  ],
+  "size": {"variant": "large"}
+}

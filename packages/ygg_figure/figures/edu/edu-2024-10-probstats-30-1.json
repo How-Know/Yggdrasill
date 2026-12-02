@@ -1,0 +1,17 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2024-10-probstats-30-1",
+  "kind": "illustration",
+  "tags": ["pouch", "number-card"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 49.9, "height": 49.93, "origin": [0, 49.93], "unit": 1},
+  "objects": [
+    {"id": "pouch", "type": "use", "part": "pouch_edu_2024_gray_tassel"},
+    {"id": "card1", "type": "use", "part": "card_edu_band_large", "at": [9.099, 15.025], "with": {"n": 1}},
+    {"id": "card2", "type": "use", "part": "card_edu_band_large", "at": [19.751, 15.025], "with": {"n": 2}},
+    {"id": "card3", "type": "use", "part": "card_edu_band_large", "at": [30.086, 15.025], "with": {"n": 3}},
+    {"id": "card4", "type": "use", "part": "card_edu_band_large", "at": [40.738, 15.025], "with": {"n": 4}}
+  ],
+  "size": {"variant": "small"}
+}

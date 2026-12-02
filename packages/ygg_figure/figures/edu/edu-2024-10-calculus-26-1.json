@@ -4,7 +4,7 @@
   "ref": "edu-2024-10-calculus-26-1",
   "kind": "solid_graph",
   "tags": ["cross-section-volume", "section-square", "exp-log-curve"],
-  "params": {"ox": 11.5, "oy": 43, "exx": 13.1, "exy": -1.9, "eyx": 3.4, "eyy": 7.77, "ezz": 10.75, "xs": 3},
+  "params": {"ox": 11.3635, "oy": 42.8487, "exx": 13.0029, "exy": -1.851, "eyx": 3.262, "eyy": 7.7644, "ezz": 10.7766, "xs": 3.0042},
   "fit": ["ox", "oy", "exx", "exy", "eyx", "eyy", "ezz", "xs"],
   "canvas": {"width": 109.95, "height": 64.74, "origin": ["ox", "oy"], "unit": 1},
   "projection": {"x": ["exx", "exy"], "y": ["eyx", "eyy"], "z": [0, "ezz"]},
@@ -42,9 +42,10 @@
     {"type": "polyline", "points": ["Xb", "Fb", "Bb", "Yb"]},
     {"id": "la", "type": "segment", "from": [2, -0.95, 0], "to": [2, 5.2, 0]},
     {"id": "lb", "type": "segment", "from": [4, -0.95, 0], "to": [4, 5.2, 0]},
-    {"id": "lal", "type": "label", "at": [2, -0.95, 0], "text": "x=2", "offset": [2.3, -4.5]},
+    {"id": "lal", "type": "label", "at": ["36.5-ox", "oy-58.5"], "text": "x=2", "offset": [0, 0]},
     {"id": "lbl", "type": "label", "at": [4, -0.95, 0], "text": "x=4", "offset": [2.0, -4.5]},
-    {"id": "eq", "type": "on", "of": "base", "t": 4.7, "label": {"text": "y=\\sqrt{(5-x)\\ln x}", "dir": "E", "dist": 2.0}}
+    {"id": "eq", "type": "label", "at": ["91-ox", "oy-45.5"], "text": "y=\\sqrt{(5-x)\\ln x}", "offset": [0, 0]}
   ],
-  "size": {"variant": "large"}
+  "size": {"variant": "large"},
+  "label_nudge": {"O": [-0.063, 0.444], "ly": [-0.063, -0.508], "lbl": [-2.094, 2.474]}
 }

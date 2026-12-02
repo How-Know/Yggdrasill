@@ -1,0 +1,52 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2016-10-na-19-1",
+  "kind": "plane",
+  "tags": ["series-repeat", "series-branch", "plain-polygon"],
+  "params": {"ox": 2.2, "oy": 41.0, "u": 9.05, "gx": 50.3, "gy": 58.2},
+  "fit": ["ox", "oy", "u", "gx", "gy"],
+  "canvas": {"width": 90.52, "height": 104.22, "origin": ["ox", "oy"], "unit": "u"},
+  "parts": {
+    "cell": [
+      {"id": "a", "type": "point", "at": [0, 4]},
+      {"id": "b", "type": "point", "at": [0, 0]},
+      {"id": "c", "type": "point", "at": [4, 0]},
+      {"id": "d", "type": "point", "at": [4, 4]},
+      {"id": "e", "type": "divide", "of": ["b", "c"], "ratio": [1, 3]},
+      {"id": "f", "type": "divide", "of": ["d", "a"], "ratio": [1, 3]},
+      {"type": "fill", "path": ["b", "e", "d", "f"]},
+      {"type": "polygon", "points": ["a", "b", "c", "d"]},
+      {"type": "segment", "from": "b", "to": "f"},
+      {"type": "segment", "from": "e", "to": "d"}
+    ],
+    "level3": [
+      {"type": "use", "part": "cell"}
+    ],
+    "level2": [
+      {"type": "use", "part": "cell"},
+      {"type": "use", "part": "level#{m}", "at": [0, "4-12/7"], "scale": "3/7", "count": "#{deep}"},
+      {"type": "use", "part": "level#{m}", "at": ["4-12/7", 0], "scale": "3/7", "count": "#{deep}"}
+    ],
+    "panel": [
+      {"id": "s", "type": "use", "part": "level2", "with": {"deep": "#{deep}", "m": "#{m}"}},
+      {"id": "t1", "type": "use", "part": "level2", "at": [0, "4-12/7"], "scale": "3/7", "count": "#{three}", "with": {"deep": 1, "m": 3}},
+      {"id": "t2", "type": "use", "part": "level2", "at": ["4-12/7", 0], "scale": "3/7", "count": "#{three}", "with": {"deep": 1, "m": 3}},
+      {"id": "A", "type": "label", "at": [0, 4], "text": "\\mathrm{A}", "dir": "N", "dist": 1.0},
+      {"id": "B", "type": "label", "at": [0, 0], "text": "\\mathrm{B}", "dir": "S", "dist": 1.0},
+      {"id": "C", "type": "label", "at": [4, 0], "text": "\\mathrm{C}", "dir": "S", "dist": 1.0},
+      {"id": "D", "type": "label", "at": [4, 4], "text": "\\mathrm{D}", "dir": "N", "dist": 1.0},
+      {"id": "E", "type": "label", "at": [1, 0], "text": "\\mathrm{E}", "dir": "S", "dist": 1.0},
+      {"id": "F", "type": "label", "at": [3, 4], "text": "\\mathrm{F}", "dir": "N", "dist": 1.0}
+    ]
+  },
+  "objects": [
+    {"id": "p1", "type": "use", "part": "panel", "with": {"deep": 0, "m": 3, "three": 0}},
+    {"id": "p2", "type": "use", "part": "panel", "at": ["gx/u", 0], "with": {"deep": 1, "m": 3, "three": 0}},
+    {"id": "p3", "type": "use", "part": "panel", "at": [0, "-gy/u"], "with": {"deep": 0, "m": 3, "three": 1}},
+    {"id": "R1", "type": "label", "at": [2, -1.27], "text": "R_1", "offset": [0, 0]},
+    {"id": "R2", "type": "label", "at": ["gx/u+2", -1.27], "text": "R_2", "offset": [0, 0]},
+    {"id": "dots", "type": "label", "at": [5.12, -4.5], "text": "\\cdots", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"}
+}

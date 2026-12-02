@@ -1,0 +1,44 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2017-10-na-18-5",
+  "kind": "plane",
+  "tags": ["series-repeat", "triangle-in-circle"],
+  "params": {"ox": 27.0, "oy": 16.4, "u": 9.12, "gx": 52.8, "gy": 44.8},
+  "fit": ["ox", "oy", "u", "gx", "gy"],
+  "canvas": {"width": 106.18, "height": 77.52, "origin": ["ox", "oy"], "unit": "u"},
+  "parts": {
+    "stage": [
+      {"id": "o", "type": "point", "at": [0, 0]},
+      {"id": "a", "type": "point", "at": [-1.5, "sqrt(3)/2"]},
+      {"id": "b", "type": "point", "at": [-2.5, "-sqrt(3)/2"]},
+      {"id": "c", "type": "point", "at": [-0.5, "-sqrt(3)/2"]},
+      {"id": "m", "type": "point", "at": [-1.5, "-sqrt(3)/2"]},
+      {"id": "d", "type": "point", "at": [1.5, "sqrt(3)/2"]},
+      {"id": "e", "type": "point", "at": [0.5, "-sqrt(3)/2"]},
+      {"id": "f", "type": "point", "at": [2.5, "-sqrt(3)/2"]},
+      {"id": "n", "type": "point", "at": [1.5, "-sqrt(3)/2"]},
+      {"type": "fill", "path": ["a", "c", "m", {"arc": "o", "to": "a", "dir": "cw"}]},
+      {"type": "fill", "path": ["d", "e", "n", {"arc": "o", "to": "d", "dir": "ccw"}]},
+      {"type": "circle", "center": "o", "through": "a"},
+      {"type": "polygon", "points": ["a", "b", "c"]},
+      {"type": "polygon", "points": ["d", "e", "f"]}
+    ],
+    "panel": [
+      {"id": "s", "type": "use", "part": "stage", "count": "#{n}", "step": {"scale": "2/3", "about": [0, "sqrt(3)"]}}
+    ]
+  },
+  "objects": [
+    {"id": "p1", "type": "use", "part": "panel", "with": {"n": 1}},
+    {"id": "p2", "type": "use", "part": "panel", "at": ["gx/u", 0], "with": {"n": 2}},
+    {"id": "p3", "type": "use", "part": "panel", "at": [0, "-gy/u"], "with": {"n": 3}},
+    {"id": "A", "type": "label", "at": [-1.5, "sqrt(3)/2"], "text": "\\mathrm{A}", "dir": "NW", "dist": 0.8},
+    {"id": "B", "type": "label", "at": [-2.5, "-sqrt(3)/2"], "text": "\\mathrm{B}", "dir": "W", "dist": 0.8},
+    {"id": "C", "type": "label", "at": [-0.5, "-sqrt(3)/2"], "text": "\\mathrm{C}", "dir": "E", "dist": 0.8},
+    {"id": "D", "type": "label", "at": [1.5, "sqrt(3)/2"], "text": "\\mathrm{D}", "dir": "NE", "dist": 0.8},
+    {"id": "E", "type": "label", "at": [0.5, "-sqrt(3)/2"], "text": "\\mathrm{E}", "dir": "W", "dist": 0.8},
+    {"id": "F", "type": "label", "at": [2.5, "-sqrt(3)/2"], "text": "\\mathrm{F}", "dir": "E", "dist": 0.8},
+    {"id": "O", "type": "label", "at": [1.05, -1.38], "text": "O", "dir": "SE", "dist": 1.0}
+  ],
+  "size": {"variant": "large"}
+}

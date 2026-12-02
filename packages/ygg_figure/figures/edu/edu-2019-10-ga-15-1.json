@@ -1,0 +1,21 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2019-10-ga-15-1",
+  "kind": "illustration",
+  "tags": ["pouch", "ball"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 71.07, "height": 47.33, "origin": [0, 47.33], "unit": 1},
+  "objects": [
+    {"id": "pouch", "type": "use", "part": "pouch_edu_2019_tassels"},
+    {"id": "ball1", "type": "use", "part": "ball_edu_pearl", "at": [21.88, 24.807], "with": {"n": 1}},
+    {"id": "ball2", "type": "use", "part": "ball_edu_pearl", "at": [18.196, 15.354], "with": {"n": 2}},
+    {"id": "ball3", "type": "use", "part": "ball_edu_pearl", "at": [32.01, 22.047], "with": {"n": 3}},
+    {"id": "ball4", "type": "use", "part": "ball_edu_pearl", "at": [26.929, 11.008], "with": {"n": 4}},
+    {"id": "ball5", "type": "use", "part": "ball_edu_pearl", "at": [37.345, 14.212], "with": {"n": 5}},
+    {"id": "ball6", "type": "use", "part": "ball_edu_pearl", "at": [42.839, 22.745], "with": {"n": 6}},
+    {"id": "ball7", "type": "use", "part": "ball_edu_pearl", "at": [54.208, 17.638], "with": {"n": 7}},
+    {"id": "ball8", "type": "use", "part": "ball_edu_pearl", "at": [46.904, 10.659], "with": {"n": 8}}
+  ],
+  "size": {"variant": "medium"}
+}

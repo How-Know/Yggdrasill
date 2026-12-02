@@ -1,216 +1,30 @@
 {
- "format": "ygg-figure/1",
- "style": "csat-2026.2",
- "ref": "edu-2021-10-common-12-1",
- "kind": "graph",
- "tags": [
-  "parabola",
-  "curve-and-circle",
-  "tangent-line"
- ],
- "params": {
-  "ox": 40.6,
-  "oy": 41.4,
-  "u": 9.35,
-  "t": 2.53
- },
- "fit": [
-  "ox",
-  "oy",
-  "u",
-  "t"
- ],
- "canvas": {
-  "width": 82.67,
-  "height": 84.84,
-  "origin": [
-   "ox",
-   "oy"
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2021-10-common-12-1",
+  "kind": "graph",
+  "tags": ["parabola", "curve-and-circle", "tangent-line"],
+  "params": {"ox": 40.5428, "oy": 41.5548, "u": 9.3881, "t": 2.5195},
+  "fit": ["ox", "oy", "u", "t"],
+  "canvas": {"width": 82.67, "height": 84.84, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-34.5/u", "32.0/u"], "y": ["-42.0/u", "40.2/u"], "labels": {"origin": {"offset": [-2.2, -2.6]}}},
+    {"id": "O", "type": "point", "at": [0, 0], "label": false},
+    {"id": "c", "type": "circle", "center": "O", "radius": 2},
+    {"id": "f", "type": "function", "expr": "x^2-4", "domain": [-2.77, 2.77]},
+    {"id": "P", "type": "point", "at": ["t", "t^2-4"], "label": {"dir": "SE", "dist": 1.0}},
+    {"id": "A", "type": "tangent_point", "circle": "c", "from": "P", "near": [1.9, -0.5], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "B", "type": "tangent_point", "circle": "c", "from": "P", "near": [-0.3, 2], "label": {"dir": "N", "dist": 1.0}},
+    {"type": "line", "through": ["B", "P"], "extend": [32.0, 7.0]},
+    {"type": "line", "through": ["A", "P"], "extend": [38.5, 12.5]},
+    {"type": "segment", "from": "O", "to": "A", "line": "main"},
+    {"type": "segment", "from": "O", "to": "B", "line": "main"},
+    {"type": "segment", "from": "A", "to": "B", "line": "main"},
+    {"type": "arc", "through3": [[-2.58, 0.87], [-2.2, 1.09], [-1.8, 0.93]], "from": [-2.58, 0.87], "to": [-1.8, 0.93], "dir": "short", "line": "thin", "arrow": "end", "arrow_size": 0.7},
+    {"id": "lc", "type": "label", "at": [-3.29, 0.63], "text": "x^{2}+y^{2}=4", "offset": [0, 0]},
+    {"id": "lp", "type": "label", "at": [3.57, 4.12], "text": "y=x^{2}-4", "offset": [0, 0]}
   ],
-  "unit": "u"
- },
- "objects": [
-  {
-   "id": "ax",
-   "type": "axes",
-   "x": [
-    "-34.5/u",
-    "32.0/u"
-   ],
-   "y": [
-    "-42.0/u",
-    "40.2/u"
-   ],
-   "labels": {
-    "origin": {
-     "offset": [
-      -2.2,
-      -2.6
-     ]
-    }
-   }
-  },
-  {
-   "id": "O",
-   "type": "point",
-   "at": [
-    0,
-    0
-   ],
-   "label": false
-  },
-  {
-   "id": "c",
-   "type": "circle",
-   "center": "O",
-   "radius": 2
-  },
-  {
-   "id": "f",
-   "type": "function",
-   "expr": "x^2-4",
-   "domain": [
-    -2.77,
-    2.77
-   ]
-  },
-  {
-   "id": "P",
-   "type": "point",
-   "at": [
-    "t",
-    "t^2-4"
-   ],
-   "label": {
-    "dir": "SE",
-    "dist": 1.0
-   }
-  },
-  {
-   "id": "A",
-   "type": "tangent_point",
-   "circle": "c",
-   "from": "P",
-   "near": [
-    1.9,
-    -0.5
-   ],
-   "label": {
-    "dir": "SE",
-    "dist": 0.8
-   }
-  },
-  {
-   "id": "B",
-   "type": "tangent_point",
-   "circle": "c",
-   "from": "P",
-   "near": [
-    -0.3,
-    2
-   ],
-   "label": {
-    "dir": "N",
-    "dist": 1.0
-   }
-  },
-  {
-   "type": "line",
-   "through": [
-    "B",
-    "P"
-   ],
-   "extend": [
-    32.0,
-    7.0
-   ]
-  },
-  {
-   "type": "line",
-   "through": [
-    "A",
-    "P"
-   ],
-   "extend": [
-    38.5,
-    12.5
-   ]
-  },
-  {
-   "type": "segment",
-   "from": "O",
-   "to": "A",
-   "line": "main"
-  },
-  {
-   "type": "segment",
-   "from": "O",
-   "to": "B",
-   "line": "main"
-  },
-  {
-   "type": "segment",
-   "from": "A",
-   "to": "B",
-   "line": "main"
-  },
-  {
-   "type": "arc",
-   "through3": [
-    [
-     -2.58,
-     0.87
-    ],
-    [
-     -2.2,
-     1.09
-    ],
-    [
-     -1.8,
-     0.93
-    ]
-   ],
-   "from": [
-    -2.58,
-    0.87
-   ],
-   "to": [
-    -1.8,
-    0.93
-   ],
-   "dir": "short",
-   "line": "thin",
-   "arrow": "end",
-   "arrow_size": 0.7
-  },
-  {
-   "id": "lc",
-   "type": "label",
-   "at": [
-    -3.35,
-    0.47
-   ],
-   "text": "x^{2}+y^{2}=4",
-   "offset": [
-    0,
-    0
-   ]
-  },
-  {
-   "id": "lp",
-   "type": "label",
-   "at": [
-    3.5,
-    3.85
-   ],
-   "text": "y=x^{2}-4",
-   "offset": [
-    0,
-    0
-   ]
-  }
- ],
- "size": {
-  "variant": "large"
- }
+  "size": {"variant": "large"},
+  "snap_skip": ["lp", "lc"],
+  "label_nudge": {"ax:x": [-0.761, 0.254], "ax:y": [0.254, -0.127], "ax:origin": [0.19, 0.444], "P": [-0.063, -0.697], "A": [-0.317, 0.824], "B": [-0.507, 0.063]}
 }

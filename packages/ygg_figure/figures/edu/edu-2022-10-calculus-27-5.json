@@ -1,0 +1,58 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2022-10-calculus-27-5",
+  "kind": "plane",
+  "tags": ["series-repeat", "sector"],
+  "params": {"ox": 59.2028, "oy": 16.8269, "u": 19.1361, "gap": 41.6014},
+  "fit": ["ox", "oy", "u", "gap"],
+  "canvas": {"width": 109.95, "height": 81.88, "origin": ["ox", "oy"], "unit": "u"},
+  "parts": {
+    "stage": [
+      {"id": "A", "type": "point", "at": ["-sqrt(6)", 0.5]},
+      {"id": "B", "type": "point", "at": ["-sqrt(6)", -0.5]},
+      {"id": "C", "type": "point", "at": ["sqrt(6)", -0.5]},
+      {"id": "D", "type": "point", "at": ["sqrt(6)", 0.5]},
+      {"id": "F", "type": "point", "at": ["sqrt(6)-1", 0.5]},
+      {"id": "B2", "type": "divide", "of": ["B", "D"], "ratio": [1, 4]},
+      {"id": "D2", "type": "divide", "of": ["D", "B"], "ratio": [1, 4]},
+      {"id": "G", "type": "midpoint", "of": ["B", "B2"]},
+      {"id": "H", "type": "midpoint", "of": ["D", "D2"]},
+      {"type": "fill", "path": ["A", "G", "B2", {"arc": "B", "to": "A", "dir": "ccw"}]},
+      {"type": "fill", "path": ["D2", "H", "F", {"arc": "D", "to": "D2", "dir": "ccw"}]},
+      {"type": "polygon", "points": ["A", "B", "C", "D"]},
+      {"type": "arc", "center": "B", "radius": 1, "angles": [0, 90]},
+      {"type": "arc", "center": "D", "radius": 1, "angles": [180, 270]},
+      {"type": "segment", "from": "B", "to": "D"},
+      {"type": "segment", "from": "A", "to": "G"},
+      {"type": "segment", "from": "F", "to": "H"}
+    ],
+    "panel": [
+      {"id": "s", "type": "use", "part": "stage", "count": "#{n}", "step": {"scale": "3/5"}},
+      {"id": "A1", "type": "point", "at": ["-sqrt(6)", 0.5], "label": {"dir": "N", "dist": 1.0}},
+      {"id": "B1", "type": "point", "at": ["-sqrt(6)", -0.5], "label": {"dir": "S", "dist": 1.0}},
+      {"id": "C1", "type": "point", "at": ["sqrt(6)", -0.5], "label": {"dir": "S", "dist": 1.0}},
+      {"id": "D1", "type": "point", "at": ["sqrt(6)", 0.5], "label": {"dir": "N", "dist": 1.0}},
+      {"id": "E1", "type": "point", "at": ["1-sqrt(6)", -0.5], "label": {"dir": "S", "dist": 1.0}},
+      {"id": "F1", "type": "point", "at": ["sqrt(6)-1", 0.5], "label": {"dir": "N", "dist": 1.0}},
+      {"id": "G1", "type": "point", "at": ["-0.8*sqrt(6)", -0.4], "label": {"dir": "NW", "dist": 0.6}},
+      {"id": "H1", "type": "point", "at": ["0.8*sqrt(6)", 0.4], "label": {"dir": "SE", "dist": 1.6}},
+      {"id": "lB2", "type": "label", "at": [-0.985, -0.8], "text": "\\mathrm{B}_{2}", "offset": [0, 0]},
+      {"id": "lD2", "type": "label", "at": [1.055, 0.56], "text": "\\mathrm{D}_{2}", "offset": [0, 0]},
+      {"type": "arc", "through3": [[-1.124, -0.6], [-1.27, -0.416], [-1.427, -0.333]], "from": [-1.124, -0.6], "to": [-1.427, -0.333], "dir": "short", "line": "thin", "arrow": "end", "arrow_size": 0.8},
+      {"type": "arc", "through3": [[1.202, 0.5], [1.312, 0.378], [1.463, 0.318]], "from": [1.202, 0.5], "to": [1.463, 0.318], "dir": "short", "line": "thin", "arrow": "end", "arrow_size": 0.8},
+      {"id": "R", "type": "label", "at": ["-56.1/u", "-2.75/u"], "text": "R_{#{n}}", "offset": [0, 0]}
+    ]
+  },
+  "objects": [
+    {"id": "p1", "type": "use", "part": "panel", "with": {"n": 1}},
+    {"id": "p2", "type": "use", "part": "panel", "at": [0, "-gap/u"], "with": {"n": 2}},
+    {"id": "A2", "type": "point", "at": ["-0.6*sqrt(6)", "0.3-gap/u"], "label": {"dir": 160, "dist": 1.0}},
+    {"id": "C2", "type": "point", "at": ["0.6*sqrt(6)", "-0.3-gap/u"], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "v1", "type": "label", "at": ["(2.9-ox)/u", "(oy-77.6)/u"], "text": "\\vdots", "offset": [0, 0]},
+    {"id": "v2", "type": "label", "at": ["(59.8-ox)/u", "(oy-77.6)/u"], "text": "\\vdots", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "snap_skip": ["A2"],
+  "label_nudge": {"p1/A1": [0.825, -0.063], "p1/B1": [0.508, -0.571], "p1/C1": [0.571, -0.444], "p1/D1": [0.825, -0.127], "p1/E1": [0.317, -0.634], "p1/F1": [0.381, 0.127], "p1/G1": [-0.952, -0.127], "p1/H1": [-0.698, 0.317], "p1/lB2": [-1.84, 2.411], "p1/lD2": [1.079, 1.65], "p1/R": [-0.063, 2.474], "p2/A1": [0.825, 0.127], "p2/B1": [0.508, -0.761], "p2/C1": [0.571, -0.634], "p2/D1": [0.825, 0.0], "p2/E1": [0.317, -0.634], "p2/F1": [0.381, 0.254], "p2/G1": [-0.952, 0.19], "p2/H1": [-0.698, 0.063], "p2/lB2": [-1.84, 2.411], "p2/lD2": [1.079, 1.776], "p2/R": [-0.063, 2.221], "C2": [0.444, 1.269]}
+}

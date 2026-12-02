@@ -1,0 +1,47 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2018-10-na-19-3",
+  "kind": "plane",
+  "tags": ["series-repeat", "semicircle"],
+  "params": {"ox": 28.2, "oy": 50.6, "u": 23.65, "gy": 60.8},
+  "fit": ["ox", "oy", "u", "gy"],
+  "canvas": {"width": 56.82, "height": 116.39, "origin": ["ox", "oy"], "unit": "u"},
+  "parts": {
+    "stage": [
+      {"id": "a", "type": "point", "at": [-1, 0]},
+      {"id": "b", "type": "point", "at": [1, 0]},
+      {"id": "c", "type": "point", "at": [1, 2]},
+      {"id": "d", "type": "point", "at": [-1, 2]},
+      {"id": "e", "type": "point", "at": [0, 0]},
+      {"id": "f", "type": "point", "at": [1, 1]},
+      {"id": "g", "type": "point", "at": [-1, 1]},
+      {"id": "t", "type": "point", "at": [0, 2]},
+      {"id": "m", "type": "point", "at": [0, 1]},
+      {"type": "fill", "path": ["a", "b", "c", "d"]},
+      {"type": "fill", "path": ["e", "f", {"arc": "m", "to": "g", "dir": "ccw"}], "shade": 1},
+      {"type": "polygon", "points": ["a", "b", "c", "d"]},
+      {"type": "arc", "center": "m", "from": "f", "to": "g", "dir": "ccw"},
+      {"type": "polyline", "points": ["g", "e", "f"]}
+    ],
+    "panel": [
+      {"id": "s", "type": "use", "part": "stage", "count": "#{n}", "step": {"scale": 0.6, "about": [0, 1.5]}},
+      {"id": "A1", "type": "label", "at": [-1, 0], "text": "\\mathrm{A}_1", "dir": "SW", "dist": 0.8},
+      {"id": "B1", "type": "label", "at": [1, 0], "text": "\\mathrm{B}_1", "dir": "SE", "dist": 0.8},
+      {"id": "C1", "type": "label", "at": [1, 2], "text": "\\mathrm{C}_1", "dir": "NE", "dist": 0.8},
+      {"id": "D1", "type": "label", "at": [-1, 2], "text": "\\mathrm{D}_1", "dir": "NW", "dist": 0.8},
+      {"id": "E1", "type": "label", "at": [0, 0], "text": "\\mathrm{E}_1", "dir": "S", "dist": 1.0},
+      {"id": "F1", "type": "label", "at": [1, 1], "text": "\\mathrm{F}_1", "dir": "E", "dist": 0.8},
+      {"id": "G1", "type": "label", "at": [-1, 1], "text": "\\mathrm{G}_1", "dir": "W", "dist": 0.8}
+    ]
+  },
+  "objects": [
+    {"id": "p1", "type": "use", "part": "panel", "with": {"n": 1}},
+    {"id": "p2", "type": "use", "part": "panel", "at": [0, "-gy/u"], "with": {"n": 2}},
+    {"id": "A2", "type": "label", "at": [-0.6, "0.6-gy/u"], "text": "\\mathrm{A}_2", "dir": "SW", "dist": 0.8},
+    {"id": "B2", "type": "label", "at": [0.6, "0.6-gy/u"], "text": "\\mathrm{B}_2", "dir": "SE", "dist": 0.8},
+    {"id": "C2", "type": "label", "at": [0.6, "1.8-gy/u"], "text": "\\mathrm{C}_2", "dir": "NE", "dist": 0.8},
+    {"id": "D2", "type": "label", "at": [-0.6, "1.8-gy/u"], "text": "\\mathrm{D}_2", "dir": "NW", "dist": 0.8}
+  ],
+  "size": {"variant": "small"}
+}

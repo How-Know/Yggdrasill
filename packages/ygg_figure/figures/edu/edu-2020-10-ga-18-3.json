@@ -1,0 +1,58 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2020-10-ga-18-3",
+  "kind": "plane",
+  "tags": ["series-repeat", "semicircle"],
+  "params": {"ox": 36.2, "oy": 35.0, "u": 14.5, "gy": 47.3},
+  "fit": ["ox", "oy", "u", "gy"],
+  "canvas": {"width": 73.0, "height": 88.53, "origin": ["ox", "oy"], "unit": "u"},
+  "parts": {
+    "stage": [
+      {"id": "o", "type": "point", "at": [0, 0]},
+      {"id": "a", "type": "point", "at": [-2, 0]},
+      {"id": "b", "type": "point", "at": [2, 0]},
+      {"id": "c", "type": "point", "at": ["-sqrt(2)", "sqrt(2)"]},
+      {"id": "d", "type": "point", "at": [0, 2]},
+      {"id": "e", "type": "point", "at": ["sqrt(2)", "sqrt(2)"]},
+      {"id": "a2", "type": "point", "at": ["-sqrt(2)", 0]},
+      {"id": "b2", "type": "point", "at": ["sqrt(2)", 0]},
+      {"id": "x1", "type": "point", "at": ["-sqrt(2)", "2-sqrt(2)"]},
+      {"id": "x2", "type": "point", "at": ["sqrt(2)", "2-sqrt(2)"]},
+      {"id": "y1", "type": "point", "at": ["sqrt(2)-2", "sqrt(2)"]},
+      {"id": "y2", "type": "point", "at": ["2-sqrt(2)", "sqrt(2)"]},
+      {"type": "fill", "path": ["x1", "a", {"arc": "o", "to": "c", "dir": "cw"}]},
+      {"type": "fill", "path": ["y1", "c", {"arc": "o", "to": "d", "dir": "cw"}]},
+      {"type": "fill", "path": ["x2", "b", {"arc": "o", "to": "e", "dir": "ccw"}]},
+      {"type": "fill", "path": ["y2", "e", {"arc": "o", "to": "d", "dir": "ccw"}]},
+      {"type": "arc", "center": "o", "from": "b", "to": "a", "dir": "ccw"},
+      {"type": "polygon", "points": ["a", "b", "d"]},
+      {"type": "polyline", "points": ["a2", "c", "e", "b2"]}
+    ],
+    "panel": [
+      {"id": "s", "type": "use", "part": "stage", "count": "#{n}", "step": {"scale": "sqrt(2)/2", "about": [0, 0]}},
+      {"id": "A1", "type": "label", "at": [-2, 0], "text": "\\mathrm{A}_1", "dir": "W", "dist": 0.8},
+      {"id": "B1", "type": "label", "at": [2, 0], "text": "\\mathrm{B}_1", "dir": "E", "dist": 0.8},
+      {"id": "C1", "type": "label", "at": ["-sqrt(2)", "sqrt(2)"], "text": "\\mathrm{C}_1", "dir": "NW", "dist": 0.8},
+      {"id": "D1", "type": "label", "at": [0, 2], "text": "\\mathrm{D}_1", "dir": "N", "dist": 1.0},
+      {"id": "E1", "type": "label", "at": ["sqrt(2)", "sqrt(2)"], "text": "\\mathrm{E}_1", "dir": "NE", "dist": 0.8},
+      {"id": "A2", "type": "label", "at": ["-sqrt(2)", 0], "text": "\\mathrm{A}_2", "dir": "S", "dist": 1.2},
+      {"id": "B2", "type": "label", "at": ["sqrt(2)", 0], "text": "\\mathrm{B}_2", "dir": "S", "dist": 1.2},
+      {"id": "O1", "type": "label", "at": ["2*cos(0.42)", "2*sin(0.42)"], "text": "O_1", "dir": "E", "dist": 1.2}
+    ]
+  },
+  "objects": [
+    {"id": "p1", "type": "use", "part": "panel", "with": {"n": 1}},
+    {"id": "p2", "type": "use", "part": "panel", "at": [0, "-gy/u"], "with": {"n": 2}},
+    {"id": "C2", "type": "label", "at": [-1, "1-gy/u"], "text": "\\mathrm{C}_2", "dir": "NW", "dist": 1.2},
+    {"id": "D2", "type": "label", "at": [0, "sqrt(2)-gy/u"], "text": "\\mathrm{D}_2", "dir": "N", "dist": 1.2},
+    {"id": "E2", "type": "label", "at": [1, "1-gy/u"], "text": "\\mathrm{E}_2", "dir": "NE", "dist": 1.2},
+    {"id": "A3", "type": "label", "at": [-1, "-gy/u"], "text": "\\mathrm{A}_3", "dir": "S", "dist": 1.2},
+    {"id": "B3", "type": "label", "at": [1, "-gy/u"], "text": "\\mathrm{B}_3", "dir": "S", "dist": 1.2},
+    {"id": "tip", "type": "polar", "center": [0, "-gy/u"], "radius": "sqrt(2)", "angle": 66},
+    {"type": "arc", "center": ["tip.x+0.618", "tip.y+0.054"], "radius": 0.62, "angles": [100, 185], "line": "thin", "arrow": "end"},
+    {"id": "O2", "type": "label", "at": ["tip.x+0.51", "tip.y+0.665"], "text": "O_2", "dir": "E", "dist": 0.8}
+  ],
+  "snap_skip": ["O2"],
+  "size": {"variant": "medium"}
+}
