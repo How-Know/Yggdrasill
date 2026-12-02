@@ -22,13 +22,13 @@ Future<void> main(List<String> args) async {
   final dir = Directory(p.join(root, _arg(args, '--dir') ?? p.join('figures', 'csat')));
   final perSheet = int.parse(_arg(args, '--per-sheet') ?? '4');
   loadPartLibraries(Directory('figures/parts'));
-  final monthArg = _arg(args, '--kice-month');
-  final month = monthArg == null ? null : int.parse(monthArg);
-  final manifest = jsonDecode(File(referenceCatalog('manifest', kiceMonth: month)).readAsStringSync()) as Map;
-  final kinds = (jsonDecode(File(referenceCatalog('kinds', kiceMonth: month)).readAsStringSync()) as Map)['kinds'] as Map;
+  final group = examGroupArg(args);
+  final month = group.month;
+  final manifest = jsonDecode(File(referenceCatalog('manifest', kiceMonth: month, org: group.org)).readAsStringSync()) as Map;
+  final kinds = (jsonDecode(File(referenceCatalog('kinds', kiceMonth: month, org: group.org)).readAsStringSync()) as Map)['kinds'] as Map;
   final refs = {for (final f in (manifest['figures'] as List).cast<Map>()) f['id'] as String: f};
   final work = Directory(p.join(root, 'build', 'figures'));
-  final out = Directory(p.join(root, 'build', month == null ? 'proof' : 'proof-kice-$month'))..createSync(recursive: true);
+  final out = Directory(p.join(root, 'build', month == null ? 'proof' : 'proof-${group.org}-$month'))..createSync(recursive: true);
 
   final files = dir.listSync().whereType<File>().where((f) => f.path.endsWith('.json')).toList()
     ..sort((a, b) => a.path.compareTo(b.path));

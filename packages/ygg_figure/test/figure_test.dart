@@ -9,7 +9,7 @@ import 'package:ygg_figure/ygg_figure.dart';
 double _eval(String source, [Map<String, double> vars = const {}]) => Expr.parse(source).eval((n) => vars[n]);
 
 Iterable<File> _examFigures() sync* {
-  for (final group in ['csat', 'kice']) {
+  for (final group in ['csat', 'kice', 'edu']) {
     final dir = Directory('figures/$group');
     if (dir.existsSync()) yield* dir.listSync().whereType<File>().where((f) => f.path.endsWith('.json'));
   }

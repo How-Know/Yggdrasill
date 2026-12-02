@@ -93,13 +93,13 @@ const bundles = fs.readdirSync(exportDir)
   .filter((name) => fs.existsSync(path.join(exportDir, name, 'asset.json')))
   .map((name) => JSON.parse(fs.readFileSync(path.join(exportDir, name, 'asset.json'), 'utf8')))
   .sort((a, b) => a.id.localeCompare(b.id));
-const months = new Set(bundles.map(b => /^kice-\d{4}-(\d\d)-/.exec(b.id)?.[1] || 'csat'));
+const months = new Set(bundles.map(b => /^((?:kice|edu)-\d{4}-(\d\d))-/.exec(b.id) ? b.id.replace(/^(kice|edu)-\d{4}-(\d\d)-.*$/, '$1-$2') : 'csat'));
 function readCatalogs(option, field, fileForMonth) {
   const files = arg(option) ? [arg(option)] : [...months].map(m => path.join(pkg, 'reference', fileForMonth(m)));
   return files.flatMap(file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))[field]);
 }
-const manifest = readCatalogs('--manifest', 'figures', m => m === 'csat' ? 'manifest.json' : `kice-${m}/manifest.json`);
-const rows = readCatalogs('--rows', 'rows', m => m === 'csat' ? 'work/csat_rows.json' : `work/kice_rows_${m}.json`);
+const manifest = readCatalogs('--manifest', 'figures', m => m === 'csat' ? 'manifest.json' : `${m}/manifest.json`);
+const rows = readCatalogs('--rows', 'rows', m => m === 'csat' ? 'work/csat_rows.json' : `work/${m.replace('-', '_rows_')}.json`);
 
 // 저장소 흉내: 원본 그림 자리는 시험지에서 꺼낸 원본을, 엔진 그림 자리는 엔진이 낸 PDF 를 돌려준다.
 const localFiles = new Map();

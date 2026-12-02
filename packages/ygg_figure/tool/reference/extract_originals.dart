@@ -39,12 +39,13 @@ class _Rect {
 
 Future<void> main(List<String> args) async {
   final root = Directory.current.path;
-  final monthArg = _argValue(args, '--kice-month');
-  final month = monthArg == null ? null : int.parse(monthArg);
-  final manifestFile = File(referenceCatalog('manifest', kiceMonth: month));
+  final group = examGroupArg(args);
+  final month = group.month;
+  final org = group.org;
+  final manifestFile = File(referenceCatalog('manifest', kiceMonth: month, org: org));
   final monthText = month?.toString().padLeft(2, '0');
   final rowsFile = File(_argValue(args, '--rows') ??
-      p.join(root, 'reference', 'work', month == null ? 'csat_rows.json' : 'kice_rows_$monthText.json'));
+      p.join(root, 'reference', 'work', month == null ? 'csat_rows.json' : '${org}_rows_$monthText.json'));
   if (!rowsFile.existsSync()) {
     stderr.writeln('문항 목록이 없습니다: ${rowsFile.path}');
     exit(2);
@@ -62,7 +63,7 @@ Future<void> main(List<String> args) async {
   final rows = (_readJson(rowsFile)['rows'] as List).cast<Map<String, dynamic>>();
   if (rows.isEmpty || rows.any((r) => month == null
       ? (r['org'] ?? 'csat') != 'csat'
-      : r['org'] != 'kice' || r['exam_month'] != month)) {
+      : r['org'] != org || r['exam_month'] != month)) {
     throw FormatException('문항 목록의 출제 기관과 시행 월을 확인하세요: ${rowsFile.path}');
   }
   final imagesDir = Directory(p.join(root, 'reference', 'images'))..createSync(recursive: true);
@@ -88,7 +89,7 @@ Future<void> main(List<String> args) async {
     for (final indexed in assets.indexed) {
       final asset = indexed.$2;
       final order = (asset['figure_index'] as num?)?.toInt() ?? indexed.$1 + 1;
-      final prefix = month == null ? 'csat-$year' : 'kice-$year-$monthText';
+      final prefix = month == null ? 'csat-$year' : '$org-$year-$monthText';
       final id = '$prefix-$section-$number-$order';
       if (!seenIds.add(id)) throw StateError('서로 다른 문항이 같은 그림 이름을 씁니다: $id');
       // 추출이 자른 그림은 source_page·bbox_1k, 검수에서 원본을 다시 자른 그림은 raw_page·crop_region_1k 를 쓴다.
@@ -118,9 +119,15 @@ Future<void> main(List<String> args) async {
       double pxPerPt;
       if (matched.isNotEmpty) {
         final merged = _compose(matched);
-        out = merged.image;
         rect = merged.rect;
-        pxPerPt = merged.pxPerPt;
+        if (merged.pxPerPt * 72 < 400) {
+          // 새 poppler 는 SVG 에 그림을 낮은 해상도로 줄여 담는다. 자리는 정확하므로 그 자리를 600dpi 로 찍어 쓴다.
+          out = await _renderCrop(pdfPath, page, rect, workDir);
+          pxPerPt = _refPxPerPt;
+        } else {
+          out = merged.image;
+          pxPerPt = merged.pxPerPt;
+        }
         source = 'pdf_image';
       } else {
         // 그림이 이미지가 아니라 선으로 그려진 쪽이면 600dpi 로 찍어 자른다. 자리는 AI 가 잡은
@@ -189,7 +196,7 @@ Future<void> main(List<String> args) async {
 
   final manifest = {
     'version': 1,
-    'note': '${month == null ? '수능' : '평가원 $month월'} 문제지 PDF 에서 꺼낸 원본 그림 목록. 그림 파일은 reference/images 에 있고 저장소에는 넣지 않는다.',
+    'note': '${month == null ? '수능' : '${org == 'edu' ? '교육청' : '평가원'} $month월'} 문제지 PDF 에서 꺼낸 원본 그림 목록. 그림 파일은 reference/images 에 있고 저장소에는 넣지 않는다.',
     'figures': entries,
   };
   manifestFile.parent.createSync(recursive: true);
@@ -301,9 +308,9 @@ img.Image _gray(img.Image src) {
   return img.grayscale(flat);
 }
 
-final _imageDef = RegExp(r'<image id="([^"]+)" width="(\d+)" height="(\d+)" xlink:href="data:image/(\w+);base64,([^"]+)"');
+final _imageDef = RegExp(r'<image id="([^"]+)"(?: x="[^"]*" y="[^"]*")? width="(\d+)" height="(\d+)" xlink:href="data:image/(\w+);base64,([^"]+)"');
 final _imageUse = RegExp(r'<use xlink:href="#([^"]+)" transform="matrix\(([^)]+)\)"');
-final _svgSize = RegExp(r'<svg[^>]*width="([\d.]+)pt" height="([\d.]+)pt"');
+final _svgSize = RegExp(r'<svg[^>]*width="([\d.]+)(?:pt)?" height="([\d.]+)(?:pt)?"');
 
 Future<({List<_Placed> images, double width, double height})> _readPage(
   String pdfPath,

@@ -13,15 +13,15 @@ import 'package:ygg_figure/src/io/reference_catalog.dart';
 
 void main(List<String> args) {
   final root = Directory.current.path;
-  final mi = args.indexOf('--kice-month');
-  final month = mi < 0 ? null : int.parse(args[mi + 1]);
-  final manifest = jsonDecode(File(referenceCatalog('manifest', kiceMonth: month)).readAsStringSync()) as Map;
+  final group = examGroupArg(args);
+  final month = group.month;
+  final manifest = jsonDecode(File(referenceCatalog('manifest', kiceMonth: month, org: group.org)).readAsStringSync()) as Map;
   final figures = (manifest['figures'] as List).cast<Map>().where((f) => f['source'] != 'empty').toList();
   final i = args.indexOf('--per-sheet');
   final perSheet = i >= 0 ? int.parse(args[i + 1]) : 12;
   const cols = 4;
   const cellW = 360, cellH = 330, labelH = 30, pad = 8;
-  final outDir = Directory(p.join(root, 'reference', 'work', month == null ? 'sheets' : 'sheets-kice-$month'));
+  final outDir = Directory(p.join(root, 'reference', 'work', month == null ? 'sheets' : 'sheets-${group.org}-$month'));
   outDir.createSync(recursive: true);
 
   for (var start = 0, n = 1; start < figures.length; start += perSheet, n++) {

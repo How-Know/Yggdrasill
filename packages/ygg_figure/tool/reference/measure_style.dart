@@ -15,11 +15,11 @@ import 'package:ygg_figure/src/raster/gray_map.dart';
 
 void main(List<String> args) {
   final root = Directory.current.path;
-  final monthArg = _arg(args, '--kice-month');
-  final month = monthArg == null ? null : int.parse(monthArg);
+  final group = examGroupArg(args);
+  final month = group.month;
   final idArg = _arg(args, '--id');
-  final manifest = jsonDecode(File(referenceCatalog('manifest', id: idArg, kiceMonth: month)).readAsStringSync()) as Map;
-  final kinds = (jsonDecode(File(referenceCatalog('kinds', id: idArg, kiceMonth: month)).readAsStringSync()) as Map)['kinds'] as Map;
+  final manifest = jsonDecode(File(referenceCatalog('manifest', id: idArg, kiceMonth: month, org: group.org)).readAsStringSync()) as Map;
+  final kinds = (jsonDecode(File(referenceCatalog('kinds', id: idArg, kiceMonth: month, org: group.org)).readAsStringSync()) as Map)['kinds'] as Map;
   final yearArg = _arg(args, '--year');
   final kindArg = (_arg(args, '--kinds') ?? 'plane,graph,solid,solid_graph').split(',').toSet();
 
