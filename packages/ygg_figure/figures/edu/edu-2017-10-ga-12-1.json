@@ -27,10 +27,10 @@
     {"type": "dot", "at": "I", "kind": "filled"},
     {"id": "dr", "type": "dimension", "from": "I", "to": "D", "bulge": 1.6, "label": {"text": "r(\\theta)", "bg": false, "offset": [3.8, 1.2]}},
     {"id": "d1", "type": "dimension", "from": "C", "to": "B", "bulge": 4.5, "label": "1"},
-    {"id": "ab", "type": "angle", "at": "B", "from": "C", "to": "A", "radius": 4.6, "label": {"text": "\\dfrac{\\pi}{3}", "dist": 8.0}},
+    {"id": "ab", "type": "angle", "at": "B", "from": "C", "to": "A", "radius": 3.8, "label": {"text": "\\dfrac{\\pi}{3}", "dist": 8.0}},
     {"id": "ac", "type": "angle", "at": "C", "from": "A", "to": "B", "radius": 5.4, "label": {"text": "2\\theta", "dist": 9.6}}
   ],
   "size": {"variant": "small"},
   "snap_skip": ["dr", "ab", "ac", "d1"],
-  "label_nudge": {"B": [-0.095, -0.095], "C": [-0.095, -0.095], "A": [0.19, 0.0], "ab": [0.4, 0.3]}
+  "label_nudge": {"B": [-0.095, -0.095], "C": [-0.095, -0.095], "A": [0.19, 0.0], "ab": [-0.5, -0.05]}
 }
