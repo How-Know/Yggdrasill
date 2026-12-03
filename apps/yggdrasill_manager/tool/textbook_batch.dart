@@ -952,6 +952,75 @@ class _Batch {
       }
       fail('문항을 찾지 못했습니다: ${crops.first}');
     }
+    // qualityok: 사장님이 품질 지적을 "해결됨"으로 승인한다(검수 화면의 승인 버튼과 같은 함수).
+    if (parts.length == 1 && parts.first.trim() == 'qualityok') {
+      if (crops.length != 1) fail('BATCH_CROPS 에 크롭 id 하나를 주세요.');
+      final n = await review.approveAxis(crops.toList(), 'quality');
+      print('품질 승인 $n문항');
+      out['mock_solfig_recrop'] = {'crop_id': crops.first, 'quality_approved': n};
+      return;
+    }
+    // soltext|원래 글|바꿀 글: 해설 글의 한 곳을 사장님 수정으로 바꿔 반영 대기에 넣는다(원본 인쇄 오류 등).
+    if (parts.length == 3 && parts.first.trim() == 'soltext') {
+      if (crops.length != 1 || parts[1].isEmpty) fail('BATCH_VALUE=soltext|원래 글|바꿀 글 입니다.');
+      final service = MockExamReviewService(
+        client: db,
+        problemBank: pb,
+        workflows: workflows,
+        runner: TextbookWorkflowRunner.withClient(db),
+      );
+      for (final exam in await service.fetchExams(_academyId)) {
+        for (final s in exam.sections) {
+          final order = s.workflow?.workOrder;
+          if (order == null) continue;
+          for (final it in await review.fetchUnitItems(order.reviewScope)) {
+            if (!crops.contains(it.cropId)) continue;
+            final text = it.solutionTranscribed ?? '';
+            if (parts[1].allMatches(text).length != 1) fail('해설에서 원래 글이 정확히 한 번 나오지 않습니다.');
+            final changed = await review.stageChanges(
+              cropId: it.cropId,
+              patch: {'solution_transcribed': text.replaceFirst(parts[1], parts[2])},
+              source: 'owner',
+              note: '사장님 수정: 해설 글 고침',
+            );
+            print('${exam.title} ${s.label} ${it.problemNumber}번 해설 글 고침 · 바뀜 ${changed.join(', ')}');
+            out['mock_solfig_recrop'] = {'crop_id': it.cropId, 'soltext': true};
+            return;
+          }
+        }
+      }
+      fail('문항을 찾지 못했습니다: ${crops.first}');
+    }
+    // solcard: 정답·해설 카드를 서비스 경로로 찍어 둔다(쓰기 없음).
+    if (parts.length == 1 && parts.first.trim() == 'solcard') {
+      final service = MockExamReviewService(
+        client: db,
+        problemBank: pb,
+        workflows: workflows,
+        runner: TextbookWorkflowRunner.withClient(db),
+      );
+      final dir = Directory(p.join('build', 'textbook_batch', 'solfig'))..createSync(recursive: true);
+      for (final exam in await service.fetchExams(_academyId)) {
+        for (final s in exam.sections) {
+          final order = s.workflow?.workOrder;
+          if (order == null) continue;
+          for (final it in await review.fetchUnitItems(order.reviewScope)) {
+            if (!crops.contains(it.cropId)) continue;
+            final url = await review.renderAnswerSolutionCard(
+                academyId: _academyId, item: it, solutionText: it.primarySolutionText, solutionKind: it.primarySolutionKind);
+            if (url.isEmpty) {
+              print('${it.problemNumber}번 해설 카드를 찍지 못했습니다.');
+              continue;
+            }
+            final res = await HttpClient().getUrl(Uri.parse(url)).then((r) => r.close());
+            final file = File(p.join(dir.path, '${it.cropId.substring(0, 8)}_solcard.png'));
+            await file.writeAsBytes([for (final chunk in await res.toList()) ...chunk]);
+            print('해설 카드: ${file.path}');
+          }
+        }
+      }
+      return;
+    }
     if (parts.length == 1 && parts.first.trim() == 'card') {
       final service = MockExamReviewService(
         client: db,
@@ -1103,6 +1172,86 @@ class _Batch {
             print('${exam.title} ${s.label} ${it.problemNumber}번 문항 그림 $figure 다시 자름 $region (기준 $base → $relBox) · 바뀜 ${changed.join(', ')}');
             print([for (final a in added) '${a['figure_index']}:${a['crop_region_1k']}:${a['width_px']}x${a['height_px']}'].join(' / '));
             out['mock_solfig_recrop'] = {'crop_id': it.cropId, 'stem_figure': figure, 'region': region};
+            return;
+          }
+        }
+      }
+      fail('문항을 찾지 못했습니다: ${crops.first}');
+    }
+    // 해설에 [그림] 자리만 있고 잘린 그림이 하나도 없을 때: newview|쪽|영역 (미리보기), new|쪽|영역 (끝에 추가).
+    final newView = parts.isNotEmpty && parts.first.trim() == 'newview';
+    final newAdd = parts.isNotEmpty && parts.first.trim() == 'new';
+    if (newView || newAdd) {
+      final rawPage = parts.length == 3 ? int.tryParse(parts[1].trim()) : null;
+      final nb = parts.length == 3 ? [for (final x in parts[2].split(',')) int.tryParse(x.trim())] : const <int?>[];
+      if (crops.length != 1 || rawPage == null || nb.length != 4 || nb.contains(null)) {
+        fail('BATCH_VALUE=newview|쪽|위,왼,아래,오 또는 new|쪽|위,왼,아래,오 입니다.');
+      }
+      final region = [for (final x in nb) x!];
+      final service = MockExamReviewService(
+        client: db,
+        problemBank: pb,
+        workflows: workflows,
+        runner: TextbookWorkflowRunner.withClient(db),
+      );
+      _usePdfium();
+      for (final exam in await service.fetchExams(_academyId)) {
+        for (final s in exam.sections) {
+          final order = s.workflow?.workOrder;
+          if (order == null) continue;
+          final scope = order.reviewScope;
+          for (final it in await review.fetchUnitItems(scope)) {
+            if (!crops.contains(it.cropId)) continue;
+            await review.ensureSourcePdfs(scope, [it]);
+            if (newView) print('해설 조각: ${[for (final g in it.solutionSegments) 'p${g.rawPage} ${g.region1k}'].join(' / ')}');
+            final png = await TextbookReviewSolutionImageService().renderRegion(
+              academyId: scope.academyId,
+              bookId: scope.bookId,
+              gradeLabel: scope.gradeLabel,
+              sourceKind: it.solutionSourceKind,
+              rawPage: rawPage,
+              region1k: region,
+              pad1k: 0,
+              targetWidthPx: 900,
+            );
+            if (png == null) fail('영역을 찍지 못했습니다.');
+            if (newView) {
+              final dir = Directory(p.join('build', 'textbook_batch', 'solfig'))..createSync(recursive: true);
+              final file = File(p.join(dir.path, '${it.cropId.substring(0, 8)}_new_${rawPage}_${region.join('_')}.png'))
+                ..writeAsBytesSync(png.bytes);
+              print('미리보기: ${file.path}');
+              return;
+            }
+            final uploaded = await pb.uploadManualFigureAsset(
+              academyId: scope.academyId,
+              documentId: it.documentId,
+              questionNumber: it.problemNumber,
+              bytes: png.bytes,
+              fileName: 'solution_figure_${it.solutionFigureAssets.length + 1}.png',
+            );
+            final column = mockSolutionColumnWidth1k(it.scoreOnCard, region, rawPage, it.solutionSegments);
+            final assets = arrangeSolutionFigures([
+              ...it.solutionFigureAssets,
+              {
+                ...uploaded,
+                'source': 'textbook_solution_crop',
+                'source_kind': it.solutionSourceKind,
+                'raw_page': rawPage,
+                'approved': true,
+                'review_required': false,
+                'figure_index': it.solutionFigureAssets.length + 1,
+                'placement': 'below',
+                'align': 'center',
+                'width_px': png.widthPx,
+                'height_px': png.heightPx,
+                'width_em': solutionFigureWidthEm(region, columnWidth1k: column),
+                'crop_region_1k': region,
+              },
+            ], it.solutionSegments);
+            await db.rpc('textbook_review_set_solution_figures', params: {'p_crop_id': it.cropId, 'p_assets': assets});
+            print('${exam.title} ${s.label} ${it.problemNumber}번 해설 그림 새로 추가 p$rawPage $region');
+            print([for (final a in assets) '${a['figure_index']}:${a['placement']}:${a['crop_region_1k']}'].join(' / '));
+            out['mock_solfig_recrop'] = {'crop_id': it.cropId, 'new': region, 'page': rawPage};
             return;
           }
         }
