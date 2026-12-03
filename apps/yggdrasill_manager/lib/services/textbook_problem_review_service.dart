@@ -823,9 +823,74 @@ double? mockSolutionColumnWidth1k(
   bool blank(String s) => s.replaceAll('[문단]', '').trim().isEmpty;
   final inRow = {for (final row in solutionFigureRows(figures)) ...row};
   final captions = <int, String>{};
+  // 가로 묶음 그림 사이에 낀 짧은 이름표("(ⅱ) $a<0$")는 그 뒤 그림의 설명으로 옮긴다. 글이 사이에 남으면 엔진이
+  // 묶음을 풀어 그림이 세로로 쌓인다(2018 고3 7월 가형 30번 해설). 이름표를 옮긴 묶음은 첫 그림 바로 앞 이름표도 옮긴다.
+  String? shortLabel(String s) {
+    final t = s.replaceAll('[문단]', '\n').trim();
+    return t.isEmpty || t.contains('\n') || t.length > 40 || t.contains('[그림') ? null : t;
+  }
+
+  for (final row in solutionFigureRows(figures)) {
+    if (row.last >= matches.length) continue;
+    // 앞 그림 표시와 같은 줄에 붙은 글은 앞 그림의 설명이므로 이름표로 보지 않는다.
+    final labels = [
+      for (final k in row.skip(1)) sameLine(texts[k]).trim().isEmpty ? shortLabel(texts[k]) : null,
+    ];
+    if (labels.any((l) => l == null)) {
+      // 이름표가 아니라 그림 밑 설명이 그림 사이에 낀 경우(그림 → 짧은 설명 한두 줄 → 그림 → 설명): 설명을 각각 그
+      // 앞 그림의 설명으로 옮긴다. 마지막 그림은 뒤 글에서 같은 줄 수만큼 가져간다(2023 고3 7월 공통 22번 해설).
+      List<String>? shortLines(String s) {
+        final lines = [
+          for (final l in s.replaceAll('[문단]', '\n').split('\n'))
+            if (l.trim().isNotEmpty) l.trim(),
+        ];
+        final ok = lines.isNotEmpty && lines.length <= 2 && lines.every((l) => l.length <= 40 && !l.contains('[그림'));
+        return ok ? lines : null;
+      }
+
+      final between = [
+        for (final k in row.skip(1)) sameLine(texts[k]).trim().isEmpty ? shortLines(texts[k]) : null,
+      ];
+      if (between.any((b) => b == null) || between.any((b) => b!.length != between.first!.length)) continue;
+      final n = between.first!.length;
+      final after = texts[row.last + 1];
+      final tail = <String>[];
+      var used = 0;
+      for (final l in after.split('\n')) {
+        if (tail.length == n) break;
+        used += l.length + 1;
+        if (l.trim().isEmpty) continue;
+        if (l.trim().length > 40 || l.contains('[문단]') || l.contains('[그림')) {
+          tail.clear();
+          break;
+        }
+        tail.add(l.trim());
+      }
+      if (tail.length != n || sameLine(after).trim().isNotEmpty) continue;
+      for (var j = 1; j < row.length; j++) {
+        captions[row[j - 1]] = between[j - 1]!.join(' ');
+        texts[row[j]] = '';
+      }
+      captions[row.last] = tail.join(' ');
+      texts[row.last + 1] = used >= after.length ? '' : '\n${after.substring(used)}';
+      continue;
+    }
+    for (var j = 1; j < row.length; j++) {
+      captions[row[j]] = labels[j - 1]!;
+      texts[row[j]] = '';
+    }
+    final head = texts[row.first];
+    final cut = head.trimRight().lastIndexOf('\n');
+    final first = shortLabel(cut < 0 ? head : head.substring(cut + 1));
+    if (first != null) {
+      captions[row.first] = first;
+      texts[row.first] = cut < 0 ? '' : head.substring(0, cut + 1);
+    }
+  }
   for (var k = 0; k < matches.length; k++) {
     final next = texts[k + 1];
     if (inRow.contains(k)) {
+      if (captions.containsKey(k)) continue;
       final line = sameLine(next);
       if (line.trim().isNotEmpty) {
         captions[k] = line.trim();

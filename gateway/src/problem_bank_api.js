@@ -26,7 +26,7 @@ import {
   previewMockSolutionRefs,
   publishMockReview,
 } from "./mock_exam/review_staging.js";
-import { applyQuestionOverride, overridePreviewKey } from "./problem_bank/preview_overrides.js";
+import { applyQuestionOverride, borrowSetCommonFigure, overridePreviewKey } from "./problem_bank/preview_overrides.js";
 import { applySlotValuesToQuestion } from "./mock_exam/slot_values.js";
 import { slotValuesOf } from "./mock_exam/paper_slots.js";
 import { explanationCardPageHeightMm } from "./problem_bank/explanation_card_page.js";
@@ -6972,6 +6972,14 @@ async function batchRenderThumbnails(res, req) {
       continue;
     }
     let row = applyQuestionOverride(dbRow, overrides[qid]);
+    // 확정 전 카드(반영 대기 값을 얹은 카드)에만: 세트 공통 그림이 아직 없으면 형제 문항의 공통 그림을 얹는다.
+    if (overrides[qid]) {
+      const lent = await borrowSetCommonFigure(supa, academyId, row);
+      if (lent.borrowed) {
+        row = lent.row;
+        overrides[qid] = { ...overrides[qid], borrowed_common_figure: lent.borrowed };
+      }
+    }
     const slotItem = slotItemById.get(String(slotItemByQid[qid] || "").trim());
     if (slotItem && String(slotItem.pb_question_id) === String(dbRow.id)) {
       // 카드에는 번호가 찍히지 않으므로 번호는 입히지 않는다(번호만 다른 자리는 문항의 저장 카드를 그대로 쓴다).

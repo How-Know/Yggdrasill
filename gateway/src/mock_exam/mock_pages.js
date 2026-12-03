@@ -109,14 +109,19 @@ export function buildProblemPagePrompt({ grade, page }) {
     '  저작권 문구는 문항이 아니다.',
     '- page_title: 지면 맨 위 과목 제목을 그대로 적는다(예: "수학 영역", "수학 영역(확률과 통계)").',
     '- 문항이 없는 쪽(표지, 안내문)이면 items 를 빈 배열로 둔다.',
+    '- set_headers: 두 문항 이상이 함께 쓰는 공통 지시문("[13~14] … 13번과 14번의 두 물음에 답하시오.")이 있으면 적는다.',
+    '  from·to 는 그 지시문이 가리키는 첫 번호와 끝 번호, region 은 "[13~14]" 머리부터 지시문 글과 그에 딸린',
+    '  그림·표·상자까지를 감싸는 사각형이다. 첫 문항의 번호("13.")부터는 넣지 않는다.',
+    '  공통 지시문과 거기에 딸린 그림은 문항의 region 에 넣지 않는다. 공통 지시문이 없으면 빈 배열로 둔다.',
     '',
     'JSON 만 출력한다.',
-    '{"page_title": "...", "items": [{"number": 1, "region": [ymin, xmin, ymax, xmax]}]}',
+    '{"page_title": "...", "items": [{"number": 1, "region": [ymin, xmin, ymax, xmax]}],',
+    ' "set_headers": [{"from": 13, "to": 14, "region": [ymin, xmin, ymax, xmax]}]}',
   ].join('\n');
 }
 
 export function normalizeProblemPage(parsed) {
-  const out = { pageTitle: '', elective: '', items: [] };
+  const out = { pageTitle: '', elective: '', items: [], setHeaders: [] };
   if (!parsed || typeof parsed !== 'object') return out;
   out.pageTitle = String(parsed.page_title ?? '').trim();
   const titleSection = sectionFromLabel(out.pageTitle.replace(/수학\s*영역/g, ''));
@@ -130,6 +135,17 @@ export function normalizeProblemPage(parsed) {
     out.items.push({ number, region });
   }
   out.items.sort((a, b) => a.number - b.number);
+  // 공통 지시문(세트 머리): 이 쪽에서 찾은 문항 번호로 시작하는 2~5문항 범위만 받는다.
+  const seenHeads = new Set();
+  for (const raw of Array.isArray(parsed.set_headers) ? parsed.set_headers : []) {
+    const from = parseNumber(raw?.from);
+    const to = parseNumber(raw?.to);
+    const region = parseRegion(raw?.region);
+    if (!from || !to || !region || to <= from || to - from > 4) continue;
+    if (!seen.has(from) || seenHeads.has(from)) continue;
+    seenHeads.add(from);
+    out.setHeaders.push({ from, to, region });
+  }
   return out;
 }
 
@@ -353,6 +369,26 @@ export function assignProblemItems({ grade, paperElective, pages, takeCommon }) 
     seen.add(key);
     return true;
   });
+}
+
+/// 문제지 판독 결과에서 공통 지시문(세트 머리)을 구간별로 모은다. 구간은 첫 문항 번호로 정한다.
+export function assignProblemSetHeaders({ grade, paperElective, pages, takeCommon }) {
+  const out = [];
+  const seen = new Set();
+  for (const { page, result } of pages || []) {
+    if (!result) continue;
+    const elective = paperElective || result.elective;
+    for (const header of result.setHeaders || []) {
+      const section = sectionForNumber(grade, header.from, elective);
+      if (!section || sectionForNumber(grade, header.to, elective) !== section) continue;
+      if (section === 'common' && !takeCommon) continue;
+      const key = `${section}|${header.from}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ section, from: header.from, to: header.to, page, region: header.region });
+    }
+  }
+  return out;
 }
 
 /// 해설 PDF 텍스트에서 선택과목 해설이 시작하는 쪽을 찾는다(1부터).

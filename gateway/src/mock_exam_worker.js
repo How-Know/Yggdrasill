@@ -24,6 +24,7 @@ import {
   SECTIONS,
   SECTION_LABELS,
   assignProblemItems,
+  assignProblemSetHeaders,
   assignSolutionSections,
   buildProblemPagePrompt,
   buildSolutionPagePrompt,
@@ -213,6 +214,20 @@ async function loadItems(examId) {
   return map;
 }
 
+// 이번에 읽은 구간의 공통 지시문(세트 머리)을 새로 읽은 것으로 바꾼다. 표가 아직 없는 DB(마이그레이션 전)에서는
+// 머리 없이 추출이 이어지도록 실패를 기록만 한다.
+async function replaceSetHeaders(examId, sections, rows) {
+  if (sections.length === 0) return;
+  const removed = await supa.from('mock_exam_set_headers').delete().eq('exam_id', examId).in('section', sections);
+  if (removed.error) {
+    console.warn(`[mock-exam] set_headers_skip: ${removed.error.message}`);
+    return;
+  }
+  if (rows.length === 0) return;
+  const { error } = await supa.from('mock_exam_set_headers').insert(rows);
+  if (error) console.warn(`[mock-exam] set_headers_insert_failed: ${error.message}`);
+}
+
 async function upsertItems(rows) {
   if (rows.length === 0) return;
   const { error } = await supa
@@ -255,6 +270,7 @@ async function stageCrops(exam, papers, { only = null } = {}) {
   const problems = sortPapers(papers, 'problem');
   if (problems.length === 0) throw new Error('mock_problem_paper_missing');
   const rows = [];
+  const headerRows = [];
   let commonLastPage = 0;
   if (only && !only.has('common')) {
     // 공통이 끝나는 쪽은 이미 뽑아 둔 공통 문항에서 읽는다.
@@ -311,8 +327,27 @@ async function stageCrops(exam, papers, { only = null } = {}) {
         choice_number_region_1k: null,
       });
     }
+    for (const header of assignProblemSetHeaders({
+      grade: exam.grade,
+      paperElective: paper.elective,
+      pages: read,
+      takeCommon,
+    })) {
+      if (only && !only.has(header.section)) continue;
+      headerRows.push({
+        academy_id: exam.academy_id,
+        exam_id: exam.id,
+        section: header.section,
+        paper_id: paper.id,
+        raw_page: header.page,
+        set_from: header.from,
+        set_to: header.to,
+        region_1k: header.region,
+      });
+    }
   }
   await upsertItems(rows);
+  await replaceSetHeaders(exam.id, [...new Set(rows.map((row) => row.section))], headerRows);
   return rows.length;
 }
 

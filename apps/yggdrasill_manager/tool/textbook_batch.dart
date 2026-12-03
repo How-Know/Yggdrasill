@@ -51,6 +51,12 @@
 //                준비 단계부터 모든 문항을 다시 풀고 해설을 다시 옮긴다. 추출은 다시 하지 않는다
 //                mock_continue·mock_restart 는 BATCH_ONLY=구간(common,probstats,calculus,geometry 쉼표 구분)으로 구간을 고를 수 있다
 //   mock_stem    BATCH_CROPS 문항 하나의 본문(BATCH_VALUE=@경로)을 사장님 수정으로 반영 대기에 넣는다(검수는 돌리지 않는다)
+//   mock_solfig_recrop BATCH_CROPS 문항 하나의 해설 그림 하나를 해설 PDF 같은 쪽에서 다시 자른다(AI 없음, 검수는 돌리지 않는다).
+//                BATCH_VALUE=그림 순번(0부터)|위,왼,아래,오(해설 쪽 0~1000). 앞에 view| 를 붙이면 그 영역을 PNG 로만 남기고(쓰기 없음),
+//                add| 를 붙이면 그 순번 그림과 같은 쪽의 영역을 글 속 그림으로 새로 넣고 해설의 첫 "ㄱ 모양" 을 그림 자리로 바꾼다.
+//                move|옮길 순번|새 순번 은 그림 순서를, set|순번|align=right 는 아래 그림의 정렬을 바꾼다.
+//                stemview|0|영역 은 문제지 쪽의 영역을 PNG 로만 남기고, stem|그림 번호(1부터)|영역 은 문항 그림 하나를 그 영역으로
+//                다시 잘라 사장님 수정으로 반영 대기에 넣는다
 //   mock_engine_recheck 확정하지 않은 구간의 "코드 수정 필요"(렌더 엔진 보류) 문항만 V2 로 다시 찍어 원본과 대조한다
 //                (앱의 "코드 수정 후 재확인"과 같다. 렌더 엔진을 고친 뒤)
 //   mock_status  회차의 구간별 준비됨 수와 막힌 이유, 반영 대기 값(쓰기 없음). BATCH_VALUE 가 없으면 검수 중인 모든 회차.
@@ -230,6 +236,8 @@ class _Batch {
         await _mockUnstage();
       case 'mock_stem':
         await _mockStem();
+      case 'mock_solfig_recrop':
+        await _mockSolfigRecrop();
       case 'mock_prepare':
         await _mockPrepare();
       case 'mock_slot_check':
@@ -805,6 +813,403 @@ class _Batch {
     );
     print('${crops.single} 본문 반영 대기 · 바뀜 ${changed.join(', ')}');
     out['mock_stem'] = {'crop_id': crops.single, 'stem': value, 'changed': changed};
+  }
+
+  /// 모의고사 문항 하나의 해설 그림 하나를 해설 PDF 같은 쪽에서 다시 자른다(AI 없음, 검수는 돌리지 않는다).
+  /// BATCH_VALUE=그림 순번(0부터)|위,왼,아래,오(해설 쪽 0~1000). 앞에 view| 를 붙이면 그 영역을 PNG 로만 남긴다(쓰기 없음).
+  Future<void> _mockSolfigRecrop() async {
+    final crops = {for (final c in _crops.split(',')) if (c.trim().isNotEmpty) c.trim()};
+    final parts = _valueText.trim().split('|');
+    final view = parts.isNotEmpty && parts.first.trim() == 'view';
+    // add|기준 그림 순번|영역: 글 속 작은 모양 그림을 새로 넣는다. 쪽은 기준 그림과 같고, 해설의 첫 "ㄱ 모양" 을 그림 자리로 바꾼다.
+    final add = parts.isNotEmpty && parts.first.trim() == 'add';
+    // move|옮길 순번|새 순번: 그림 순서를 바꾼다(해설의 그림 자리 순서와 맞춘다). set|순번|align=right: 아래 그림의 정렬을 바꾼다.
+    final move = parts.isNotEmpty && parts.first.trim() == 'move';
+    final setAlign = parts.isNotEmpty && parts.first.trim() == 'set';
+    if (move || setAlign) {
+      final from = parts.length == 3 ? int.tryParse(parts[1].trim()) : null;
+      final to = move && parts.length == 3 ? int.tryParse(parts[2].trim()) : null;
+      final align = setAlign && parts.length == 3 ? parts[2].trim().replaceFirst('align=', '') : '';
+      if (crops.length != 1 || from == null || (move && to == null) || (setAlign && !const {'left', 'center', 'right'}.contains(align))) {
+        fail('BATCH_VALUE=move|옮길 순번|새 순번 또는 set|순번|align=left·center·right 입니다.');
+      }
+      final service = MockExamReviewService(
+        client: db,
+        problemBank: pb,
+        workflows: workflows,
+        runner: TextbookWorkflowRunner.withClient(db),
+      );
+      for (final exam in await service.fetchExams(_academyId)) {
+        for (final s in exam.sections) {
+          final order = s.workflow?.workOrder;
+          if (order == null) continue;
+          for (final it in await review.fetchUnitItems(order.reviewScope)) {
+            if (!crops.contains(it.cropId)) continue;
+            final assets = [for (final a in it.solutionFigureAssets) Map<String, dynamic>.from(a)];
+            if (from < 0 || from >= assets.length || (to != null && (to < 0 || to >= assets.length))) fail('순번이 범위를 벗어났습니다.');
+            if (move) {
+              assets.insert(to!, assets.removeAt(from));
+              for (var k = 0; k < assets.length; k++) {
+                assets[k]['figure_index'] = k + 1;
+              }
+            } else {
+              assets[from]['align'] = align;
+            }
+            await db.rpc('textbook_review_set_solution_figures', params: {'p_crop_id': it.cropId, 'p_assets': assets});
+            print('${exam.title} ${s.label} ${it.problemNumber}번 해설 그림 ${move ? '순서 $from → $to' : '${from + 1} 정렬 $align'}');
+            print([for (final a in assets) '${a['figure_index']}:${a['placement']}:${a['align']}:${a['crop_region_1k']}'].join(' / '));
+            out['mock_solfig_recrop'] = {'crop_id': it.cropId, if (move) 'move': [from, to] else 'align': align};
+            return;
+          }
+        }
+      }
+      fail('문항을 찾지 못했습니다: ${crops.first}');
+    }
+    // stemview|0|영역: 문제지 쪽의 영역을 PNG 로만 남긴다(쓰기 없음). stem|그림 번호(1부터)|영역: 문항 그림 하나를 문제지
+    //   쪽의 그 영역(위,왼,아래,오 0~1000)으로 다시 잘라 사장님 수정으로 반영 대기에 넣는다(recrop 의 모의고사판).
+    // rerun: 그 문항 하나만 AI 풀이·해설 전사·품질 검수부터 다시 돌린다(그림을 고친 뒤 예전 품질 지적이 남아 있을 때).
+    // accept: 사장님이 원본과 대조해 "문제 없음"으로 정한 렌더 지적을 넘긴다(검수 화면의 같은 버튼과 같다).
+    //   틀린 항목이 하나일 때만 한다. 여러 개면 화면에서 고른다.
+    if (parts.isNotEmpty && parts.length <= 2 && parts.first.trim() == 'accept') {
+      // accept|n: 틀린 항목이 여럿이면 n번째(1부터) 항목으로 넘긴다(화면에서 항목을 고르는 것과 같다).
+      final pick = parts.length == 2 ? int.tryParse(parts[1].trim()) : null;
+      if (crops.length != 1) fail('BATCH_CROPS 에 크롭 id 하나를 주세요.');
+      final service = MockExamReviewService(
+        client: db,
+        problemBank: pb,
+        workflows: workflows,
+        runner: TextbookWorkflowRunner.withClient(db),
+      );
+      for (final exam in await service.fetchExams(_academyId)) {
+        for (final s in exam.sections) {
+          final order = s.workflow?.workOrder;
+          if (order == null) continue;
+          final scope = order.reviewScope;
+          for (final it in await review.fetchUnitItems(scope)) {
+            if (!crops.contains(it.cropId)) continue;
+            final fields = [
+              for (final e in TextbookProblemReviewItem.renderFieldLabels.entries)
+                if (it.renderChecks[e.key] == false) e,
+            ];
+            print('${exam.title} ${s.label} ${it.problemNumber}번 틀린 항목: ${[for (final f in fields) f.value].join(', ')}'
+                ' · 넘길 수 있음 ${it.canAcceptRenderFinding}');
+            final chosen = fields.length == 1
+                ? fields.single
+                : (pick != null && pick >= 1 && pick <= fields.length ? fields[pick - 1] : null);
+            if (chosen == null || !it.canAcceptRenderFinding) fail('넘길 수 없는 상태입니다(항목이 여럿이면 accept|n).');
+            await review.acceptRenderFinding(scope, it, chosen.key);
+            final after = (await review.fetchUnitItems(scope)).singleWhere((x) => x.cropId == it.cropId);
+            print('넘김: ${chosen.value} → ${after.isWorkflowReady ? '준비됨' : after.readyBlockers.join(', ')}');
+            out['mock_solfig_recrop'] = {'crop_id': it.cropId, 'accepted': chosen.key, 'ready': after.isWorkflowReady};
+            return;
+          }
+        }
+      }
+      fail('문항을 찾지 못했습니다: ${crops.first}');
+    }
+    // card: 서비스 경로(검수 화면과 같은 미리보기)로 찍은 문항 카드를 PNG 로 남긴다(쓰기 없음).
+    // figscale|배율: 본문 아래 문항 그림의 폭을 배율만큼 고쳐 사장님 수정으로 반영 대기에 넣는다(원본보다 작거나 클 때).
+    if (parts.length == 2 && parts.first.trim() == 'figscale') {
+      final k = double.tryParse(parts[1].trim());
+      if (crops.length != 1 || k == null || k <= 0.3 || k >= 3) fail('BATCH_VALUE=figscale|배율(0.3~3) 입니다.');
+      final service = MockExamReviewService(
+        client: db,
+        problemBank: pb,
+        workflows: workflows,
+        runner: TextbookWorkflowRunner.withClient(db),
+      );
+      for (final exam in await service.fetchExams(_academyId)) {
+        for (final s in exam.sections) {
+          final order = s.workflow?.workOrder;
+          if (order == null) continue;
+          for (final it in await review.fetchUnitItems(order.reviewScope)) {
+            if (!crops.contains(it.cropId)) continue;
+            final layout = Map<String, dynamic>.from(it.pbFigureLayout);
+            final items = [
+              for (final x in (layout['items'] is List ? layout['items'] as List : const []))
+                if (x is Map) Map<String, dynamic>.from(x),
+            ];
+            if (items.isEmpty) fail('그림 배치가 없습니다.');
+            final before = [for (final x in items) x['widthEm']];
+            for (final x in items) {
+              if ('${x['position'] ?? 'below-stem'}' != 'inline-text' && x['widthEm'] is num) {
+                x['widthEm'] = double.parse(((x['widthEm'] as num).toDouble() * k).clamp(2.0, 24.0).toStringAsFixed(2));
+              }
+            }
+            final changed = await review.stageChanges(
+              cropId: it.cropId,
+              patch: {
+                'figure_layout': {...layout, 'items': items},
+              },
+              source: 'owner',
+              note: '사장님 수정: 그림 크기',
+            );
+            print('${exam.title} ${s.label} ${it.problemNumber}번 그림 폭 $before → ${[for (final x in items) x['widthEm']]} · 바뀜 ${changed.join(', ')}');
+            out['mock_solfig_recrop'] = {'crop_id': it.cropId, 'figscale': k, 'changed': changed};
+            return;
+          }
+        }
+      }
+      fail('문항을 찾지 못했습니다: ${crops.first}');
+    }
+    if (parts.length == 1 && parts.first.trim() == 'card') {
+      final service = MockExamReviewService(
+        client: db,
+        problemBank: pb,
+        workflows: workflows,
+        runner: TextbookWorkflowRunner.withClient(db),
+      );
+      final dir = Directory(p.join('build', 'textbook_batch', 'solfig'))..createSync(recursive: true);
+      var found = 0;
+      for (final exam in await service.fetchExams(_academyId)) {
+        for (final s in exam.sections) {
+          final order = s.workflow?.workOrder;
+          if (order == null) continue;
+          final targets = [for (final it in await review.fetchUnitItems(order.reviewScope)) if (crops.contains(it.cropId)) it];
+          if (targets.isEmpty) continue;
+          final urls = await review.fetchEnginePreviewUrls(academyId: _academyId, items: targets);
+          for (final it in targets) {
+            final url = urls[it.cropId] ?? '';
+            if (url.isEmpty) {
+              print('${it.problemNumber}번 카드를 찍지 못했습니다.');
+              continue;
+            }
+            final res = await HttpClient().getUrl(Uri.parse(url)).then((r) => r.close());
+            final file = File(p.join(dir.path, '${it.cropId.substring(0, 8)}_card.png'));
+            await file.writeAsBytes([for (final chunk in await res.toList()) ...chunk]);
+            print('카드: ${file.path}');
+            found++;
+          }
+        }
+      }
+      if (found == 0) fail('문항을 찾지 못했습니다.');
+      return;
+    }
+    if (parts.length == 1 && parts.first.trim() == 'rerun') {
+      if (crops.length != 1) fail('BATCH_CROPS 에 크롭 id 하나를 주세요.');
+      final service = MockExamReviewService(
+        client: db,
+        problemBank: pb,
+        workflows: workflows,
+        runner: TextbookWorkflowRunner.withClient(db),
+      );
+      _usePdfium();
+      for (final exam in await service.fetchExams(_academyId)) {
+        for (final s in exam.sections) {
+          final order = s.workflow?.workOrder;
+          if (order == null) continue;
+          final scope = order.reviewScope;
+          if (!(await review.fetchUnitItems(scope)).any((it) => crops.contains(it.cropId))) continue;
+          final pipeline = TextbookReviewPipeline(
+            service: review,
+            scope: scope,
+            matches: (it) => crops.contains(it.cropId),
+            onProgress: (m) => print('  $m'),
+          );
+          final summary = await pipeline.run(forceRerun: true);
+          for (final n in summary.notes) {
+            print('  $n');
+          }
+          for (final e in summary.errors) {
+            print('  오류: $e');
+          }
+          for (final it in pipeline.items) {
+            print('${exam.title} ${s.label} ${it.problemNumber}번: ${it.isWorkflowReady ? '준비됨' : it.readyBlockers.join(', ')}');
+          }
+          out['mock_solfig_recrop'] = {'crop_id': crops.first, 'rerun': true, 'errors': summary.errors};
+          return;
+        }
+      }
+      fail('문항을 찾지 못했습니다: ${crops.first}');
+    }
+    final stemView = parts.isNotEmpty && parts.first.trim() == 'stemview';
+    final stemCrop = parts.isNotEmpty && parts.first.trim() == 'stem';
+    if (stemView || stemCrop) {
+      final figure = parts.length == 3 ? int.tryParse(parts[1].trim()) : null;
+      final page = parts.length == 3 ? [for (final x in parts[2].split(',')) int.tryParse(x.trim())] : const <int?>[];
+      if (crops.length != 1 || figure == null || page.length != 4 || page.contains(null)) {
+        fail('BATCH_VALUE=stemview|0|위,왼,아래,오 또는 stem|그림 번호|위,왼,아래,오 입니다.');
+      }
+      final region = [for (final x in page) x!];
+      final service = MockExamReviewService(
+        client: db,
+        problemBank: pb,
+        workflows: workflows,
+        runner: TextbookWorkflowRunner.withClient(db),
+      );
+      _usePdfium();
+      for (final exam in await service.fetchExams(_academyId)) {
+        for (final s in exam.sections) {
+          final order = s.workflow?.workOrder;
+          if (order == null) continue;
+          final scope = order.reviewScope;
+          for (final it in await review.fetchUnitItems(scope)) {
+            if (!crops.contains(it.cropId)) continue;
+            await review.ensureSourcePdfs(scope, [it]);
+            final orig = await review.originalImage(scope, it);
+            if (orig == null) fail('원본 문항을 찍지 못했습니다.');
+            if (stemView) {
+              final png = await TextbookReviewSolutionImageService().renderRegion(
+                academyId: scope.academyId,
+                bookId: scope.bookId,
+                gradeLabel: scope.gradeLabel,
+                sourceKind: 'body',
+                rawPage: it.rawPage,
+                region1k: region,
+                pad1k: 0,
+                targetWidthPx: 900,
+              );
+              if (png == null) fail('영역을 찍지 못했습니다.');
+              final dir = Directory(p.join('build', 'textbook_batch', 'solfig'))..createSync(recursive: true);
+              final file = File(p.join(dir.path, '${it.cropId.substring(0, 8)}_stem_${region.join('_')}.png'))
+                ..writeAsBytesSync(png.bytes);
+              print('미리보기: ${file.path} (문항 원본 영역 ${orig.region1k}, ${it.rawPage}쪽)');
+              return;
+            }
+            // cropAndUploadFigures 는 수정 단계에 보낸 원본 영역(있으면)을 기준으로 받고 바깥 여백 12 를 붙인다(_recrop 과 같다).
+            final measure = it.fixProposal['figure_measure'];
+            final measured = [
+              for (final x in (measure is Map && measure['region_1k'] is List ? measure['region_1k'] as List : const []))
+                if (x is num) x.toInt(),
+            ];
+            final base = measured.length == 4 ? measured : orig.region1k;
+            int rel(int v, int from, int to) => ((v - from) * 1000 / (to - from)).round();
+            final relBox = [
+              rel(region[0], base[0], base[2]) + 12,
+              rel(region[1], base[1], base[3]) + 12,
+              rel(region[2], base[0], base[2]) - 12,
+              rel(region[3], base[1], base[3]) - 12,
+            ];
+            final added = await review.cropAndUploadFigures(scope: scope, item: it, crops: [
+              {'figure_index': figure, 'bbox_1k': relBox},
+            ]);
+            if (added.isEmpty) fail('그림을 잘라 올리지 못했습니다.');
+            final staged = it.stagedChanges['figure_assets'];
+            final current = [
+              for (final a in (staged is List ? staged : it.pbFigureAssets))
+                if (a is Map) Map<String, dynamic>.from(a),
+            ];
+            final changed = await review.stageProblemFix(
+              scope: scope,
+              item: it,
+              figureAssets: [
+                for (final a in current)
+                  if ('${a['figure_index']}' != '$figure') a,
+                for (final a in added) {...a, 'keep_margins': true},
+              ],
+              source: 'owner',
+              note: '사장님 수정: 그림 다시 자르기',
+            );
+            print('${exam.title} ${s.label} ${it.problemNumber}번 문항 그림 $figure 다시 자름 $region (기준 $base → $relBox) · 바뀜 ${changed.join(', ')}');
+            print([for (final a in added) '${a['figure_index']}:${a['crop_region_1k']}:${a['width_px']}x${a['height_px']}'].join(' / '));
+            out['mock_solfig_recrop'] = {'crop_id': it.cropId, 'stem_figure': figure, 'region': region};
+            return;
+          }
+        }
+      }
+      fail('문항을 찾지 못했습니다: ${crops.first}');
+    }
+    if (view || add) parts.removeAt(0);
+    final box = parts.length == 2 ? [for (final x in parts[1].split(',')) int.tryParse(x.trim())] : const <int?>[];
+    final index = parts.isEmpty ? null : int.tryParse(parts[0].trim());
+    if (crops.length != 1 || index == null || box.length != 4 || box.contains(null)) {
+      fail('BATCH_CROPS(크롭 id 하나)와 BATCH_VALUE=[view|]그림 순번|위,왼,아래,오 를 주세요.');
+    }
+    final region = [for (final x in box) x!];
+    final service = MockExamReviewService(
+      client: db,
+      problemBank: pb,
+      workflows: workflows,
+      runner: TextbookWorkflowRunner.withClient(db),
+    );
+    _usePdfium();
+    for (final exam in await service.fetchExams(_academyId)) {
+      for (final s in exam.sections) {
+        final order = s.workflow?.workOrder;
+        if (order == null) continue;
+        final scope = order.reviewScope;
+        for (final it in await review.fetchUnitItems(scope)) {
+          if (!crops.contains(it.cropId)) continue;
+          await review.ensureSourcePdfs(scope, [it]);
+          if (view) {
+            final old = it.solutionFigureAssets[index];
+            final png = await TextbookReviewSolutionImageService().renderRegion(
+              academyId: scope.academyId,
+              bookId: scope.bookId,
+              gradeLabel: scope.gradeLabel,
+              sourceKind: '${old['source_kind'] ?? it.solutionSourceKind}',
+              rawPage: (old['raw_page'] as num).toInt(),
+              region1k: region,
+              pad1k: 0,
+              targetWidthPx: 900,
+            );
+            if (png == null) fail('영역을 찍지 못했습니다.');
+            final dir = Directory(p.join('build', 'textbook_batch', 'solfig'))..createSync(recursive: true);
+            final file = File(p.join(dir.path, '${it.cropId.substring(0, 8)}_${index}_${region.join('_')}.png'))
+              ..writeAsBytesSync(png.bytes);
+            print('미리보기: ${file.path}');
+          } else if (add) {
+            final base = it.solutionFigureAssets[index];
+            final rawPage = (base['raw_page'] as num).toInt();
+            final text = it.solutionTranscribed ?? '';
+            if (!text.contains('ㄱ 모양')) fail('해설에 "ㄱ 모양" 이 없습니다.');
+            final png = await TextbookReviewSolutionImageService().renderRegion(
+              academyId: scope.academyId,
+              bookId: scope.bookId,
+              gradeLabel: scope.gradeLabel,
+              sourceKind: '${base['source_kind'] ?? it.solutionSourceKind}',
+              rawPage: rawPage,
+              region1k: region,
+              pad1k: 0,
+              targetWidthPx: 900,
+            );
+            if (png == null) fail('영역을 잘라내지 못했습니다.');
+            final uploaded = await pb.uploadManualFigureAsset(
+              academyId: scope.academyId,
+              documentId: it.documentId,
+              questionNumber: it.problemNumber,
+              bytes: png.bytes,
+              fileName: 'solution_figure_inline.png',
+            );
+            final column = mockSolutionColumnWidth1k(it.scoreOnCard, region, rawPage, it.solutionSegments);
+            final assets = arrangeSolutionFigures([
+              ...it.solutionFigureAssets,
+              {
+                ...uploaded,
+                'source': base['source'],
+                'source_kind': base['source_kind'],
+                'raw_page': rawPage,
+                'approved': true,
+                'review_required': false,
+                'figure_index': it.solutionFigureAssets.length + 1,
+                'placement': 'inline',
+                'width_px': png.widthPx,
+                'height_px': png.heightPx,
+                'height_em': solutionInlineHeightEm(region, png.widthPx, png.heightPx, column),
+                'width_em': solutionFigureWidthEm(region, columnWidth1k: column),
+                'crop_region_1k': region,
+              },
+            ], it.solutionSegments);
+            await db.rpc('textbook_review_set_solution_figures', params: {'p_crop_id': it.cropId, 'p_assets': assets});
+            final changed = await review.stageChanges(
+              cropId: it.cropId,
+              patch: {'solution_transcribed': text.replaceFirst('ㄱ 모양', '[그림] 모양')},
+              source: 'owner',
+              note: '글 속 모양 그림 자리 표시',
+            );
+            print('${exam.title} ${s.label} ${it.problemNumber}번 글 속 해설 그림 추가 $region · 바뀜 ${changed.join(', ')}');
+            print([for (final a in assets) '${a['figure_index']}:${a['placement']}:${a['crop_region_1k']}'].join(' / '));
+            out['mock_solfig_recrop'] = {'crop_id': it.cropId, 'added': region};
+          } else {
+            await review.recropSolutionFigure(scope, it, index, region);
+            print('${exam.title} ${s.label} ${it.problemNumber}번 해설 그림 ${index + 1} 다시 자름 $region');
+            out['mock_solfig_recrop'] = {'crop_id': it.cropId, 'index': index, 'region': region};
+          }
+          return;
+        }
+      }
+    }
+    fail('문항을 찾지 못했습니다: ${crops.first}');
   }
 
   Future<void> _mockUnstage() async {

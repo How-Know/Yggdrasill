@@ -24,7 +24,7 @@ if (!item) {
   console.log('자리 없음');
   process.exit(1);
 }
-const paper = (papers || []).find((p) => p.kind === 'problem' && (String(p.elective || '') === section || !p.elective));
+const paper = (papers || []).find((p) => p.kind === 'problem' && (String(p.elective || '') === section || !p.elective)) || (papers || []).find((p) => p.kind === 'problem');
 if (!paper) {
   console.log('시험지 없음');
   process.exit(1);

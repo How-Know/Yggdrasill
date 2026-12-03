@@ -22,6 +22,51 @@ void main() {
       expect(items[2]['heightEm'], 1.4);
       expect(solutionInlineHeightEm([480,135,491,160],48,30,260), 1.2);
     });
+    test('가로 묶음 그림 사이의 짧은 이름표는 그림 설명으로 옮긴다', () {
+      final card = buildAnswerSolutionCardContent(
+        answer: '5', solutionKind: 'textbook',
+        solution: '개형은 다음과 같다.\n\n(ⅰ) \$a>0\$\n\n[그림]\n\n(ⅱ) \$a<0\$\n\n[그림]\n\n따라서 \$a<0\$이다.',
+        solutionFigures: const [
+          {'path': 'a.png', 'placement': 'below', 'row': 1},
+          {'path': 'b.png', 'placement': 'below', 'row': 1},
+        ],
+      );
+      final items = (card.meta['figure_layout'] as Map)['items'] as List;
+      expect(items[0]['caption'], '(ⅰ) \$a>0\$');
+      expect(items[1]['caption'], '(ⅱ) \$a<0\$');
+      expect(card.stem, contains('개형은 다음과 같다.'));
+      expect(card.stem, isNot(contains('(ⅱ)')));
+      expect(RegExp(r'\[그림\](?:\[문단\]|\s)*\[그림\]').hasMatch(card.stem), isTrue);
+    });
+    test('가로 묶음 그림 사이의 짧은 설명 줄은 각 그림 밑 설명으로 옮긴다', () {
+      final card = buildAnswerSolutionCardContent(
+        answer: '5', solutionKind: 'textbook',
+        solution: '(ⅱ) 경우\n\n[그림]\n\n\$\\lim h(t)=2\$이므로\n\n\$\\lim\\{h(t)-h(s)\\}=0\$\n\n[그림]\n\n\$\\lim h(t)=4\$이므로\n\n\$\\lim\\{h(t)-h(s)\\}=2\$\n\n따라서 조건을 만족시키는 실수 \$s\$의 값은 모두 구할 수 있고 그 합을 계산하면 된다.',
+        solutionFigures: const [
+          {'path': 'a.png', 'placement': 'below', 'row': 3},
+          {'path': 'b.png', 'placement': 'below', 'row': 3},
+        ],
+      );
+      final items = (card.meta['figure_layout'] as Map)['items'] as List;
+      expect(items[0]['caption'], '\$\\lim h(t)=2\$이므로 \$\\lim\\{h(t)-h(s)\\}=0\$');
+      expect(items[1]['caption'], '\$\\lim h(t)=4\$이므로 \$\\lim\\{h(t)-h(s)\\}=2\$');
+      expect(card.stem, contains('(ⅱ) 경우'));
+      expect(card.stem, contains('따라서 조건을'));
+      expect(RegExp(r'\[그림\](?:\[문단\]|\s)*\[그림\]').hasMatch(card.stem), isTrue);
+    });
+    test('가로 묶음 그림 사이에 긴 글이 있으면 그대로 둔다', () {
+      final card = buildAnswerSolutionCardContent(
+        answer: '5', solutionKind: 'textbook',
+        solution: '[그림]\n\n이때 함수의 그래프는 다음과 같이 여러 줄에 걸쳐 설명되는 긴 풀이 글이 이어지므로 이름표가 아니다.\n\n[그림]',
+        solutionFigures: const [
+          {'path': 'a.png', 'placement': 'below', 'row': 1},
+          {'path': 'b.png', 'placement': 'below', 'row': 1},
+        ],
+      );
+      final items = (card.meta['figure_layout'] as Map)['items'] as List;
+      expect(items[1]['caption'], isNull);
+      expect(card.stem, contains('이름표가 아니다.'));
+    });
     test('해설 [그림] 자리에 해설 그림을 넣고 남는 그림은 끝에 붙인다', () {
       final card = buildAnswerSolutionCardContent(
         answer: '3',
