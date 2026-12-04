@@ -17,10 +17,10 @@ class AdditionApplyPayload {
 }
 
 class AdditionTrainingPanel extends StatefulWidget {
-  const AdditionTrainingPanel({super.key, required this.onClose, required this.onApply, this.embedded = false});
+  const AdditionTrainingPanel({super.key, required this.onClose, this.onApply, this.embedded = false});
 
   final VoidCallback onClose;
-  final void Function(String title, String content, int count) onApply;
+  final void Function(String title, String content, int count)? onApply;
   final bool embedded;
 
   @override
@@ -474,19 +474,21 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
                 style: const TextStyle(color: kDlgText, fontSize: 14, fontWeight: FontWeight.w600),
               ),
             ),
-          const SizedBox(height: 8),
-          _pill(
-            '초안에 넣기',
-            filled: true,
-            key: const Key('addition-apply'),
-            onTap: _preview!.items.isEmpty || _preview!.short
-                ? null
-                : () {
-                    final payload = takeApplyPayload();
-                    if (payload == null) return;
-                    widget.onApply(payload.title, payload.content, payload.count);
-                  },
-          ),
+          if (widget.onApply != null) ...[
+            const SizedBox(height: 8),
+            _pill(
+              '초안에 넣기',
+              filled: true,
+              key: const Key('addition-apply'),
+              onTap: _preview!.items.isEmpty || _preview!.short
+                  ? null
+                  : () {
+                      final payload = takeApplyPayload();
+                      if (payload == null) return;
+                      widget.onApply!(payload.title, payload.content, payload.count);
+                    },
+            ),
+          ],
         ],
       ],
     );

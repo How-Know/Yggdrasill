@@ -2142,20 +2142,25 @@ class LearningProblemBankService {
     final safeOffset = offset < 0 ? 0 : offset;
     final safePresetKind = normalizePresetKind(presetKind);
     if (hasGateway) {
-      final json = await _gatewayGet(
-        '/pb/export-presets',
-        query: <String, String>{
-          'academyId': academyId,
-          'limit': '$safeLimit',
-          'offset': '$safeOffset',
-          'presetKind': safePresetKind,
-        },
-      );
-      return _listOrEmpty(json['presets'])
-          .map((e) =>
-              LearningProblemDocumentExportPreset.fromMap(_mapOrEmpty(e)))
-          .where((e) => e.id.isNotEmpty)
-          .toList(growable: false);
+      try {
+        final json = await _gatewayGet(
+          '/pb/export-presets',
+          query: <String, String>{
+            'academyId': academyId,
+            'limit': '$safeLimit',
+            'offset': '$safeOffset',
+            'presetKind': safePresetKind,
+          },
+        );
+        return _listOrEmpty(json['presets'])
+            .map((e) =>
+                LearningProblemDocumentExportPreset.fromMap(_mapOrEmpty(e)))
+            .where((e) => e.id.isNotEmpty)
+            .toList(growable: false);
+      } on http.ClientException {
+        // 연산 과제는 로컬 게이트웨이 없이도 학원 계정으로 저장하고 조회한다.
+        if (safePresetKind != 'assignment') rethrow;
+      }
     }
 
     dynamic rows;

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import 'package:ygg_arithmetic/ygg_arithmetic.dart' show AdditionAssessmentSettings;
 import '../models/homework_learning_track.dart';
 import '../models/student_flow.dart';
 import 'data_manager.dart';
@@ -2667,7 +2668,10 @@ class HomeworkStore {
       if (parts.isNotEmpty) {
         return HomeworkRecentTemplate(
           templateId: 'pb-preset:${preset.id}',
-          isGroup: parts.length > 1,
+          // 학생앱은 연산 응시를 과제 그룹 단위로 시작한다.
+          isGroup: parts.length > 1 ||
+              (parts.first.type == '앱' &&
+                  AdditionAssessmentSettings.tryRead(parts.first.content) != null),
           sourceStudentId: '',
           sourceGroupId: null,
           title: title,

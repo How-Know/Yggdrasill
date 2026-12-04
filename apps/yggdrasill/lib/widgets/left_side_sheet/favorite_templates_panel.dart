@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/student_flow.dart';
 import '../../screens/class_content/homework_created_date.dart';
+import '../../screens/learning/arithmetic_library_dialog.dart';
 import '../../screens/learning/models/problem_bank_export_models.dart';
 import '../../screens/learning/widgets/problem_bank_export_server_preview_dialog.dart';
 import '../../services/data_manager.dart';
@@ -36,6 +37,7 @@ class FavoriteTemplatesPanel extends StatefulWidget {
 
 class _FavoriteTemplatesPanelState extends State<FavoriteTemplatesPanel> {
   bool _loading = false;
+  bool _refreshPending = false;
   String _bookFilter = '';
   String _gradeFilter = '';
   _TemplateLibraryMode _mode = _TemplateLibraryMode.assignments;
@@ -72,7 +74,10 @@ class _FavoriteTemplatesPanelState extends State<FavoriteTemplatesPanel> {
   }
 
   Future<void> _refreshTemplates() async {
-    if (_loading) return;
+    if (_loading) {
+      _refreshPending = true;
+      return;
+    }
     if (mounted) {
       setState(() => _loading = true);
     }
@@ -117,7 +122,7 @@ class _FavoriteTemplatesPanelState extends State<FavoriteTemplatesPanel> {
       final missingBookIds = requiredBookIds
           .where((id) => !bookNameById.containsKey(id))
           .toList(growable: false);
-      if (bookNameById.isEmpty || missingBookIds.isNotEmpty) {
+      if (missingBookIds.isNotEmpty) {
         final rows = await DataManager.instance.loadTextbooksWithMetadata();
         final merged = <String, String>{...bookNameById};
         for (final row in rows) {
@@ -152,8 +157,23 @@ class _FavoriteTemplatesPanelState extends State<FavoriteTemplatesPanel> {
     } finally {
       if (mounted) {
         setState(() => _loading = false);
+        if (_refreshPending) {
+          _refreshPending = false;
+          unawaited(_refreshTemplates());
+        }
       }
     }
+  }
+
+  Future<void> _createArithmeticAssignment() async {
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const ArithmeticLibraryDialog(),
+    );
+    if (saved != true || !mounted) return;
+    setState(() => _bookFilter = '');
+    showAppSnackBar(context, '미리 만든 과제에 저장했습니다.');
   }
 
   String _bookName(String bookId) {
@@ -431,17 +451,7 @@ class _FavoriteTemplatesPanelState extends State<FavoriteTemplatesPanel> {
       }
     });
     if (mode == _TemplateLibraryMode.favorites && !_favoritesLoaded) {
-      if (_loading) {
-        Timer(const Duration(milliseconds: 250), () {
-          if (mounted &&
-              _mode == _TemplateLibraryMode.favorites &&
-              !_favoritesLoaded) {
-            unawaited(_refreshTemplates());
-          }
-        });
-      } else {
-        unawaited(_refreshTemplates());
-      }
+      unawaited(_refreshTemplates());
     }
   }
 
@@ -1995,6 +2005,26 @@ class _FavoriteTemplatesPanelState extends State<FavoriteTemplatesPanel> {
               ),
             ],
           ),
+          if (isAssignmentMode && !_assignmentOrderMode)
+            Padding(
+              padding: EdgeInsets.only(bottom: 10 * sheetScale),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _createArithmeticAssignment,
+                  icon: Icon(Icons.add_rounded, size: 18 * sheetScale),
+                  label: const Text('연산 과제 만들기'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: kDlgText,
+                    backgroundColor: kDlgPanelBg,
+                    side: const BorderSide(color: kDlgBorder),
+                    alignment: Alignment.centerLeft,
+                    textStyle: TextStyle(fontSize: 14 * sheetScale, fontWeight: FontWeight.w700),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ),
+            ),
           SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
