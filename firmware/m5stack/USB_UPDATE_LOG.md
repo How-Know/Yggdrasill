@@ -45,3 +45,17 @@
 | Device | Env | Port | Result | Notes |
 | --- | --- | --- | --- | --- |
 | 1 | `m5-usb-16mb` | COM4 | Uploaded | 18:10 v1.2.0.0 -> v1.2.0.0. Boot confirmed as `m5-device-001`, server connected. |
+| 7 | `m5-usb-16mb` | COM6 | Uploaded | 18:13 v1.1.4.3 -> v1.2.0.0. Boot confirmed as `m5-device-007`, server connected. |
+| 3 | `m5-usb-16mb` | COM7 | Uploaded | 18:16 v1.1.4.3 -> v1.2.0.0. Boot confirmed as `m5-device-003`, server connected. |
+| 15 | `m5-usb-16mb` | COM8 | Uploaded | 18:19 v1.1.4.3 -> v1.2.0.0. Boot confirmed as `m5-device-015`, server connected. |
+| 13 | `m5-usb-16mb` | COM9 | Uploaded | 19:00 v1.1.4.3 -> v1.2.0.0. Boot confirmed as `m5-device-013`, server connected. |
+| 12 | `m5-usb-16mb` | COM10 | Uploaded | 19:03 v1.1.4.3 -> v1.2.0.0. Boot confirmed as `m5-device-012`, server connected. |
+| 11 | `m5-usb-16mb` | COM11 | Uploaded | 19:08 v1.1.4.3 -> v1.2.0.0. Boot confirmed as `m5-device-011`, server connected. |
+| 8 | `m5-usb-16mb` | COM12 | Uploaded | 19:13 v1.1.4.3 -> v1.2.0.0. Boot confirmed as `m5-device-008`, server connected. |
+| 2 | `m5-usb-16mb` | COM13 | Uploaded | 19:42 v1.1.4.3 -> v1.2.0.0. Boot confirmed as `m5-device-002`, server connected. |
+| 4 | `m5-usb-16mb` | COM14 | Uploaded | 21:03 v1.1.4.3 -> v1.2.0.0. Boot confirmed as `m5-device-004`, server connected. |
+| 14 | `m5-usb-16mb` | COM15 | Uploaded | 21:22 v1.1.4.3 -> v1.2.0.0. Boot confirmed as `m5-device-014`, server connected. |
+| 9 | `m5-usb-16mb` | COM16 | Uploaded | 21:30 v1.1.4.3 -> v1.2.0.0. Boot confirmed as `m5-device-009`, server connected. |
+| 10 | `m5-usb-16mb` | COM17 | Uploaded | 21:33 v1.1.4.3 -> v1.2.0.0. Boot confirmed as `m5-device-010`, server connected. |
+| 6 | `m5-usb-16mb` | COM18 | Uploaded | 21:39 v1.1.4.3 -> v1.2.0.0. Boot confirmed as `m5-device-006`, server connected. |
+| 5 | `m5-usb-16mb` | COM19 | Uploaded | 21:44 v1.1.4.3 -> v1.2.0.0. Boot confirmed as `m5-device-005`, server connected. |
