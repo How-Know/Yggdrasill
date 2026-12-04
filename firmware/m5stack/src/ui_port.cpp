@@ -246,8 +246,7 @@ static int s_today_sec_per_problem = -1;
 static int s_today_accuracy_percent = -1;
 static int s_today_avg_fix_x10 = -1;
 static lv_obj_t* s_welcome_today = nullptr;      // 왼쪽: 한 문제당 시간
-static lv_obj_t* s_welcome_accuracy = nullptr;   // 오른쪽 첫 줄: 정답률
-static lv_obj_t* s_welcome_fix = nullptr;        // 오른쪽 둘째 줄: 수정 횟수
+static lv_obj_t* s_welcome_accuracy = nullptr;   // 오른쪽 둘째 줄: 정답률
 static lv_obj_t* s_welcome_next = nullptr;
 static lv_obj_t* s_depart_btn = nullptr;
 static lv_obj_t* s_depart_lbl = nullptr;
@@ -3589,7 +3588,7 @@ static void refresh_welcome_stats(void) {
     lv_obj_set_style_text_color(s_welcome_counts, lv_color_hex(count_color), 0);
   }
   // 오늘 등원 후 풀이 지표. 계획이 없어도 채점 기록만 있으면 보인다.
-  // 왼쪽 둘째 줄에 한 문제당 시간, 오른쪽 끝에 정답률(첫 줄)과 수정 횟수(둘째 줄)를 세로로 맞춘다.
+  // 둘째 줄 왼쪽에 한 문제당 시간, 오른쪽 끝에 정답률. (수정 횟수는 서버가 보내지만 화면에는 안 쓴다.)
   if (s_welcome_today && lv_obj_is_valid(s_welcome_today)) {
     char buf[64];
     const int sec = s_today_sec_per_problem;
@@ -3606,13 +3605,6 @@ static void refresh_welcome_stats(void) {
     else snprintf(buf, sizeof(buf), u8"정답률 %d%%", s_today_accuracy_percent > 100 ? 100 : s_today_accuracy_percent);
     lv_label_set_text(s_welcome_accuracy, buf);
     lv_obj_set_style_text_color(s_welcome_accuracy, lv_color_hex(pal.text_sub), 0);
-  }
-  if (s_welcome_fix && lv_obj_is_valid(s_welcome_fix)) {
-    char buf[32];
-    if (s_today_avg_fix_x10 < 0) snprintf(buf, sizeof(buf), u8"수정 -");
-    else snprintf(buf, sizeof(buf), u8"수정 %d.%d회", s_today_avg_fix_x10 / 10, s_today_avg_fix_x10 % 10);
-    lv_label_set_text(s_welcome_fix, buf);
-    lv_obj_set_style_text_color(s_welcome_fix, lv_color_hex(pal.text_sub), 0);
   }
   if (s_welcome_plan && lv_obj_is_valid(s_welcome_plan)) {
     char buf[40];
@@ -3920,7 +3912,7 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     };
     // 프로필 그림(y 50~98) 오른쪽에 인사말과 도착·하원 한 줄을 두 줄로 쌓아 그림 높이에 맞춘다.
     // 하원 쪽을 누르면 시간 선택 창이 뜬다. 그 아래는 전부 오늘 목표 카드가 쓴다.
-    make_platter(s_welcome_page, 108, 116);   // 오늘 목표 + 진행
+    make_platter(s_welcome_page, 116, 108);   // 오늘 목표 + 진행 (도착 줄과 18px 띄움)
 
     s_welcome_avatar = lv_obj_create(s_welcome_page);
     lv_obj_set_size(s_welcome_avatar, kAvatarSide, kAvatarSide);
@@ -4003,10 +3995,10 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     }, LV_EVENT_CLICKED, NULL);
 
     s_welcome_counts = lv_label_create(s_welcome_page);
-    lv_obj_set_width(s_welcome_counts, 180);
+    lv_obj_set_width(s_welcome_counts, 272);
     lv_obj_set_style_text_font(s_welcome_counts, &kakao_kr_16, 0);
     lv_obj_set_style_text_color(s_welcome_counts, lv_color_hex(0x33A373), 0);
-    lv_obj_align(s_welcome_counts, LV_ALIGN_TOP_LEFT, 24 + s_welcome_dx, 120 + s_welcome_dy);
+    lv_obj_align(s_welcome_counts, LV_ALIGN_TOP_LEFT, 24 + s_welcome_dx, 128 + s_welcome_dy);
 
     // 오른쪽 열(정답률·수정): 아래 "남은 시간"과 같은 오른쪽 끝(화면 296)에 맞춘다.
     auto make_right_stat = [&](lv_coord_t y) -> lv_obj_t* {
@@ -4017,15 +4009,14 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
       lv_obj_align(l, LV_ALIGN_TOP_RIGHT, -24 - s_welcome_dx, y + s_welcome_dy);
       return l;
     };
-    s_welcome_accuracy = make_right_stat(120);
-    s_welcome_fix = make_right_stat(146);
+    s_welcome_accuracy = make_right_stat(150);
 
     s_welcome_today = lv_label_create(s_welcome_page);
     lv_obj_set_width(s_welcome_today, 190);
     lv_label_set_long_mode(s_welcome_today, LV_LABEL_LONG_CLIP);
     lv_obj_set_style_text_font(s_welcome_today, &kakao_kr_16, 0);
     lv_obj_set_style_text_color(s_welcome_today, lv_color_hex(pal.text_sub), 0);
-    lv_obj_align(s_welcome_today, LV_ALIGN_TOP_LEFT, 24 + s_welcome_dx, 146 + s_welcome_dy);
+    lv_obj_align(s_welcome_today, LV_ALIGN_TOP_LEFT, 24 + s_welcome_dx, 150 + s_welcome_dy);
 
     s_welcome_plan = lv_label_create(s_welcome_page);
     lv_obj_set_style_text_font(s_welcome_plan, &kakao_kr_16, 0);
@@ -4041,7 +4032,7 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
 
     s_welcome_bar = lv_bar_create(s_welcome_page);
     lv_obj_set_size(s_welcome_bar, 272, 8);
-    lv_obj_align(s_welcome_bar, LV_ALIGN_TOP_LEFT, 24 + s_welcome_dx, 202 + s_welcome_dy);
+    lv_obj_align(s_welcome_bar, LV_ALIGN_TOP_LEFT, 24 + s_welcome_dx, 200 + s_welcome_dy);
     lv_obj_set_style_radius(s_welcome_bar, LV_RADIUS_CIRCLE, 0);
     // 기본 테마는 막대 바탕을 20% 농도로만 칠해 어두운 카드 위에서 거의 안 보인다.
     // 바탕은 불투명한 회색, 채움은 본문 보조색(덜 튀는 회색)으로 둔다.
@@ -7641,7 +7632,7 @@ static void show_homework_detail_page(int group_idx) {
   lv_obj_set_style_pad_hor(detail_badge, 10, 0);
   lv_obj_set_style_pad_ver(detail_badge, 0, 0);
   lv_obj_clear_flag(detail_badge, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_align(detail_badge, LV_ALIGN_LEFT_MID, kBackBtnX + 36 + 8, 0);
+  lv_obj_align(detail_badge, LV_ALIGN_LEFT_MID, 12, 0);
   s_detail_status_badge = detail_badge;
   s_detail_status_lbl = lv_label_create(detail_badge);
   lv_obj_set_style_text_font(s_detail_status_lbl, &kakao_kr_16, 0);
@@ -7672,10 +7663,15 @@ static void show_homework_detail_page(int group_idx) {
   lv_obj_clear_flag(header, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_clear_flag(header, LV_OBJ_FLAG_CLICKABLE);
 
-  // 뒤로가기는 다른 화면과 같은 자리(상단 줄 안 왼쪽)에 둔다.
-  lv_obj_t* back_btn = lv_btn_create(detail_bar);
+  // 이 화면만 뒤로가기를 바탕 없는 꺾쇠로 쓰고, 공부중 배지 바로 아래(교재명 줄 왼쪽)에 둔다.
+  // 누르는 동안에만 회색 원이 보인다. 꺾쇠 왼쪽 끝이 배지 왼쪽 끝(x 12)과 거의 맞는다.
+  lv_obj_t* back_btn = lv_btn_create(s_hw_detail_screen);
   style_back_button(back_btn);
-  place_back_button(back_btn);
+  lv_obj_set_style_bg_opa(back_btn, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_bg_color(back_btn, lv_color_hex(ui_pal().surface_field), LV_STATE_PRESSED);
+  lv_obj_set_style_bg_opa(back_btn, LV_OPA_COVER, LV_STATE_PRESSED);
+  lv_obj_add_flag(back_btn, LV_OBJ_FLAG_FLOATING);
+  lv_obj_set_pos(back_btn, 0, kPageHeaderH);
   lv_obj_add_event_cb(back_btn, [](lv_event_t* e){
     (void)e;
     if (s_detail_group_idx >= 0 && s_detail_group_idx < s_group_cnt) {
@@ -7693,21 +7689,25 @@ static void show_homework_detail_page(int group_idx) {
   lv_obj_set_style_text_font(row1, &kakao_kr_24, 0);
   lv_obj_set_style_text_color(row1, lv_color_hex(ui_pal().text), 0);
   lv_obj_set_style_text_align(row1, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_width(row1, 300);
+  lv_obj_set_width(row1, 240);
   lv_label_set_long_mode(row1, LV_LABEL_LONG_DOT);
   lv_label_set_text(row1, hw_should_treat_as_test(g) ? u8"테스트" : g.book_name);
-  lv_obj_set_style_pad_top(row1, 4, 0);
+  lv_obj_set_style_pad_top(row1, 10, 0);
   // 뒤로가기(y=40, 36px) 중심과 교재명 중심을 맞춘다. 레이아웃은 그대로라
   // 시간·버튼 Y는 변하지 않고, 아래 두 줄만 같은 만큼 내려간다.
-  const lv_coord_t title_drop = 6;
+  const lv_coord_t title_drop = 10;
   lv_obj_set_style_translate_y(row1, 0, 0);
+  // 뒤로가기 꺾쇠(36px 상자의 가운데)를 교재명 글자 줄의 가운데 높이에 맞춘다.
+  lv_obj_update_layout(s_hw_detail_screen);
+  lv_obj_set_pos(back_btn, 0,
+                 lv_obj_get_y(row1) + 10 + lv_font_get_line_height(&kakao_kr_24) / 2 - 18);
 
   // -- 2열: 그룹 과제명 (가운데) --
   lv_obj_t* row2 = lv_label_create(s_hw_detail_screen);
   lv_obj_set_style_text_font(row2, &kakao_kr_16, 0);
   lv_obj_set_style_text_color(row2, lv_color_hex(ui_pal().text_sub), 0);
   lv_obj_set_style_text_align(row2, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_width(row2, 300);
+  lv_obj_set_width(row2, 312);
   lv_label_set_long_mode(row2, LV_LABEL_LONG_DOT);
   lv_label_set_text(row2, g.group_title);
   lv_obj_set_style_pad_top(row2, 4, 0);
@@ -7751,8 +7751,10 @@ static void show_homework_detail_page(int group_idx) {
   // Total is pulled an additional 5px to the right (negative inset so it
   // extends past the right edge in absolute terms, which keeps the
   // rendered digits flush with the screen's right margin).
-  const lv_coord_t side_margin_left = 19;   // was 15; +4 nudge session right
-  const lv_coord_t side_margin_right = -5;  // total block right-edge inset
+  // 보이는 숫자(블록 100 중 앞 78px)의 양 끝이 화면 가장자리에서 24px씩 떨어지게 한다.
+  // 아래 캡슐 버튼(바깥 끝 18px)의 둥근 끝보다 조금 안쪽이라 눈으로 볼 때 같은 선에 놓인다.
+  const lv_coord_t side_margin_left = 24;
+  const lv_coord_t side_margin_right = 2;   // 오른쪽 블록: 320 - 2 - 100 = 218, 숫자 끝 296
   lv_obj_t* time_row = lv_obj_create(s_hw_detail_screen);
   lv_obj_set_size(time_row, ui_col_w(), time_row_h);
   lv_obj_set_style_bg_opa(time_row, LV_OPA_TRANSP, 0);
@@ -7763,6 +7765,8 @@ static void show_homework_detail_page(int group_idx) {
   lv_obj_set_style_pad_all(time_row, 0, 0);
   lv_obj_clear_flag(time_row, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_add_flag(time_row, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+  // 아래 버튼을 화면 밑으로 내린 만큼 시간 줄도 같이 내린다(보이는 위치만).
+  lv_obj_set_style_translate_y(time_row, 12, 0);
 
   auto clear_container_visuals = [](lv_obj_t* c) {
     lv_obj_set_style_bg_opa(c, LV_OPA_TRANSP, 0);
@@ -7852,13 +7856,15 @@ static void show_homework_detail_page(int group_idx) {
   // pad_top is 1 (was 6) so the buttons stay at the same absolute Y after
   // we grew time_row by 5px above. Net flex offset for buttons: unchanged.
   lv_obj_t* btn_row = lv_obj_create(s_hw_detail_screen);
-  lv_obj_set_size(btn_row, 300, 88);
+  lv_obj_set_size(btn_row, 300, 56);
   lv_obj_set_style_bg_opa(btn_row, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(btn_row, 0, 0);
   lv_obj_set_style_pad_all(btn_row, 0, 0);
   lv_obj_clear_flag(btn_row, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_add_flag(btn_row, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
-  lv_obj_set_style_pad_top(btn_row, 1, 0);
+  // 위 내용 줄 수와 상관없이 화면 맨 아래(여백 8)에 고정한다.
+  lv_obj_add_flag(btn_row, LV_OBJ_FLAG_FLOATING);
+  lv_obj_align(btn_row, LV_ALIGN_BOTTOM_MID, 0, -8);
 
   auto make_circle_btn = [&](lv_obj_t* parent, const lv_img_dsc_t* icon_src, uint16_t icon_zoom, uint32_t icon_color, lv_coord_t x, lv_coord_t y, uint32_t bg_color, lv_coord_t size) -> lv_obj_t* {
     lv_obj_t* btn = lv_btn_create(parent);
@@ -7886,7 +7892,7 @@ static void show_homework_detail_page(int group_idx) {
   // 회색 캡슐 + "목록" 글자. 오른쪽 "제출"(x 208~292)과 좌우 대칭(x 8~92).
   lv_obj_t* list_btn = lv_btn_create(btn_row);
   lv_obj_set_size(list_btn, 84, 48);
-  lv_obj_set_pos(list_btn, 8, 19);
+  lv_obj_set_pos(list_btn, 8, 8);
   lv_obj_set_style_radius(list_btn, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_bg_color(list_btn, lv_color_hex(ui_pal().surface_field), LV_STATE_DEFAULT);
   lv_obj_set_style_bg_color(list_btn, lv_color_hex(ui_pal().border), LV_STATE_PRESSED);
@@ -7921,7 +7927,7 @@ static void show_homework_detail_page(int group_idx) {
   // 재생/멈춤 버튼
   lv_obj_t* play_btn = lv_btn_create(btn_row);
   lv_obj_set_size(play_btn, 84, 48);
-  lv_obj_set_pos(play_btn, 108, 19);
+  lv_obj_set_pos(play_btn, 108, 8);
   lv_obj_set_style_radius(play_btn, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_bg_opa(play_btn, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(play_btn, 0, 0);
@@ -7999,7 +8005,7 @@ static void show_homework_detail_page(int group_idx) {
   // 초록 캡슐 + "제출" 글자. 재생 버튼(세로 중심 43)과 같은 높이에 둔다.
   lv_obj_t* done_btn = lv_btn_create(btn_row);
   lv_obj_set_size(done_btn, 84, 48);
-  lv_obj_set_pos(done_btn, 208, 19);
+  lv_obj_set_pos(done_btn, 208, 8);
   lv_obj_set_style_radius(done_btn, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_bg_color(done_btn, lv_color_hex(ui_pal().accent), LV_STATE_DEFAULT);
   lv_obj_set_style_bg_color(done_btn, lv_color_darken(lv_color_hex(ui_pal().accent), LV_OPA_20), LV_STATE_PRESSED);
