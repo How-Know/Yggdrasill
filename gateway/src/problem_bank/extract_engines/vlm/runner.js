@@ -35,6 +35,7 @@ import {
   textbookOnlyNumbersFromJob,
 } from '../../textbook_only_numbers.js';
 import { readExamLayout } from '../../school_exam/layout.js';
+import { unlockPdfBuffer } from '../../pdf_unlock.js';
 
 const execFileAsync = promisify(execFileCb);
 
@@ -2245,14 +2246,18 @@ export async function runVlmExtraction({
     throw new Error('vlm_pdf_path_empty');
   }
 
-  const originalPdfBuffer = await downloadSourcePdf({
-    supa,
-    bucket: pdfBucket,
-    objectPath: pdfPath,
-    sha256: doc.source_pdf_sha256,
-    sizeBytes: doc.source_pdf_size_bytes,
-    log,
-  });
+  // 편집 제한만 걸린 PDF 는 쪽을 잘라 낼 수 없어, 추출에는 풀어 낸 사본을 쓴다(원본 파일은 그대로).
+  const originalPdfBuffer = await unlockPdfBuffer(
+    await downloadSourcePdf({
+      supa,
+      bucket: pdfBucket,
+      objectPath: pdfPath,
+      sha256: doc.source_pdf_sha256,
+      sizeBytes: doc.source_pdf_size_bytes,
+      log,
+    }),
+    { log },
+  );
   if (!originalPdfBuffer.length) {
     throw new Error('vlm_pdf_buffer_empty');
   }

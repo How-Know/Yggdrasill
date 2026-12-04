@@ -281,6 +281,21 @@ export function assignSolutionSections({ grade, paperElective = '', pages }) {
     if (ELECTIVES.includes(labelSection)) return labelSection;
     return currentElective || (ELECTIVES.includes(paperElective) ? paperElective : '');
   };
+  // 한 부에 세 과목 해설이 차례로(확통→미적분→기하) 실린 해설지에서 AI 가 과목 머리를 잘못 읽어도
+  // 번호 흐름으로 바로잡는다(2022 고3 3월: 미적분 해설이 기하로 붙었다).
+  const hasBlocksOf = (section) => [...solutions.keys()].some((key) => key.startsWith(`${section}|`));
+  let lastElectiveNumber = 0;
+  const switchElective = (section) => {
+    let next = section;
+    const from = ELECTIVES.indexOf(currentElective);
+    const to = ELECTIVES.indexOf(section);
+    // 머리가 한 과목을 건너뛰었는데 그 과목 해설이 아직 하나도 없으면, 건너뛴 과목의 머리로 본다.
+    if (from >= 0 && to > from + 1 && !hasBlocksOf(ELECTIVES[from + 1])) next = ELECTIVES[from + 1];
+    if (next !== currentElective) lastElectiveNumber = 0;
+    currentElective = next;
+  };
+  const farApart = (a, b) =>
+    !a || !b || Math.abs((a[0] ?? 0) - (b[0] ?? 0)) > 30 || Math.abs((a[1] ?? 0) - (b[1] ?? 0)) > 30;
 
   for (const { page, result } of pages || []) {
     if (!result) continue;
@@ -303,7 +318,7 @@ export function assignSolutionSections({ grade, paperElective = '', pages }) {
     for (const event of events) {
       if (event.kind === 'header') {
         const section = sectionFromLabel(event.header.label);
-        if (ELECTIVES.includes(section)) currentElective = section;
+        if (ELECTIVES.includes(section)) switchElective(section);
         continue;
       }
       if (event.kind === 'table') {
@@ -312,7 +327,7 @@ export function assignSolutionSections({ grade, paperElective = '', pages }) {
         // 1쪽 빠른 정답 모아보기(확통·미적·기하 3상자)가 뒤쪽 해설 구간을 오염시키지 않게 한다.
         const hasElectiveBlocksOnPage = (result.blocks || []).some((b) => b.number > GRADE3_COMMON_LAST);
         if (hasElectiveBlocksOnPage && ELECTIVES.includes(labelSection)) {
-          currentElective = labelSection;
+          switchElective(labelSection);
         }
         for (const entry of event.table.entries) {
           const section = resolve(entry.number, labelSection);
@@ -331,9 +346,27 @@ export function assignSolutionSections({ grade, paperElective = '', pages }) {
         continue;
       }
       const { block } = event;
-      const section = resolve(block.number, '');
+      let section = resolve(block.number, '');
       if (!section) continue;
-      const key = keyOf(section, block.number);
+      let key = keyOf(section, block.number);
+      if (ELECTIVES.includes(section)) {
+        // 같은 과목에서 이미 받은 번호가, 더 뒤 번호까지 지난 다음 다른 자리에서 다시 나오면
+        // 다음 과목 해설이 시작된 것이다(머리를 못 읽었거나 엉뚱한 자리에 읽은 경우).
+        const prev = solutions.get(key);
+        const nextSection = ELECTIVES[ELECTIVES.indexOf(section) + 1];
+        if (
+          prev &&
+          nextSection &&
+          lastElectiveNumber >= block.number &&
+          (prev.page !== page || farApart(prev.numberRegion, block.numberRegion)) &&
+          !solutions.has(keyOf(nextSection, block.number))
+        ) {
+          currentElective = nextSection;
+          section = nextSection;
+          key = keyOf(section, block.number);
+        }
+        lastElectiveNumber = block.number;
+      }
       if (solutions.has(key)) continue;
       solutions.set(key, {
         section,
@@ -394,6 +427,53 @@ export function assignProblemSetHeaders({ grade, paperElective, pages, takeCommo
 /// 해설 PDF 텍스트에서 선택과목 해설이 시작하는 쪽을 찾는다(1부터).
 /// 평가원의 `■ [선택: 미적분]`, 교육청의 `[미적분]`, `확률과 통계 해설` 등을 모두 찾는다.
 /// 텍스트 층이 없거나 못 찾으면 null.
+/// 글자 층에 '[기하]' 같은 선택과목 머리가 있는 쪽은 그 과목의 23번 블록 바로 위에 머리표를 보장한다.
+/// AI 가 머리를 엉뚱한 단에 찍었거나 빠뜨렸어도 23번 바로 위에서 구간이 바뀌게 한다.
+///
+/// 한 쪽에 머리가 둘 이상이면(앞 과목 해설이 끝나고 다음 과목이 같은 쪽에서 시작) 읽는 차례로
+/// k 번째 머리를 k 번째 "번호가 다시 시작하는 블록"에 붙인다. 예전에는 모든 머리를 첫 23번 위에 놓아
+/// 앞 과목 해설이 통째로 뒤 과목으로 붙었다(2022 고3 3월: 미적분 해설이 기하로).
+export function ensureElectiveHeadersFromText(pageEntry, pageText) {
+  const result = pageEntry?.result;
+  if (!result) return [];
+  const labeled = ELECTIVES.filter((el) => electiveStartPageFromText([pageText || ''], el) === 1);
+  if (labeled.length === 0) return [];
+  const electiveBlocks = (result.blocks || []).filter((b) => b.number > GRADE3_COMMON_LAST && b.numberRegion);
+  const colOf = assignColumnsForEvents(electiveBlocks.map((b) => ({ region: b.numberRegion })));
+  const ordered = [...electiveBlocks].sort((a, b) => {
+    const col = colOf(a.numberRegion) - colOf(b.numberRegion);
+    if (col !== 0) return col;
+    return a.numberRegion[0] - b.numberRegion[0];
+  });
+  // 과목이 시작하는 블록: 23번, 또는 번호가 앞 블록보다 작아지는 블록.
+  const starts = ordered.filter((b, i) => b.number === 23 || (i > 0 && b.number < ordered[i - 1].number));
+  // 23번이 없는 쪽(앞 쪽에서 넘어온 해설만 있는 쪽 등)은 예전처럼 22 뒤 가장 작은 번호를 쓴다.
+  if (starts.length === 0 && labeled.length === 1 && ordered.length > 0) {
+    starts.push([...ordered].sort((a, b) => a.number - b.number)[0]);
+  }
+  const added = [];
+  labeled.forEach((el, i) => {
+    // 머리가 하나뿐이면 예전처럼 첫 시작 블록에 붙인다(마지막 과목인 기하만 마지막 시작 블록).
+    const target =
+      labeled.length === 1
+        ? el === ELECTIVES[ELECTIVES.length - 1]
+          ? starts[starts.length - 1]
+          : starts[0]
+        : starts[i];
+    if (!target) return;
+    const region = [
+      Math.max(0, target.numberRegion[0] - 10),
+      target.numberRegion[1],
+      target.numberRegion[0],
+      target.numberRegion[3],
+    ];
+    result.headers = (result.headers || []).filter((h) => sectionFromLabel(h.label) !== el);
+    result.headers.push({ label: SECTION_LABELS[el], region });
+    added.push({ elective: el, region });
+  });
+  return added;
+}
+
 export function electiveStartPageFromText(pageTexts, elective) {
   // 가형·나형 해설지는 1쪽부터 그 유형의 해설이다.
   if (!ELECTIVES.includes(elective)) return null;

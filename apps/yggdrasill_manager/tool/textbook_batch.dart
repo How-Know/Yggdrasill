@@ -909,6 +909,89 @@ class _Batch {
     }
     // card: 서비스 경로(검수 화면과 같은 미리보기)로 찍은 문항 카드를 PNG 로 남긴다(쓰기 없음).
     // figscale|배율: 본문 아래 문항 그림의 폭을 배율만큼 고쳐 사장님 수정으로 반영 대기에 넣는다(원본보다 작거나 클 때).
+    // commonstem|공통 발문: 세트 문항의 공통 발문(세트 머리 글)을 사장님 수정으로 반영 대기에 넣는다.
+    // 공통 발문에 [그림] 이 있으면 문항의 그림 배치를 공통 발문 그림 배치로도 넣는다(AI 가 머리 글을 덜 옮긴 세트).
+    if (parts.length == 2 && parts.first.trim() == 'commonstem') {
+      final text = parts[1].trim();
+      if (crops.length != 1 || text.isEmpty) fail('BATCH_VALUE=commonstem|공통 발문 입니다.');
+      final service = MockExamReviewService(
+        client: db,
+        problemBank: pb,
+        workflows: workflows,
+        runner: TextbookWorkflowRunner.withClient(db),
+      );
+      for (final exam in await service.fetchExams(_academyId)) {
+        for (final s in exam.sections) {
+          final order = s.workflow?.workOrder;
+          if (order == null) continue;
+          for (final it in await review.fetchUnitItems(order.reviewScope)) {
+            if (!crops.contains(it.cropId)) continue;
+            final changed = await review.stageChanges(
+              cropId: it.cropId,
+              patch: {
+                'common_stem': text,
+                if (text.contains('[그림]')) 'common_figure_layout': Map<String, dynamic>.from(it.pbFigureLayout),
+              },
+              source: 'owner',
+              note: '사장님 수정: 세트 공통 발문',
+            );
+            print('${exam.title} ${s.label} ${it.problemNumber}번 공통 발문 넣음 · 바뀜 ${changed.join(', ')}');
+            out['mock_solfig_recrop'] = {'crop_id': it.cropId, 'commonstem': true, 'changed': changed};
+            return;
+          }
+        }
+      }
+      fail('문항을 찾지 못했습니다: ${crops.first}');
+    }
+    // figpos|그림 번호(1부터)|자리(below-stem·inline-right·inline-text 등)|정렬(left·center·right)[|폭 em, inline-text 는 높이 em]
+    // 문항 그림 하나의 자리·정렬(·폭)을 사장님 수정으로 반영 대기에 넣는다(글 옆으로 뜬 그림을 글 아래로 내릴 때).
+    if ((parts.length == 4 || parts.length == 5) && parts.first.trim() == 'figpos') {
+      final n = int.tryParse(parts[1].trim());
+      final w = parts.length == 5 ? double.tryParse(parts[4].trim()) : null;
+      if (crops.length != 1 || n == null || n < 1 || (parts.length == 5 && (w == null || w < 2 || w > 24))) {
+        fail('BATCH_VALUE=figpos|그림 번호(1부터)|자리|정렬[|폭 em(2~24)] 입니다.');
+      }
+      final service = MockExamReviewService(
+        client: db,
+        problemBank: pb,
+        workflows: workflows,
+        runner: TextbookWorkflowRunner.withClient(db),
+      );
+      for (final exam in await service.fetchExams(_academyId)) {
+        for (final s in exam.sections) {
+          final order = s.workflow?.workOrder;
+          if (order == null) continue;
+          for (final it in await review.fetchUnitItems(order.reviewScope)) {
+            if (!crops.contains(it.cropId)) continue;
+            final layout = Map<String, dynamic>.from(it.pbFigureLayout);
+            final items = [
+              for (final x in (layout['items'] is List ? layout['items'] as List : const []))
+                if (x is Map) Map<String, dynamic>.from(x),
+            ];
+            final target = [for (final x in items) if ('${x['assetKey']}' == 'idx:$n') x];
+            if (target.length != 1) fail('그림 $n 의 배치를 찾지 못했습니다.');
+            final before = '${target.first['position']}/${target.first['anchor']}/${target.first['widthEm']}';
+            target.first['position'] = parts[2].trim();
+            target.first['anchor'] = parts[3].trim();
+            // 글 줄 안 그림(inline-text)은 폭이 아니라 높이(em)로 크기를 정한다.
+            if (w != null) target.first[parts[2].trim() == 'inline-text' ? 'heightEm' : 'widthEm'] = w;
+            final changed = await review.stageChanges(
+              cropId: it.cropId,
+              patch: {
+                'figure_layout': {...layout, 'items': items},
+              },
+              source: 'owner',
+              note: '사장님 수정: 그림 자리',
+            );
+            print('${exam.title} ${s.label} ${it.problemNumber}번 그림 $n $before → '
+                '${target.first['position']}/${target.first['anchor']}/${target.first['widthEm']} · 바뀜 ${changed.join(', ')}');
+            out['mock_solfig_recrop'] = {'crop_id': it.cropId, 'figpos': n, 'changed': changed};
+            return;
+          }
+        }
+      }
+      fail('문항을 찾지 못했습니다: ${crops.first}');
+    }
     if (parts.length == 2 && parts.first.trim() == 'figscale') {
       final k = double.tryParse(parts[1].trim());
       if (crops.length != 1 || k == null || k <= 0.3 || k >= 3) fail('BATCH_VALUE=figscale|배율(0.3~3) 입니다.');
@@ -1259,6 +1342,9 @@ class _Batch {
       fail('문항을 찾지 못했습니다: ${crops.first}');
     }
     if (view || add) parts.removeAt(0);
+    // 다시 자르기만: 순번|영역|쪽 으로 쪽까지 바꿀 수 있다(해설 위치가 다른 쪽으로 바뀐 문항).
+    final pageOverride = !view && !add && parts.length == 3 ? int.tryParse(parts[2].trim()) : null;
+    if (pageOverride != null) parts.removeLast();
     final box = parts.length == 2 ? [for (final x in parts[1].split(',')) int.tryParse(x.trim())] : const <int?>[];
     final index = parts.isEmpty ? null : int.tryParse(parts[0].trim());
     if (crops.length != 1 || index == null || box.length != 4 || box.contains(null)) {
@@ -1350,7 +1436,7 @@ class _Batch {
             print([for (final a in assets) '${a['figure_index']}:${a['placement']}:${a['crop_region_1k']}'].join(' / '));
             out['mock_solfig_recrop'] = {'crop_id': it.cropId, 'added': region};
           } else {
-            await review.recropSolutionFigure(scope, it, index, region);
+            await review.recropSolutionFigure(scope, it, index, region, rawPageOverride: pageOverride);
             print('${exam.title} ${s.label} ${it.problemNumber}번 해설 그림 ${index + 1} 다시 자름 $region');
             out['mock_solfig_recrop'] = {'crop_id': it.cropId, 'index': index, 'region': region};
           }

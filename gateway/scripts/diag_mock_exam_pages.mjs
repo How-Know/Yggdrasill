@@ -75,7 +75,7 @@ for (const page of pages) {
     const out = normalizeSolutionPage(res.parsedJson);
     results.push({ page, result: out });
     for (const t of out.answerTables) {
-      console.log(`  [정답상자] "${t.label}" ${t.entries.map((e) => `${e.number}:${e.text}`).join(' ')}`);
+      console.log(`  [정답상자] "${t.label}" ${JSON.stringify(t.region)} ${t.entries.map((e) => `${e.number}:${e.text}`).join(' ')}`);
     }
     for (const h of out.headers) console.log(`  [머리] "${h.label}" ${JSON.stringify(h.region)}`);
     for (const b of out.blocks) console.log(`  [해설] ${b.number} num=${JSON.stringify(b.numberRegion)} body=${JSON.stringify(b.contentRegion)}`);

@@ -1158,6 +1158,9 @@ function normalizeMathSegment(mathContent, { resolveProtectedText } = {}) {
   // VLM/answer text may save Celsius as "\circC". TeX reads that as one
   // undefined command (\circC), so separate the unit letter before compile.
   out = out.replace(/℃/g, '^{\\circ}C');
+  // 각도는 ^{\circ} 로 쓴다. AI 가 가끔 엔진에 없는 \degree 로 옮기므로 같은 표기로 맞춘다.
+  out = out.replace(/\^\s*\{\s*\\degree\s*\}/g, '^{\\circ}');
+  out = out.replace(/\^?\s*\\degree(?![A-Za-z])/g, '^{\\circ}');
   out = out.replace(/\\circ(?=[CFKcfk]\b)/g, '\\circ ');
   out = out.replace(/\\pi(?=(?:cm|mm|m|km|g|kg)\b)/g, '\\pi ');
   out = out.replace(/[∅]/g, '\\YggEmptySet{}');

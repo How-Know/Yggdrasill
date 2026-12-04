@@ -28,6 +28,7 @@ import {
   assignSolutionSections,
   buildProblemPagePrompt,
   buildSolutionPagePrompt,
+  ensureElectiveHeadersFromText,
   electiveStartPageFromText,
   expectedNumbers,
   isLegacyType,
@@ -395,27 +396,7 @@ async function stageSolutions(exam, papers, { replaceVlm = false, only = null } 
       for (const pageEntry of read) {
         // 가형·나형 해설지에는 선택과목 구간이 없다.
         if (isLegacyType(paper.elective)) break;
-        const pageText = texts[pageEntry.page - 1] || '';
-        for (const el of ELECTIVES) {
-          if (electiveStartPageFromText([pageText], el) !== 1) continue;
-          const b23 = (pageEntry.result?.blocks || []).find((b) => b.number === 23);
-          const firstAfter22 =
-            b23 ||
-            (pageEntry.result?.blocks || [])
-              .filter((b) => b.number > 22)
-              .sort((a, b) => a.number - b.number)[0];
-          if (!firstAfter22?.numberRegion) continue;
-          const synthRegion = [
-            Math.max(0, firstAfter22.numberRegion[0] - 10),
-            firstAfter22.numberRegion[1],
-            firstAfter22.numberRegion[0],
-            firstAfter22.numberRegion[3],
-          ];
-          pageEntry.result.headers = (pageEntry.result.headers || []).filter(
-            (h) => sectionFromLabel(h.label) !== el,
-          );
-          pageEntry.result.headers.push({ label: SECTION_LABELS[el], region: synthRegion });
-        }
+        ensureElectiveHeadersFromText(pageEntry, texts[pageEntry.page - 1] || '');
       }
       // AI 가 빠뜨린 해설 시작점(한 단을 통째로 건너뛰는 일이 있다)을 채운다:
       // 글자 층의 "12. [출제의도]" → 그래도 없으면 그 쪽만 한 번 더 읽는다(solution_anchor.js).

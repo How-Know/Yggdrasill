@@ -4114,11 +4114,13 @@ class TextbookProblemReviewService {
     TextbookReviewUnitScope scope,
     TextbookProblemReviewItem it,
     int index,
-    List<int> region1k,
-  ) async {
+    List<int> region1k, {
+    int? rawPageOverride,
+  }) async {
     if (index < 0 || index >= it.solutionFigureAssets.length) throw RangeError.index(index, it.solutionFigureAssets);
     final old = it.solutionFigureAssets[index];
-    final rawPage = (old['raw_page'] as num?)?.toInt();
+    // 해설 위치가 바뀌어 그림이 다른 쪽에 있을 때는 쪽도 함께 바꾼다([rawPageOverride]).
+    final rawPage = rawPageOverride ?? (old['raw_page'] as num?)?.toInt();
     if (rawPage == null || region1k.length != 4) throw StateError('해설 그림 ${index + 1} 의 쪽을 모릅니다');
     final png = await _solutionImages.renderRegion(
       academyId: scope.academyId,
@@ -4155,6 +4157,7 @@ class TextbookProblemReviewService {
                   columnWidth1k: mockSolutionColumnWidth1k(it.scoreOnCard, region1k, rawPage, it.solutionSegments),
                 ),
                 'crop_region_1k': region1k,
+                'raw_page': rawPage,
               }
             : it.solutionFigureAssets[k],
     ];
