@@ -54,6 +54,60 @@ Future<void> swipeToNext(WidgetTester tester) async {
 }
 
 void main() {
+  for (final (label, kind, first, second) in [
+    ('정수 덧셈', 'integer_addition_assessment_v1', '(-7)+3', '3+(-7)'),
+    ('정수 뺄셈', 'integer_subtraction_assessment_v1', '3-7', '(-7)-(-3)'),
+    ('정수 곱셈', 'integer_multiplication_assessment_v1', '(-2)×2', '4×(-1)'),
+    ('정수 나눗셈', 'integer_division_assessment_v1', '(-12)÷3', '8÷(-2)'),
+  ]) {
+    testWidgets('$label 필기의 음수 부호를 보존하고 부호가 다른 답을 오답으로 기록한다', (tester) async {
+      final group = HomeworkGroup.fromRow({'group_id': 'signed', 'content': jsonEncode({
+        'kind': kind, 'mode': 'fixed', 'stop': 'count',
+        'questionLimit': 2, 'items': [{'expr': first}, {'expr': second}],
+      })});
+      await tester.pumpWidget(MaterialApp(home: AdditionAssessmentPage(group: group)));
+      await tester.pump();
+      final pad = tester.widget<PencilInputPad>(find.byType(PencilInputPad));
+      final recognized = pad.candidateSelector!(['−4', '4']);
+      expect(recognized, '−4');
+      pad.onStrokeStart!();
+      pad.onInkCommitted!(true);
+      pad.onRecognized(recognized!);
+      await swipeToNext(tester);
+      await submitAnswer(tester, 4);
+      expect(find.text('$label 테스트 결과'), findsOneWidget);
+      expect(find.textContaining('채점 2문항  ·  정답 1문항'), findsOneWidget);
+      expect(find.textContaining('재연습 1점'), findsOneWidget);
+    });
+  }
+  for (final (name,id,expression) in [
+    ('덧셈','addition','1/4 + (-3/4)'), ('뺄셈','subtraction','1/4 - 3/4'),
+    ('곱셈','multiplication','(-2/3) × 3/4'), ('나눗셈','division','(-1/3) ÷ (2/3)'),
+  ]) {
+    testWidgets('유리수 $name 필기 동치답, 키보드 부호 오답과 결과', (tester) async {
+      final group=HomeworkGroup.fromRow({'group_id':'rational','content':jsonEncode({
+        'kind':'rational_${id}_assessment_v1','mode':'fixed','stop':'count','questionLimit':2,
+        'items':[{'expr':expression},{'expr':expression}],
+      })});
+      await tester.pumpWidget(MaterialApp(home:AdditionAssessmentPage(group:group)));
+      await tester.pump();
+      final pad=tester.widget<PencilInputPad>(find.byType(PencilInputPad));
+      expect(pad.candidateSelector!(['1/0','(-2)/(4)']),'-1/2');
+      expect(pad.candidateSelector!(['1 1/2']),'3/2');
+      pad.onStrokeStart!();
+      pad.onInkCommitted!(true);
+      pad.onRecognized('-2/4',sourceLatex:r'-\frac{2}{4}');
+      await swipeToNext(tester);
+      expect(find.text('제 2문제'),findsOneWidget);
+      await tester.tap(find.byTooltip('키보드로 답 입력'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField),'0.5');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('유리수 $name 테스트 결과'),findsOneWidget);
+      expect(find.textContaining('채점 2문항  ·  정답 1문항'),findsOneWidget);
+    });
+  }
   testWidgets('두 손가락으로 넘기면 쓴 답을 채점하고 빈 문항만 건너뛴다', (tester) async {
     await openAssessment(tester, 2);
     final pad = tester.widget<PencilInputPad>(find.byType(PencilInputPad));

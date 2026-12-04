@@ -1373,14 +1373,10 @@ class HomeworkQuickAddProxyDialogState
       final rowsFuture =
           DataManager.instance.loadFlowTextbookLinksForFlows(flowIds);
       final overridesFuture =
-          StudentTextbookActiveStore.instance.loadForStudent(widget.studentId);
+          StudentTextbookActiveStore.instance.loadForStudent(widget.studentId)
+              .catchError((Object _) => <String, bool>{});
       final rows = await rowsFuture;
-      Map<String, bool> activeOverrides = const <String, bool>{};
-      try {
-        activeOverrides = await overridesFuture;
-      } catch (_) {
-        // 설정 행이 없거나 조회가 실패하면 기존 기본값(활성)으로 동작한다.
-      }
+      final activeOverrides = await overridesFuture;
       if (!mounted) return;
 
       final out = <_LinkedTextbook>[];
@@ -6193,6 +6189,7 @@ class HomeworkQuickAddProxyDialogState
                           if (nextId.isEmpty || nextId == _flowId) return;
                           setState(() {
                             _flowId = nextId;
+                            _additionGeneratorOpen = false;
                             _useNaesinSource = false;
                             _useCustomSource = false;
                             _testOriginFlowId = null;
@@ -9889,6 +9886,7 @@ class HomeworkQuickAddProxyDialogState
                     return;
                   }
                   setState(() {
+                    _useCustomSource = false;
                     _useNaesinSource = false;
                     _additionGeneratorOpen = true;
                   });

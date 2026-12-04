@@ -1,5 +1,13 @@
 # 연산 모델
 
+두 항 정수 덧셈의 출제 유형, 부호 판단 시간과 4등급 과락선은 [정수 덧셈 v0.1](INTEGER_ADDITION_MODEL.md)에 정리했다.
+
+두 항 정수 뺄셈의 자동 출제 범위와 부호 조합별 과락선은 [정수 뺄셈 v0.1](INTEGER_SUBTRACTION_MODEL.md)에 정리했다.
+
+두 항 정수 곱셈·나눗셈의 세부 유형, 같은 유형 복습과 시간 기준은 [정수 곱셈·나눗셈 v0.1](INTEGER_MULTIPLICATION_DIVISION_MODEL.md)에 정리했다.
+
+학습앱의 **과제 추가 → 연산 → 트레이닝**에서 자연수·정수·유리수 사칙연산을 배정한다. 유리수의 초등·중등 출제 범위, 분수·소수 채점 및 시간 기준은 [유리수 사칙연산 v0.2](RATIONAL_MODEL.md)에 정리했다.
+
 수능 목표별 연산 과락선 검토 시 [2027학년도 확통 30문항 풀이 및 기준표 v0.1](calibration/2027-csat-probability-odd.v0.1.md)을 참조한다. 미발행 초안이며, 수정안은 새 버전으로 기록한다.
 
 자연수 덧셈은 이 문서보다 [NATURAL_ADDITION_MODEL.md](NATURAL_ADDITION_MODEL.md)가 우선이고, 출제는 [TRAINING_GENERATOR_IMPLEMENTATION.md](TRAINING_GENERATOR_IMPLEMENTATION.md)가 우선이다. 덧셈은 유형을 고르지 않고 식으로 비용과 시간을 계산한다. 나머지 연산은 아래 유형별 모델이다.

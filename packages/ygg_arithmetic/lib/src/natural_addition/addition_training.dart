@@ -1,4 +1,10 @@
 import 'addition_engine.dart';
+import 'dart:math' as math;
+import '../integer_addition.dart';
+import '../integer_subtraction.dart';
+import '../integer_product.dart';
+import '../rational.dart';
+import '../rational_training.dart';
 import '../natural_calculation.dart';
 import '../natural_subtraction.dart';
 import '../scoring.dart';
@@ -237,8 +243,10 @@ class TrainingItem {
     required this.timeMs,
     required this.band,
     required this.hasCarry,
+    this.skillId,
   });
 
+  final String? skillId;
   final String expr;
   final String answer;
   final int costMilli;
@@ -253,6 +261,7 @@ class TrainingItem {
         'timeMs': timeMs,
         'band': band,
         (filterKey ?? (subtraction ? 'hasBorrow' : 'hasCarry')): hasCarry,
+        if (skillId != null) 'skillId': skillId,
       };
 }
 
@@ -265,6 +274,9 @@ class TrainingRequest {
     required this.weights,
     required this.seed,
     this.allowZero = false,
+    this.denominatorLimit = 12,
+    this.rationalFormat = RationalFormat.all,
+    this.rationalCourse = RationalCourse.middle,
     this.rule,
   });
 
@@ -275,6 +287,9 @@ class TrainingRequest {
   final List<int> weights;
   final int seed;
   final bool allowZero;
+  final int denominatorLimit;
+  final RationalFormat rationalFormat;
+  final RationalCourse rationalCourse;
   final AdditionRule? rule;
 }
 
@@ -349,15 +364,26 @@ List<TrainingItem> subtractionAssessmentPool(TrainingRequest request) {
   return operationAssessmentPool(request, ArithmeticOp.sub);
 }
 
-NaturalCalculation? parseTrainingCalculation(ArithmeticOp op, String raw) => switch (op) {
+TrainingCalculation? parseTrainingCalculation(ArithmeticOp op, String raw) => switch (op) {
   ArithmeticOp.add => parseAdditionList(raw),
   ArithmeticOp.sub => parseSubtractionList(raw),
+  ArithmeticOp.integerAdd => parseIntegerAddition(raw),
+  ArithmeticOp.integerSub => parseIntegerSubtraction(raw),
+  ArithmeticOp.integerMul || ArithmeticOp.integerDiv => parseIntegerProduct(raw, op),
+  ArithmeticOp.rationalAdd || ArithmeticOp.rationalSub || ArithmeticOp.rationalMul || ArithmeticOp.rationalDiv => parseRationalCalculation(op,raw),
   _ => parseProduct(raw, op),
 };
 
 TrainingResult generateTrainingSet(TrainingRequest request, ArithmeticOp op) => switch (op) {
   ArithmeticOp.add => generateAdditionSet(request),
   ArithmeticOp.sub => generateSubtractionSet(request),
+  ArithmeticOp.integerAdd => _selectTrainingSet(request, _integerPool(request),
+      regroupLabel: '받아올림·받아내림', preserveOrder: true),
+  ArithmeticOp.integerSub => _selectTrainingSet(request, _integerPool(request, subtraction: true),
+      regroupLabel: '받아올림·받아내림'),
+  ArithmeticOp.integerMul || ArithmeticOp.integerDiv => _selectTrainingSet(request, _signedProductPool(request, op),
+      regroupLabel: op == ArithmeticOp.integerMul ? '받아올림' : '몫 중간·끝의 0'),
+  ArithmeticOp.rationalAdd || ArithmeticOp.rationalSub || ArithmeticOp.rationalMul || ArithmeticOp.rationalDiv => _selectTrainingSet(request, _rationalPool(request,op),regroupLabel:op==ArithmeticOp.rationalAdd||op==ArithmeticOp.rationalSub?'통분 필요':'약분 가능'),
   _ => _selectTrainingSet(request, _productPool(request, op), regroupLabel: op == ArithmeticOp.div ? '나머지' : '받아올림'),
 };
 
@@ -379,7 +405,14 @@ List<TrainingItem> operationAssessmentPool(TrainingRequest request, ArithmeticOp
   if (op == ArithmeticOp.add) {
     throw ArgumentError('덧셈은 전용 맞춤형 출제기를 사용합니다.');
   }
-  final pool = op == ArithmeticOp.sub ? _subtractionPool(request) : _productPool(request, op);
+  final pool = switch (op) {
+    ArithmeticOp.sub => _subtractionPool(request),
+    ArithmeticOp.integerAdd => _integerPool(request),
+    ArithmeticOp.integerSub => _integerPool(request, subtraction: true),
+    ArithmeticOp.integerMul || ArithmeticOp.integerDiv => _signedProductPool(request, op),
+    ArithmeticOp.rationalAdd || ArithmeticOp.rationalSub || ArithmeticOp.rationalMul || ArithmeticOp.rationalDiv => _rationalPool(request, op),
+    _ => _productPool(request, op),
+  };
   final (_, bands) = _trainingBands(request, pool);
   return [for (var i = 0; i < bands.length; i++) if (request.bands[i]) ...bands[i]];
 }
@@ -389,6 +422,152 @@ _Pool _subtractionPool(TrainingRequest request) {
     return const _Pool([], false);
   }
   return _pool(request, analyzeSubtractionOperands, subtraction: true);
+}
+
+_Pool _integerPool(TrainingRequest request, {bool subtraction = false}) {
+  if (request.digits.length != 2 ||
+      request.digits.any((d) => d < 1 || d > additionOperandDigitCap)) {
+    return const _Pool([], false);
+  }
+  final (loA, hiA) = _range(request.digits.first, request.allowZero);
+  final (loB, hiB) = _range(request.digits.last, request.allowZero);
+  final seen = <(int, int)>{};
+  final items = <NaturalCalculation>[];
+  void put(int a, int b) {
+    if (subtraction && a >= 0 && b >= 0 && a >= b) return;
+    if (!seen.add((a, b))) return;
+    final item = subtraction
+        ? analyzeIntegerSubtraction(BigInt.from(a), BigInt.from(b))!
+        : analyzeIntegerAddition(BigInt.from(a), BigInt.from(b))!;
+    if ((request.carry == CarryFilter.some && !item.hasRegrouping) ||
+        (request.carry == CarryFilter.none && item.hasRegrouping)) {
+      return;
+    }
+    items.add(item);
+  }
+  void signs(int a, int b) {
+    put(-a, -b);
+    put(-a, b);
+    put(a, -b);
+    if (subtraction && a < b) put(a, b);
+  }
+  final widthA = hiA - loA + 1, widthB = hiB - loB + 1;
+  final sample = widthA * widthB > 2000;
+  if (sample) {
+    final random = math.Random(distributionSeed(request));
+    for (var i = 0; i < 500; i++) {
+      final a = loA + random.nextInt(widthA), b = loB + random.nextInt(widthB);
+      signs(a, b);
+      if (loA == loB && hiA == hiB) {
+        signs(b, a);
+        if (i < 32) {
+          if (subtraction) {
+            put(-a, -a);
+          } else {
+            put(a, -a);
+            put(-a, a);
+          }
+        }
+      }
+      if (i < 32 && loA == 0) signs(0, b);
+      if (i < 32 && loB == 0) signs(a, 0);
+    }
+  } else {
+    for (var a = loA; a <= hiA; a++) {
+      for (var b = loB; b <= hiB; b++) { signs(a, b); }
+    }
+  }
+  return _Pool(items, sample);
+}
+
+_Pool _rationalPool(TrainingRequest request, ArithmeticOp op) {
+  if (request.digits.length != 2) return const _Pool([], false);
+  final items = rationalCandidates(op, denominatorLimit: request.denominatorLimit,
+      format: request.rationalFormat, course: request.rationalCourse, allowZero: request.allowZero, seed: request.seed);
+  return _Pool(items.where((item) => request.carry == CarryFilter.mixed ||
+      item.hasRegrouping == (request.carry == CarryFilter.some)).toList(),true);
+}
+
+_Pool _signedProductPool(TrainingRequest request, ArithmeticOp op) {
+  if (request.digits.length != 2 ||
+      request.digits.any((d) => d < 1 || d > additionOperandDigitCap)) {
+    return const _Pool([], false);
+  }
+  final (minA, maxA) = _range(request.digits.first, request.allowZero);
+  final (minB, maxB) = _range(request.digits.last, request.allowZero);
+  final division = op == ArithmeticOp.integerDiv;
+  final items = <NaturalCalculation>[];
+  final seen = <(int, int)>{};
+  void magnitudes(int a, int b) {
+    if (a < minA ||
+        a > maxA ||
+        b < minB ||
+        b > maxB ||
+        (division && (b == 0 || a % b != 0))) {
+      return;
+    }
+    for (final pair in [(-a, b), (a, -b), (-a, -b)]) {
+      if ((pair.$1 >= 0 && pair.$2 >= 0) || !seen.add(pair)) continue;
+      final item = analyzeIntegerProduct(
+          BigInt.from(pair.$1), BigInt.from(pair.$2), op)!;
+      if (request.carry == CarryFilter.some && !item.hasRegrouping ||
+          request.carry == CarryFilter.none && item.hasRegrouping) {
+        continue;
+      }
+      items.add(item);
+    }
+  }
+
+  final sample = maxA - minA + 1 > 2000 ~/ (maxB - minB + 1);
+  if (!sample) {
+    for (var a = minA; a <= maxA; a++) {
+      for (var b = minB; b <= maxB; b++) {
+        magnitudes(a, b);
+      }
+    }
+    return _Pool(items, false);
+  }
+  for (final shape in IntegerProductShape.values) {
+    if (shape.isDivision != division) continue;
+    for (final (a, b) in shape.examples) {
+      magnitudes(a, b);
+      if (!division) magnitudes(b, a);
+    }
+  }
+  final random = math.Random(distributionSeed(request));
+  for (var i = 0; i < 500; i++) {
+    final a = minA + random.nextInt(maxA - minA + 1);
+    final b = minB + random.nextInt(maxB - minB + 1);
+    if (i < 16) {
+      magnitudes(0, b);
+      magnitudes(a, 0);
+      magnitudes(b, b);
+    }
+    if (!division) {
+      magnitudes(a, b);
+      if (i < 32) {
+        magnitudes(a, math.max(1, minB));
+        magnitudes(math.max(1, minA), b);
+        magnitudes(a, b ~/ 10 * 10);
+      }
+      continue;
+    }
+    if (b == 0) continue;
+    // Construct exact dividends inside the requested width, including rare
+    // quotients with a trailing zero even for eight-digit operands.
+    final low = (minA + b - 1) ~/ b, high = maxA ~/ b;
+    if (low > high) continue;
+    final q = low + random.nextInt(high - low + 1);
+    magnitudes(q * b, b);
+    if (i < 64 || request.carry == CarryFilter.some) {
+      magnitudes((q ~/ 10 * 10) * b, b);
+    }
+    if (i < 32) {
+      final power = math.max(1, minB);
+      magnitudes((a ~/ power) * power, power);
+    }
+  }
+  return _Pool(items, true);
 }
 
 typedef _AnalyzeOperands = NaturalCalculation? Function(List<BigInt>);
@@ -405,16 +584,33 @@ typedef _AnalyzeOperands = NaturalCalculation? Function(List<BigInt>);
       timeMs: item.timeMs,
       band: band,
       hasCarry: item.hasRegrouping,
+      skillId: item is IntegerProduct || item is RationalCalculation ? (item as SkillCalculation).skillId : null,
     ));
   }
   for (final list in banded) {
     list.sort((a, b) => a.expr.compareTo(b.expr));
     _shuffle(list, Lcg(request.seed));
+    if (list.isNotEmpty && list.first.skillId != null) {
+      // Take one example of each signed skill before its next example,
+      // retaining the seeded order and the requested difficulty band.
+      final occurrences = <String, int>{};
+      final rounds = <List<TrainingItem>>[];
+      for (final item in list) {
+        final round = occurrences[item.skillId!] ?? 0;
+        if (round == rounds.length) rounds.add([]);
+        rounds[round].add(item);
+        occurrences[item.skillId!] = round + 1;
+      }
+      list.clear();
+      for (final round in rounds) {
+        list.addAll(round);
+      }
+    }
   }
   return (cut, banded);
 }
 
-TrainingResult _selectTrainingSet(TrainingRequest request, _Pool pool, {String regroupLabel = '받아올림'}) {
+TrainingResult _selectTrainingSet(TrainingRequest request, _Pool pool, {String regroupLabel = '받아올림', bool preserveOrder = false}) {
   final (cut, banded) = _trainingBands(request, pool);
   final approximate = pool.approximate;
   final weights = [
@@ -423,21 +619,23 @@ TrainingResult _selectTrainingSet(TrainingRequest request, _Pool pool, {String r
   final quotas = hamiltonQuotas(request.count, weights);
   final chosen = <TrainingItem>[];
   final seen = <String>{};
+  int take(List<TrainingItem> source, int need) =>
+      _take(chosen, seen, source, need, preserveOrder: preserveOrder);
   for (var i = 0; i < 5; i++) {
     var need = quotas[i];
     if (request.carry == CarryFilter.mixed && need > 1) {
       final withCarry = [for (final item in banded[i]) if (item.hasCarry) item];
       final without = [for (final item in banded[i]) if (!item.hasCarry) item];
       final half = need ~/ 2;
-      need -= _take(chosen, seen, withCarry, half);
-      need -= _take(chosen, seen, without, need);
-      _take(chosen, seen, withCarry, need);
+      need -= take(withCarry, half);
+      need -= take(without, need);
+      take(withCarry, need);
     } else if (request.carry == CarryFilter.some) {
-      _take(chosen, seen, [for (final item in banded[i]) if (item.hasCarry) item], need);
+      take([for (final item in banded[i]) if (item.hasCarry) item], need);
     } else if (request.carry == CarryFilter.none) {
-      _take(chosen, seen, [for (final item in banded[i]) if (!item.hasCarry) item], need);
+      take([for (final item in banded[i]) if (!item.hasCarry) item], need);
     } else {
-      _take(chosen, seen, banded[i], need);
+      take(banded[i], need);
     }
   }
   _shuffle(chosen, Lcg(request.seed + 1));
@@ -479,19 +677,30 @@ TrainingResult _selectTrainingSet(TrainingRequest request, _Pool pool, {String r
   );
 }
 
-int _take(List<TrainingItem> out, Set<String> seen, List<TrainingItem> source, int need) {
+int _take(List<TrainingItem> out, Set<String> seen, List<TrainingItem> source, int need, {required bool preserveOrder}) {
   var took = 0;
+  final byExpression = preserveOrder ? {for (final item in source) item.expr: item} : null;
   for (final item in source) {
     if (took >= need) break;
     if (seen.contains(item.expr)) continue;
     final parts = item.expr.split('+');
-    if (parts.length == 2 && parts[0] != parts[1] && seen.contains('${parts[1]}+${parts[0]}')) {
+    if (!preserveOrder && parts.length == 2 && parts[0] != parts[1] && seen.contains('${parts[1]}+${parts[0]}')) {
       continue;
     }
     seen.add(item.expr);
-    if (parts.length == 2) seen.add('${parts[1]}+${parts[0]}');
+    if (!preserveOrder && parts.length == 2) seen.add('${parts[1]}+${parts[0]}');
     out.add(item);
     took++;
+    // In signed addition, reversing a mixed-sign pair tests reading the sign
+    // in the other position. Pair within the same digit, regrouping and cost band.
+    if (byExpression != null && took < need && parts.length == 2 &&
+        parts.first.startsWith('(-') != parts.last.startsWith('(-')) {
+      final mirror = byExpression['${parts.last}+${parts.first}'];
+      if (mirror != null && seen.add(mirror.expr)) {
+        out.add(mirror);
+        took++;
+      }
+    }
   }
   return took;
 }
@@ -507,7 +716,7 @@ void _shuffle(List<TrainingItem> items, Lcg random) {
 
 class _Pool {
   const _Pool(this.items, this.approximate);
-  final List<NaturalCalculation> items;
+  final List<TrainingCalculation> items;
   final bool approximate;
 }
 

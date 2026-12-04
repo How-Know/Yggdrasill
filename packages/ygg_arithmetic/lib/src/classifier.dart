@@ -88,6 +88,15 @@ String? _matchExisting(NaturalFeatures f) {
       return _matchMul(f);
     case ArithmeticOp.div:
       return _matchDiv(f);
+    case ArithmeticOp.integerAdd:
+    case ArithmeticOp.integerSub:
+    case ArithmeticOp.integerMul:
+    case ArithmeticOp.integerDiv:
+    case ArithmeticOp.rationalAdd:
+    case ArithmeticOp.rationalSub:
+    case ArithmeticOp.rationalMul:
+    case ArithmeticOp.rationalDiv:
+      return null; // Signed sums have their own skill catalog.
   }
 }
 

@@ -10,8 +10,10 @@ class AdditionProfileRun {
       : date = DateTime.parse(row['finished_at'] as String).toLocal() {
     final result = row['result'] as Map;
     version = result['cutoffVersion'] as String?;
+    rationalCourse = RationalCourse.fromPlan(result['rationalCourse']);
     this.operation = operation ??
-        ArithmeticOp.values.firstWhere((op) => op.cutoffVersion == version,
+        ArithmeticOp.values.firstWhere((op) => op.cutoffVersion == version ||
+            op.isRational && version == op.cutoffVersion.replaceFirst('-v0.2', '-v0.1'),
             orElse: () => ArithmeticOp.add);
     grade = (result['targetGrade'] as num?)?.toInt() ?? 4;
     for (final (key, status) in [
@@ -58,11 +60,12 @@ class AdditionProfileRun {
   final DateTime date;
   late final String? version;
   late final ArithmeticOp operation;
+  late final RationalCourse rationalCourse;
   late final int grade;
   AdditionTally overall = (correct: 0, total: 0);
   final byType = <String, AdditionTally>{};
   final skills = <String, String>{};
-  final examples = <String, NaturalCalculation>{};
+  final examples = <String, TrainingCalculation>{};
   static int _count(Object? value) =>
       value is num && value > 0 ? value.toInt() : 0;
 
@@ -82,7 +85,11 @@ class AdditionProfileRun {
   }
 }
 
-String additionProfileType(NaturalCalculation item) {
+String additionProfileType(TrainingCalculation item) {
+  if (item is RationalCalculation) return item.skillId;
+  if (item is SignedCalculation) {
+    return '${item.operands.map((n) => digitCount(n.abs())).join('x')}:${item.skillId}';
+  }
   final shape = item.operands.map((n) => n.toString().length);
   if (item is ProductCalculation) {
     return '${shape.join('x')}:${item.skillId}:${item.needsRemainder}';
@@ -92,7 +99,8 @@ String additionProfileType(NaturalCalculation item) {
       : shape.join('+');
 }
 
-String additionProfileTypeLabel(NaturalCalculation item) {
+String additionProfileTypeLabel(TrainingCalculation item) {
+  if (item is SkillCalculation) return item.skillLabel;
   if (item is ProductCalculation) return item.skillLabel;
   if (item is SubtractionCalculation) return item.skill.label;
   final digits = item.operands.map((n) => n.toString().length).toSet();
@@ -125,7 +133,10 @@ class AdditionProfile {
     }
     example = latest.examples[focusType] ?? latest.examples.values.firstOrNull;
     for (final run in runs) {
-      if (run.version != latest.version || run.grade != latest.grade) continue;
+      if (run.version != latest.version || run.grade != latest.grade ||
+          run.rationalCourse != latest.rationalCourse) {
+        continue;
+      }
       for (final entry in run.skills.entries) {
         skills.putIfAbsent(entry.key, () => entry.value);
       }
@@ -141,7 +152,7 @@ class AdditionProfile {
   final List<AdditionProfileRun> runs;
   String? focusType;
   final ArithmeticOp operation;
-  NaturalCalculation? example;
+  TrainingCalculation? example;
   String get operationLabel => operation.naturalLabel;
   final history = <({DateTime date, AdditionTally tally})>[];
   final skills = <String, String>{};

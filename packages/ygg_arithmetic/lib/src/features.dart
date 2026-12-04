@@ -4,7 +4,7 @@ const featureSchemaVersion = 1;
 const extractorVersion = 'natural_v1';
 const maxOperandDigits = 40;
 
-enum ArithmeticOp { add, sub, mul, div }
+enum ArithmeticOp { add, sub, mul, div, integerAdd, integerSub, integerMul, integerDiv, rationalAdd, rationalSub, rationalMul, rationalDiv }
 
 enum ParseStatus { ok, empty, unsupported, divZero, tooLong }
 

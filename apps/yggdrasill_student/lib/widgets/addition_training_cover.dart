@@ -38,14 +38,14 @@ class _AdditionCoverPainter extends CustomPainter {
         Rect.fromCenter(center: cross, width: 2 * unit, height: unit / 4);
     final vertical =
         Rect.fromCenter(center: cross, width: unit / 4, height: 2 * unit);
-    if (operation == ArithmeticOp.mul) {
+    if (operation == ArithmeticOp.mul || operation == ArithmeticOp.integerMul || operation == ArithmeticOp.rationalMul) {
       canvas.save();
       canvas.translate(cross.dx, cross.dy);
       canvas.rotate(math.pi / 4);
       canvas.translate(-cross.dx, -cross.dy);
     }
     canvas.drawRect(horizontal, ink..color = const Color(0xFF234342));
-    if (operation == ArithmeticOp.div) {
+    if (operation == ArithmeticOp.div || operation == ArithmeticOp.integerDiv || operation == ArithmeticOp.rationalDiv) {
       ink.color = const Color(0xFF72895C);
       for (final sign in [-1, 1]) {
         canvas.drawCircle(
@@ -53,11 +53,11 @@ class _AdditionCoverPainter extends CustomPainter {
       }
       return;
     }
-    if (operation == ArithmeticOp.sub) return;
+    if (operation == ArithmeticOp.sub || operation == ArithmeticOp.integerSub || operation == ArithmeticOp.rationalSub) return;
     canvas.drawRect(vertical, ink..color = const Color(0xFF72895C));
     canvas.drawRect(
         horizontal.intersect(vertical), ink..color = const Color(0xFF293F32));
-    if (operation == ArithmeticOp.mul) canvas.restore();
+    if (operation == ArithmeticOp.mul || operation == ArithmeticOp.integerMul || operation == ArithmeticOp.rationalMul) canvas.restore();
   }
 
   @override

@@ -1,12 +1,24 @@
-/// Properties shared by natural-number training and assessment items.
-abstract interface class NaturalCalculation {
-  List<BigInt> get operands;
-  BigInt get answer;
+/// Timing, display and exact answers shared by every arithmetic domain.
+abstract interface class TrainingCalculation {
+  List<Object> get operands;
+  Object get answer;
   String get display;
   int get costMilli;
   int get timeMs;
   bool get hasRegrouping;
   int cutoffMs({int? targetGrade});
+}
+
+abstract interface class NaturalCalculation implements TrainingCalculation {
+  @override
+  List<BigInt> get operands;
+  @override
+  BigInt get answer;
+}
+
+abstract interface class SkillCalculation implements TrainingCalculation {
+  String get skillId;
+  String get skillLabel;
 }
 
 int trainingCutoffMs(int standardMs, int? targetGrade,

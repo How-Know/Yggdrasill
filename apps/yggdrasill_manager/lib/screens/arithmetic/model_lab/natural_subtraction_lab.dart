@@ -18,6 +18,18 @@ class _NaturalSubtractionLabState extends State<NaturalSubtractionLab> {
       text: widget.operation == ArithmeticOp.sub ? '52−38' : examples.first);
   int _grade = 4;
   List<String> get examples => switch (widget.operation) {
+        ArithmeticOp.integerAdd => const [
+          '(-7)+(-3)', '(-7)+3', '3+(-7)', '7+(-3)', '(-3)+7', '(-7)+7', '0+(-7)'
+        ],
+        ArithmeticOp.rationalAdd => const ['1/6 + 1/4','(-1/3) + 0.75','1 3/4 + 2 1/2','0.8 + 0.35'],
+        ArithmeticOp.rationalSub => const ['1/3 - 1/2','2 1/4 - 1 2/3','0.6 - 0.29','1/3 - (-1/3)'],
+        ArithmeticOp.rationalMul => const ['2/3 × 9/4','(-1/2) × (-2)','2 1/4 × 1/3','0.24 × 0.5'],
+        ArithmeticOp.rationalDiv => const ['(-7) ÷ 2','2/3 ÷ 4/9','0.45 ÷ 0.3','2 ÷ (-3/5)'],
+        ArithmeticOp.integerMul => const ['(-7)×8','7×(-8)','(-7)×(-8)','(-23)×4','(-87)×(-96)','0×(-7)'],
+        ArithmeticOp.integerDiv => const ['(-56)÷7','56÷(-7)','(-56)÷(-7)','(-408)÷4','936÷(-24)','0÷(-7)'],
+        ArithmeticOp.integerSub => const [
+          '3-7', '3-(-7)', '(-7)-3', '(-3)-(-7)', '(-7)-(-3)', '(-7)-(-7)', '0-(-7)'
+        ],
         ArithmeticOp.mul => const [
             '7×8',
             '23×100',
@@ -80,7 +92,7 @@ class _NaturalSubtractionLabState extends State<NaturalSubtractionLab> {
           Wrap(spacing: 8, runSpacing: 4, children: [
             for (final expr in examples)
               ThinkToggleChip(
-                  icon: widget.operation == ArithmeticOp.sub
+                  icon: widget.operation == ArithmeticOp.sub || widget.operation == ArithmeticOp.integerSub
                       ? Icons.remove
                       : Icons.calculate_outlined,
                   label: expr,
@@ -99,7 +111,17 @@ class _NaturalSubtractionLabState extends State<NaturalSubtractionLab> {
           const SizedBox(height: 16),
           if (item == null)
             Text(
-                widget.operation == ArithmeticOp.sub
+                widget.operation.isRational
+                    ? '정수·분수·소수로 두 항을 입력하세요. 분모와 나누는 수는 0이 될 수 없어요.'
+                    : widget.operation == ArithmeticOp.integerAdd
+                    ? '두 정수의 덧셈식을 입력하세요.'
+                    : widget.operation == ArithmeticOp.integerSub
+                    ? '두 정수의 뺄셈식을 입력하세요.'
+                    : widget.operation == ArithmeticOp.integerMul
+                    ? '두 정수의 곱셈식을 입력하세요.'
+                    : widget.operation == ArithmeticOp.integerDiv
+                    ? '몫이 정수인 나눗셈식을 입력하세요. 0으로 나눌 수 없어요.'
+                    : widget.operation == ArithmeticOp.sub
                     ? '각 수를 빼고 남은 값이 0 이상인 식을 입력하세요.'
                     : widget.operation == ArithmeticOp.div
                         ? '두 자연수의 나눗셈식을 입력하세요. 나누는 수는 1 이상입니다.'
@@ -107,7 +129,7 @@ class _NaturalSubtractionLabState extends State<NaturalSubtractionLab> {
                 style: TextStyle(color: kThinkSub))
           else ...[
             Text(
-                '${item.display.replaceAll('-', ' − ')} = ${item is ProductCalculation ? item.answerLabel : item.answer}',
+                '${item.display.replaceAll('-', item is SkillCalculation ? '−' : ' − ')} = ${item is ProductCalculation ? item.answerLabel : item.answer}',
                 style: const TextStyle(
                     color: kThinkText,
                     fontSize: 24,
@@ -115,6 +137,7 @@ class _NaturalSubtractionLabState extends State<NaturalSubtractionLab> {
             const SizedBox(height: 8),
             Text(
                 switch (item) {
+                  SkillCalculation s => s.skillLabel,
                   SubtractionCalculation s =>
                     '${s.skill.label} · 표준 절차의 받아내림 ${s.borrows}회 · 0 경유 ${s.zeroCrossings}회',
                   ProductCalculation p => p.skillLabel,
@@ -122,6 +145,12 @@ class _NaturalSubtractionLabState extends State<NaturalSubtractionLab> {
                 },
                 style: const TextStyle(color: kThinkSub)),
             const SizedBox(height: 8),
+            if (item is RationalCalculation && item.steps.isNotEmpty)
+              Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(item.steps.join(' · '), style: const TextStyle(color: kThinkSub))),
+            if (item is RationalCalculation && item.naturalSteps.isNotEmpty)
+              Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(
+                item.naturalSteps.map((step) => '${step.role} ${step.expression}').join(' · '),
+                style: const TextStyle(color: kThinkSub))),
             Text(
                 '비용 ${(item.costMilli / 1000).toStringAsFixed(3)}점 · 예상 ${(item.timeMs / 1000).toStringAsFixed(2)}초 · 과락선 ${(item.cutoffMs(targetGrade: _grade) / 1000).toStringAsFixed(2)}초',
                 style: const TextStyle(color: kThinkText)),

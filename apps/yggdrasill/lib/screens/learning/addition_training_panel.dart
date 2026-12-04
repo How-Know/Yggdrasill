@@ -36,6 +36,9 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
   final _weights = [1, 1, 1, 1, 1];
   bool _ratios = false;
   bool _sameDigits = true;
+  int _denominatorLimit = 12;
+  RationalFormat _rationalFormat = RationalFormat.fractions;
+  RationalCourse _rationalCourse = RationalCourse.middle;
   bool _adaptive = true;
   ArithmeticOp _op = ArithmeticOp.add;
   String get _operation => _op.naturalLabel;
@@ -53,6 +56,9 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
         digits: [for (var i = 0; i < _arity; i++) _digits[i]],
         carry: _carry,
         allowZero: _op != ArithmeticOp.add,
+        denominatorLimit: _denominatorLimit,
+        rationalFormat: _rationalFormat,
+        rationalCourse: _rationalCourse,
         count: _count,
         bands: List<bool>.from(_bands),
         weights: List<int>.from(_weights),
@@ -79,6 +85,9 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
       'digits': digits,
       'minDigits': digits.reduce((a, b) => a < b ? a : b),
       'maxDigits': digits.reduce((a, b) => a > b ? a : b),
+      if (_op.isRational) 'denominatorLimit': _denominatorLimit,
+      if (_op.isRational) 'rationalFormat': _rationalFormat.name,
+      if (_op.isRational) 'rationalCourse': _rationalCourse.name,
       'carry': _carry.name,
       'bands': List<bool>.from(_bands),
     };
@@ -177,7 +186,13 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
             _choice(op.naturalLabel, _op == op, () => setState(() {
                   if (op == _op) return;
                   _op = op;
-                  if (op.isProduct) {
+                  if (op.isSigned || op.isRational) {
+                    _arity = 2;
+                    _sameDigits = op != ArithmeticOp.integerDiv;
+                    _digits[0] = _sameDigits ? 1 : 2;
+                    _digits[1] = 1;
+                    _carry = CarryFilter.mixed;
+                  } else if (op.isProduct) {
                     _arity = 2;
                     _sameDigits = false;
                     _digits[0] = 2;
@@ -220,13 +235,14 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
           style: const TextStyle(color: kDlgTextSub, fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 14),
+        if (!_op.isRational) ...[
         _label('항 개수'),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final n in (_op.isProduct ? const [2] : const [2, 3, 4, 5]))
+            for (final n in (_op.isProduct || _op.isSigned || _op.isRational ? const [2] : const [2, 3, 4, 5]))
               _choice('$n', _arity == n, () => setState(() {
                     _arity = n;
                     _clearPreview();
@@ -257,6 +273,46 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
             child: Text(_sameDigits ? '항마다 자릿수 다르게' : '모든 항 같은 자릿수', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
           ),
         const SizedBox(height: 8),
+        ] else ...[
+          _label('학습 과정'),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            for (final course in [RationalCourse.middle, RationalCourse.elementary])
+              _choice(course.label, _rationalCourse == course, () => setState(() {
+                _rationalCourse = course;
+                if (course == RationalCourse.elementary && _rationalFormat == RationalFormat.recurring) {
+                  _rationalFormat = RationalFormat.fractions;
+                }
+                _clearPreview();
+              })),
+          ]),
+          const SizedBox(height: 14),
+          _label('문항 표기'),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            for (final format in RationalFormat.values.where((f) =>
+                _rationalCourse != RationalCourse.elementary || f != RationalFormat.recurring))
+              _choice(format.label, _rationalFormat == format, () => setState(() {
+                _rationalFormat = format;
+                if (format == RationalFormat.decimals) _carry = CarryFilter.mixed;
+                _clearPreview();
+              })),
+          ]),
+          if (_rationalFormat != RationalFormat.decimals) ...[
+            const SizedBox(height: 14),
+            _label('분수에 쓸 최대 분모'),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, children: [
+              for (final limit in rationalDenominatorLimits)
+                _choice('$limit', _denominatorLimit == limit, () => setState(() {
+                  _denominatorLimit = limit;
+                  _clearPreview();
+                })),
+            ]),
+          ],
+          const SizedBox(height: 14),
+        ],
+        if (!_op.isRational || _rationalFormat != RationalFormat.decimals) ...[
         _label(_regroupLabel),
         const SizedBox(height: 8),
         Wrap(
@@ -277,6 +333,7 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
                 })),
           ],
         ),
+        ],
         if (!_byTime) ...[
           const SizedBox(height: 14),
           _label('문항 수'),

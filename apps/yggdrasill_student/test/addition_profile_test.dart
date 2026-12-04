@@ -35,6 +35,23 @@ AdditionProfile sampleProfile() => AdditionProfile([
     ]);
 
 void main() {
+  test('유리수 복습은 절댓값 우세를 구분하고 같은 과정과 시간 기준만 비교한다', () {
+    const outcomes = [
+      {'expression':'(-5/8) + 2/3', 'outcome':'wrong'},
+      {'expression':'(-6/8) + 2/3', 'outcome':'correct'},
+    ];
+    final latest = run({'itemOutcomes':outcomes, 'rationalCourse':'middle'},version:ArithmeticOp.rationalAdd.cutoffVersion);
+    final legacy = run({'itemOutcomes':outcomes},version:'rational-addition-v0.1');
+    final otherCourse = run({'itemOutcomes':[], 'rationalCourse':'elementary','strengths':['다른 과정']},version:ArithmeticOp.rationalAdd.cutoffVersion);
+    expect(legacy.operation,ArithmeticOp.rationalAdd);
+    expect(legacy.rationalCourse,RationalCourse.legacy);
+    expect(latest.byType.length,2);
+    final profile = AdditionProfile([latest,legacy,otherCourse],operation:ArithmeticOp.rationalAdd);
+    expect(profile.latest,(correct:0,total:1));
+    expect(profile.history.length,1);
+    expect(profile.historyLabel,contains('양수의 절댓값이 큼'));
+    expect(profile.skills, isNot(contains('다른 과정')));
+  });
   test('나눗셈 기록은 같은 자릿수의 몫과 나머지 유형을 구분한다', () {
     final record = run({'itemOutcomes': [
       {'expression':'56÷7','outcome':'correct'},
@@ -189,7 +206,7 @@ void main() {
     }
   });
 
-  for (final (operation, first) in [(ArithmeticOp.add, '2+3'), (ArithmeticOp.mul, '7×8'), (ArithmeticOp.div, '29÷4')]) {
+  for (final (operation, first) in [(ArithmeticOp.add, '2+3'), (ArithmeticOp.mul, '7×8'), (ArithmeticOp.div, '29÷4'), (ArithmeticOp.integerAdd, '3+(-7)'), (ArithmeticOp.integerSub, '3-7'), (ArithmeticOp.integerMul, '(-87)×96'), (ArithmeticOp.integerDiv, '(-408)÷4'), (ArithmeticOp.rationalAdd,'1/6 + 1/4'),(ArithmeticOp.rationalSub,'2 1/4 - 1 2/3'),(ArithmeticOp.rationalMul,'2/3 × 9/4'),(ArithmeticOp.rationalDiv,'(-7) ÷ 2')]) {
     testWidgets('${operation.shortLabel} 추천 연습 세 문항을 풀고 같은 카드로 돌아온다', (tester) async {
     final profile = AdditionProfile([
       run({
@@ -224,7 +241,7 @@ void main() {
         await tester.enterText(find.byType(TextField).first, '999');
         await tester.tap(find.text('확인'));
         await tester.pump();
-        expect(find.text(operation == ArithmeticOp.add ? '합을 다시 확인해 보세요.' : '답을 다시 확인해 보세요.'), findsOneWidget);
+        expect(find.text(operation.isProduct || operation.isRational ? '답을 다시 확인해 보세요.' : operation == ArithmeticOp.integerSub ? '차를 다시 확인해 보세요.' : '합을 다시 확인해 보세요.'), findsOneWidget);
       }
       await tester.enterText(find.byType(TextField).first, model.answer.toString());
       if (model is ProductCalculation && model.needsRemainder) {

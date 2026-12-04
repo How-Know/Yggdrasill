@@ -5,6 +5,51 @@ import 'package:mneme_flutter/screens/learning/addition_training_panel.dart';
 import 'package:mneme_flutter/services/homework_store.dart';
 
 void main() {
+  for (final (label, kind) in [('정수 덧셈', 'integer_addition'), ('정수 뺄셈', 'integer_subtraction'), ('정수 곱셈','integer_multiplication'), ('정수 나눗셈','integer_division')]) {
+    testWidgets('$label 과제는 연산별 기본 자릿수로 두 항을 배정한다', (tester) async {
+      final key = GlobalKey<AdditionTrainingPanelState>();
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+          child: AdditionTrainingPanel(key: key, onClose: () {}, onApply: (_, __, ___) {})))));
+      await tester.tap(find.text(label));
+      await tester.pump();
+      final plan = key.currentState!.takeApplyPayload()!;
+      expect(plan.title, '$label 테스트 5분');
+      expect(plan.content, contains('"kind":"${kind}_assessment_v1"'));
+      expect(plan.content, contains(kind == 'integer_division' ? '"digits":[2,1]' : '"digits":[1,1]'));
+      expect(plan.content, contains('"maxArity":2'));
+    });
+  }
+  testWidgets('유리수 네 연산이 별도 과제 종류, 표기와 분모 범위를 보낸다', (tester) async {
+    final key=GlobalKey<AdditionTrainingPanelState>();
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(
+      child:AdditionTrainingPanel(key:key,onClose:(){},onApply:(_,__,___){})))));
+    for(final (name,id) in [('덧셈','addition'),('뺄셈','subtraction'),('곱셈','multiplication'),('나눗셈','division')]){
+      await tester.ensureVisible(find.text('유리수 $name'));
+      await tester.tap(find.text('유리수 $name'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('분수와 소수 함께'));
+      await tester.tap(find.text('분수와 소수 함께'));
+      await tester.pump();
+      await tester.tap(find.text('6').first);
+      await tester.pump();
+      final plan=key.currentState!.takeApplyPayload()!;
+      expect(plan.title,'유리수 $name 테스트 5분');
+      expect(plan.content,contains('"kind":"rational_${id}_assessment_v1"'));
+      expect(plan.content,contains('"denominatorLimit":6'));
+      expect(plan.content,contains('"rationalFormat":"conversion"'));
+      expect(plan.content,contains('"rationalCourse":"middle"'));
+    }
+    await tester.ensureVisible(find.text('순환소수 포함'));
+    await tester.tap(find.text('순환소수 포함'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('초등'));
+    await tester.tap(find.text('초등'));
+    await tester.pump();
+    expect(find.text('순환소수 포함'), findsNothing);
+    final elementary = key.currentState!.takeApplyPayload()!;
+    expect(elementary.content,contains('"rationalFormat":"fractions"'));
+    expect(elementary.content,contains('"rationalCourse":"elementary"'));
+  });
   testWidgets('곱셈과 나눗셈은 각각 두 수의 출제 범위와 과제 종류를 전달한다', (tester) async {
     final key = GlobalKey<AdditionTrainingPanelState>();
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(

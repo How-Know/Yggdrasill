@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import 'package:ygg_arithmetic/ygg_arithmetic.dart' show AdditionAssessmentSettings;
 
 import '../../services/tenant_service.dart';
 import 'models/problem_bank_export_models.dart';
@@ -174,6 +175,8 @@ Future<void> _insertLibraryPreset(String title, Map<String, dynamic> library) as
     'source_storage_bucket': 'problem-documents',
     'source_storage_path': 'generated/library/$documentId.json',
     'status': 'ready',
+    if (AdditionAssessmentSettings.tryRead(library['libraryContent'] as String?) != null)
+      'curriculum_code': 'rev_2022',
     'source_type_code': 'original_item',
     'material_name': title,
     'meta': <String, dynamic>{'kind': 'library_homework'},

@@ -8,6 +8,8 @@
 /// 기존과 동일하게 첫 번째 후보를 쓴다.
 library;
 
+import 'package:ygg_arithmetic/ygg_arithmetic.dart' show parseSignedAnswer, parseRationalAnswer;
+
 /// 숫자 문맥에서 흔히 혼동되는 글자 → 숫자 보정 표.
 const Map<String, String> _digitConfusions = <String, String>{
   'l': '1',
@@ -95,9 +97,20 @@ String? pickPlausibleHandwritingCandidate(
       if (c.trim().isNotEmpty) c.trim(),
   ];
   if (cleaned.isEmpty) return null;
+  if (answerKind == 'rational') {
+    // A space separates the whole and fractional parts of a mixed number.
+    for (final candidate in cleaned) {
+      final value = parseRationalAnswer(candidate);
+      if (value != null) return value.toString();
+    }
+    return null;
+  }
 
-  final bool Function(String) plausible =
-      answerKind == 'objective' ? _isChoice : _looksLikeMathAnswer;
+  final bool Function(String) plausible = switch (answerKind) {
+    'objective' => _isChoice,
+    'integer' => (value) => parseSignedAnswer(value) != null,
+    _ => _looksLikeMathAnswer,
+  };
 
   for (final candidate in cleaned) {
     final canonical = _canonical(candidate);

@@ -6,7 +6,43 @@ import 'package:ygg_arithmetic/ygg_arithmetic.dart';
 import '../widgets/student_back_button.dart';
 import '../widgets/math_latex_view.dart';
 
-List<String> _practiceSet(({String expression, int seed}) input) {
+List<String> _practiceSet(({String expression, ArithmeticOp operation, RationalCourse course, int seed}) input) {
+  if (input.operation.isRational) {
+    return rationalPractice(parseRationalCalculation(input.operation,input.expression)!,input.seed, course: input.course);
+  }
+  if (input.operation.isSigned) {
+    final source = parseTrainingCalculation(input.operation, input.expression)! as SignedCalculation;
+    final expressions = {source.display};
+    if (source.skillId == IntegerSubtractionSkill.natural.id) {
+      return (expressions..addAll(['7-3', '9-5', '8-2'])).take(3).toList();
+    }
+    if (source.skillId == IntegerAdditionSkill.positive.id) {
+      return (expressions..addAll(['1+2', '2+3', '3+4'])).take(3).toList();
+    }
+    for (final digits in [source.operands.map((n) => digitCount(n.abs())).toList(), if (source is! IntegerProduct) [1, 1]]) {
+      final bank = operationAssessmentPool(TrainingRequest(digits: digits,
+          carry: CarryFilter.mixed, allowZero: true, count: 3,
+          bands: List.filled(5, true), weights: List.filled(5, 1), seed: input.seed),
+          input.operation);
+      for (final candidate in bank) {
+        final skillId = candidate.skillId ??
+            (parseTrainingCalculation(input.operation, candidate.expr)! as SignedCalculation).skillId;
+        if (skillId == source.skillId) {
+          expressions.add(candidate.expr);
+          if (expressions.length == 3) return expressions.toList();
+        }
+      }
+    }
+    if (source is IntegerProduct) {
+      for (final (a,b) in source.shape.examples) {
+        final (left,right) = source.withMagnitudes(a,b);
+        final example = analyzeIntegerProduct(left,right,source.operation)!;
+        if (example.skillId == source.skillId) expressions.add(example.display);
+        if (expressions.length == 3) return expressions.toList();
+      }
+    }
+    throw StateError('같은 부호 유형의 연습 문제를 구성하지 못했습니다.');
+  }
   final product = parseProduct(input.expression);
   if (product != null) {
     final op = product.features.op;
@@ -109,17 +145,33 @@ List<String> _practiceSet(({String expression, int seed}) input) {
 }
 
 class AdditionProfilePractice extends StatefulWidget {
-  const AdditionProfilePractice({super.key, required this.expression});
+  const AdditionProfilePractice({super.key, required this.expression, this.operation, this.course = RationalCourse.middle});
+  final RationalCourse course;
   final String expression;
+  final ArithmeticOp? operation;
   @override
   State<AdditionProfilePractice> createState() =>
       _AdditionProfilePracticeState();
 }
 
 class _AdditionProfilePracticeState extends State<AdditionProfilePractice> {
-  bool get _subtraction => widget.expression.contains('-');
-  late final _op = parseProduct(widget.expression)?.features.op ??
-      (_subtraction ? ArithmeticOp.sub : ArithmeticOp.add);
+  bool get _subtraction => _op == ArithmeticOp.sub || _op == ArithmeticOp.integerSub;
+  late final ArithmeticOp _op = widget.operation ?? _inferOperation();
+  ArithmeticOp _inferOperation() {
+    final expression = widget.expression;
+    final product = parseProduct(expression);
+    if (product != null) return product.features.op;
+    for (final op in [ArithmeticOp.integerMul, ArithmeticOp.integerDiv]) {
+      if (parseIntegerProduct(expression,op) != null) return op;
+    }
+    if (parseSubtractionList(expression) != null) return ArithmeticOp.sub;
+    if (parseIntegerSubtraction(expression) != null) return ArithmeticOp.integerSub;
+    if (parseAdditionList(expression) != null) return ArithmeticOp.add;
+    for (final op in ArithmeticOp.values.where((op) => op.isRational)) {
+      if (parseRationalCalculation(op, expression) != null) return op;
+    }
+    return ArithmeticOp.integerAdd;
+  }
   final _remainder = TextEditingController();
   final _answer = TextEditingController();
   final _focus = FocusNode();
@@ -130,6 +182,8 @@ class _AdditionProfilePracticeState extends State<AdditionProfilePractice> {
 
   Future<List<String>> _generate() => compute(_practiceSet, (
         expression: widget.expression,
+        operation: _op,
+        course: widget.course,
         seed: DateTime.now().microsecondsSinceEpoch & 0x7fffffff
       ));
 
@@ -160,12 +214,14 @@ class _AdditionProfilePracticeState extends State<AdditionProfilePractice> {
     final item = parseTrainingCalculation(_op, questions[_index])!;
     final correct = item is ProductCalculation
         ? item.accepts(_answer.text, _remainder.text)
-        : BigInt.tryParse(_answer.text) == item.answer;
+        : item is RationalCalculation ? item.accepts(_answer.text) : parseSignedAnswer(_answer.text) == item.answer;
     setState(() {
       _correct = correct;
       _error = correct
           ? null
-          : (_op.isProduct
+          : item is RationalCalculation
+              ? item.possibleErrors(_answer.text).firstOrNull?.hint ?? '답을 다시 확인해 보세요.'
+              : (_op.isProduct
               ? '답을 다시 확인해 보세요.'
               : _subtraction
                   ? '차를 다시 확인해 보세요.'
@@ -195,6 +251,9 @@ class _AdditionProfilePracticeState extends State<AdditionProfilePractice> {
                   if (questions == null) {
                     return const Center(
                         child: CircularProgressIndicator.adaptive());
+                  }
+                  if (questions.isEmpty) {
+                    return const Center(child: Text('이 과정에서 연습할 수 있는 문항이 없어요.'));
                   }
                   final item = arithmeticLatex(questions[_index]);
                   final needsRemainder = _op == ArithmeticOp.div &&
@@ -230,10 +289,14 @@ class _AdditionProfilePracticeState extends State<AdditionProfilePractice> {
                                           controller: _answer,
                                           focusNode: _focus,
                                           readOnly: _correct,
-                                          keyboardType: TextInputType.number,
+                                          keyboardType: _op.isRational ? TextInputType.text : _op.isSigned
+                                              ? const TextInputType.numberWithOptions(signed: true)
+                                              : TextInputType.number,
                                           inputFormatters: [
-                                            FilteringTextInputFormatter
-                                                .digitsOnly
+                                            if (_op.isSigned)
+                                              TextInputFormatter.withFunction((old, next) =>
+                                                  RegExp(r'^[+−－-]?[0-9]*$').hasMatch(next.text) ? next : old)
+                                            else if (!_op.isRational) FilteringTextInputFormatter.digitsOnly
                                           ],
                                           textInputAction: needsRemainder
                                               ? TextInputAction.next
@@ -242,6 +305,17 @@ class _AdditionProfilePracticeState extends State<AdditionProfilePractice> {
                                               ? null
                                               : (_) => _submit(questions),
                                           decoration: InputDecoration(
+                                              hintText: _op.isRational ? '예: -1/2, 0.5, 0.(3)' : null,
+                                              suffixIcon: (_op.isSigned || _op.isRational) && !_correct
+                                                  ? IconButton(tooltip: '부호 바꾸기',
+                                                      icon: const Text('±'),
+                                                      onPressed: () {
+                                                        final value = _answer.text;
+                                                        final changed = value.startsWith(RegExp(r'[-−－]'))
+                                                            ? value.substring(1) : '-${value.replaceFirst(RegExp(r"^\+"), "")}';
+                                                        _answer.value = TextEditingValue(text: changed,
+                                                            selection: TextSelection.collapsed(offset: changed.length));
+                                                      }) : null,
                                               labelText:
                                                   needsRemainder ? '몫' : '내 답',
                                               errorText: _error,

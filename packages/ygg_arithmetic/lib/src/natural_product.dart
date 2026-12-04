@@ -179,6 +179,11 @@ ProductCalculation? parseProduct(String expression, [ArithmeticOp? expected]) {
 }
 
 String arithmeticLatex(String expression) => expression
+    .replaceAllMapped(RegExp(r'(?:(\d+)\s+)?(\d+)/(\d+)'), (m) {
+      final whole = m[1] == null ? '' : '${m[1]}\\,';
+      return '$whole\\frac{${m[2]}}{${m[3]}}';
+    })
+    .replaceAllMapped(RegExp(r'(\d+\.\d*)\((\d+)\)'), (m) => '${m[1]}\\overline{${m[2]}}')
     .replaceAll('×', r' \times ')
     .replaceAll('÷', r' \div ')
     .replaceAll('+', ' + ');

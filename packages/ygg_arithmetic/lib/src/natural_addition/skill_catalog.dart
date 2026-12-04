@@ -48,17 +48,17 @@ List<SkillHit> matchAdditionSkills(CompositeAddition item) {
     final hits = <SkillHit>[const SkillHit(skillId: 'addition.multi_operand', direct: true)];
     final seen = <String>{'addition.multi_operand'};
     for (final step in item.steps) {
-      for (final id in _binarySkillIds(step.analysis)) {
+      for (final id in binaryAdditionSkillIds(step.analysis)) {
         if (seen.add(id)) hits.add(SkillHit(skillId: id, direct: false));
       }
     }
     return hits;
   }
   final analysis = item.steps.single.analysis;
-  return [for (final id in _binarySkillIds(analysis)) SkillHit(skillId: id, direct: true)];
+  return [for (final id in binaryAdditionSkillIds(analysis)) SkillHit(skillId: id, direct: true)];
 }
 
-List<String> _binarySkillIds(AdditionAnalysis analysis) {
+List<String> binaryAdditionSkillIds(AdditionAnalysis analysis) {
   final a = analysis.a;
   final b = analysis.b;
   final digitsA = a == BigInt.zero ? 1 : a.toString().length;

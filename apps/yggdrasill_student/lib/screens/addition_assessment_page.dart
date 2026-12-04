@@ -37,6 +37,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
   late final Map<String, dynamic> _plan = _readPlan();
   late final _settings = AdditionAssessmentSettings.fromPlan(_plan);
   final _answer = StringBuffer();
+  bool _rationalKeyboard = false;
   final _pencilKey = GlobalKey<PencilInputPadState>();
   int _inkStep = -1;
   bool _submitting = false;
@@ -45,6 +46,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
   final _presented = <String>{};
   int _position = 0;
   final _bySkill = <String, List<SkillObservation>>{};
+  final _observedSkillLabels = <String, String>{};
   final _purposes = [0, 0, 0, 0];
   final _session = WidgetsBinding.instance.samplingClock.stopwatch();
   final _itemClock = WidgetsBinding.instance.samplingClock.stopwatch();
@@ -99,6 +101,9 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
   late final _operationDeck = NaturalAssessmentDeck(
       TrainingRequest(
         digits: _operandDigits,
+        denominatorLimit: rationalDenominatorLimit(_planScope['denominatorLimit']),
+        rationalFormat: RationalFormat.from(_planScope['rationalFormat']),
+        rationalCourse: RationalCourse.fromPlan(_planScope['rationalCourse']),
         carry: _scope.carry,
         count: _questionLimit,
         allowZero: true,
@@ -107,7 +112,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
         seed: _seed,
       ),
       operation: _settings.operation);
-  NaturalCalculation? _calculation;
+  TrainingCalculation? _calculation;
   Map<String, SkillEstimate> get _estimates => {
         for (final entry in _bySkill.entries)
           entry.key: estimateSkill(SkillEstimateInput(
@@ -121,6 +126,8 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
   int get _timeLimitMs => _settings.timeLimitSec * 1000;
   int get _questionLimit => _settings.questionLimit;
   int get _seed => (_plan['seed'] as num?)?.toInt() ?? 1;
+
+  Map get _planScope => _plan['scope'] is Map ? _plan['scope'] as Map : const {};
 
   AdaptiveScope get _scope {
     final raw = _plan['scope'];
@@ -343,6 +350,13 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
     if (item == null) return;
     _itemOutcomes.add({
       'expression': item.expr,
+      if (_calculation case final SkillCalculation model) 'skillId': model.skillId,
+      if (_calculation case final RationalCalculation model) ...{
+        'steps': model.steps,
+        'naturalSteps': model.naturalSteps.map((step) => step.toJson()).toList(),
+        if (_answer.isNotEmpty && correct != null) 'submittedValue': _answer.toString(),
+        if (outcome == 'wrong') 'possibleErrors': model.possibleErrors(_answer.toString()).map((e)=>e.name).toList(),
+      },
       'outcome': outcome,
       'elapsedMs': elapsedMs,
       'cutoffMs': _cutoffMs,
@@ -385,7 +399,11 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
     } else {
       _graded += 1;
       if (correct) _correct += 1;
+      if (_calculation case final SkillCalculation product) {
+        _observedSkillLabels[product.skillId] = product.skillLabel;
+      }
       final hits = switch (_calculation) {
+        SkillCalculation item => [SkillHit(skillId: item.skillId, direct: true)],
         SubtractionCalculation item => [
             SkillHit(skillId: item.skill.id, direct: true)
           ],
@@ -406,7 +424,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
               correct: correct,
               timeEligible: true,
               elapsedMs: elapsedMs,
-              standardMs: item.timeMs,
+              standardMs: _calculation is RationalCalculation ? _calculation!.timeMs : item.timeMs,
             ));
       }
     }
@@ -445,7 +463,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
                 ? '몫과 나머지를 모두 입력해 주세요.'
                 : inkMs == null
                     ? '답을 입력해 주세요.'
-                    : '필기를 읽지 못했어요. 답을 다시 써 주세요.',
+                    : _rationalKeyboard ? '분수나 소수로 답을 완성해 주세요.' : '필기를 읽지 못했어요. 답을 다시 써 주세요.',
             icon: Icons.edit_outlined,
           );
           return;
@@ -460,7 +478,11 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
           : _calculation is ProductCalculation
               ? (_calculation as ProductCalculation)
                   .accepts(_answer.toString(), _remainderAnswer.toString())
-              : _answer.toString() == _calculation!.answer.toString();
+              : _calculation is RationalCalculation
+                  ? (_calculation as RationalCalculation).accepts(_answer.toString())
+              : _calculation is SignedCalculation
+                  ? parseSignedAnswer(_answer.toString()) == _calculation!.answer
+                  : _answer.toString() == _calculation!.answer.toString();
       final outcome = late
           ? 'timeout'
           : skip
@@ -521,6 +543,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
       'activeMs': _session.elapsedMilliseconds,
       'mode': _adaptive ? 'adaptive' : 'fixed',
       'cutoffVersion': _settings.operation.cutoffVersion,
+      if (_settings.operation.isRational) 'rationalCourse': RationalCourse.fromPlan(_planScope['rationalCourse']).name,
       'targetGrade': widget.targetGrade,
       'remainingLives': _lives,
       'timeouts': _timeouts,
@@ -544,7 +567,13 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
 
   List<String> _labels(List<String> statuses) {
     final labels = <String>[];
-    final skills = _settings.operation.isProduct
+    final skills = _settings.operation == ArithmeticOp.integerAdd
+        ? {for (final s in IntegerAdditionSkill.values) s.id: s.label}
+        : _settings.operation == ArithmeticOp.integerSub
+        ? {for (final s in IntegerSubtractionSkill.values) s.id: s.label}
+        : _settings.operation.isSignedProduct || _settings.operation.isRational
+        ? _observedSkillLabels
+        : _settings.operation.isProduct
         ? productSkillLabels
         : _settings.isSubtraction
             ? {for (final s in SubtractionSkill.values) s.id: s.label}
@@ -577,7 +606,8 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
             candidateSelector: (candidates) =>
                 pickPlausibleHandwritingCandidate(
               candidates,
-              answerKind: 'subjective',
+              answerKind: _settings.operation.isRational ? 'rational' : _settings.operation.isSigned
+                  ? 'integer' : 'subjective',
             ),
             remoteRecognizer: (png) =>
                 TextbookApi.instance.recognizeHandwriting(
@@ -619,7 +649,10 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
               setState(() {
                 buffer
                   ..clear()
-                  ..write(cleaned);
+                  ..write(_settings.operation.isRational
+                      ? (parseRationalAnswer(sourceLatex ?? '') ?? parseRationalAnswer(text))?.toString() ?? ''
+                      : _settings.operation.isSigned
+                      ? parseSignedAnswer(cleaned)?.toString() ?? '' : cleaned);
               });
             },
           )),
@@ -728,6 +761,32 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
                                     ])),
                               ],
                             ]))
+                      else if (_settings.operation.isRational && _rationalKeyboard)
+                        Positioned(
+                          top: top + 220, left: 28, right: 28,
+                          child: Center(child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 320),
+                            child: TextField(
+                              key: ValueKey('rational-answer-$step'),
+                              autofocus: true,
+                              readOnly: _submitting,
+                              textAlign: TextAlign.center,
+                              keyboardType: TextInputType.text,
+                              textInputAction: TextInputAction.done,
+                              decoration: const InputDecoration(labelText: '내 답', hintText: '예: -1/2, 0.5, 0.(3)'),
+                              onChanged: (text) {
+                                if (_done || _position != step || _submitting) return;
+                                setState(() {
+                                  final value = parseRationalAnswer(text);
+                                  _inkStep = text.trim().isEmpty ? -1 : step;
+                                  _firstInkMs = value == null || (_byTime && _stopNow) ? null : _itemClock.elapsedMilliseconds;
+                                  _answer..clear()..write(value?.toString() ?? '');
+                                });
+                              },
+                              onSubmitted: (_) => _submit(skip: false),
+                            ),
+                          )),
+                        )
                       else
                         Positioned.fill(child: _inkPad(step)),
                       Positioned(
@@ -787,6 +846,20 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
+                            if (_settings.operation.isRational)
+                              IconButton(
+                                tooltip: _rationalKeyboard ? '필기로 답 쓰기' : '키보드로 답 입력',
+                                icon: Icon(_rationalKeyboard ? Icons.edit_outlined : Icons.keyboard_outlined),
+                                onPressed: _submitting ? null : () {
+                                  FocusScope.of(context).unfocus();
+                                  setState(() {
+                                    _rationalKeyboard = !_rationalKeyboard;
+                                    _inkStep = -1;
+                                    _firstInkMs = null;
+                                    _answer.clear();
+                                  });
+                                },
+                              ),
                             if (_comboChallenge)
                               Flexible(
                                 child: IgnorePointer(

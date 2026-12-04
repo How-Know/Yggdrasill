@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:ygg_arithmetic/ygg_arithmetic.dart' show ArithmeticOp, TrainingOperation;
+import 'package:ygg_arithmetic/ygg_arithmetic.dart' show ArithmeticOp, TrainingOperation, RationalOperation;
 
 import '../../services/arithmetic_model_repository.dart';
 import '../../services/arithmetic_primitive_service.dart';
@@ -1188,8 +1188,8 @@ class _ArithmeticScreenState extends State<ArithmeticScreen> {
           onTap: () => setState(() => _additionModel = true),
           child: const Text('자연수 덧셈 모델', style: TextStyle(color: kThinkText, fontSize: 13, fontWeight: FontWeight.w700)),
         ),
-      for (final op in [ArithmeticOp.sub, ArithmeticOp.mul, ArithmeticOp.div])
-        if (open && category == op.naturalLabel)
+      for (final op in [ArithmeticOp.sub, ArithmeticOp.mul, ArithmeticOp.div, ArithmeticOp.integerAdd, ArithmeticOp.integerSub, ArithmeticOp.integerMul, ArithmeticOp.integerDiv, ...ArithmeticOp.values.where((op) => op.isRational)])
+        if (open && category == (op.isSigned || op.isRational ? '정수·유리수 부호 연산' : op.naturalLabel))
           _outlineRow(key: ValueKey(op == ArithmeticOp.sub ? 'natural-subtraction-model' : 'natural-${op.name}-model'), height: 36, indent: 28,
             selected: _operationModel == op, onTap: () => setState(() => _operationModel = op),
             child: Text('${op.naturalLabel} 모델', style: const TextStyle(color: kThinkText, fontSize: 13, fontWeight: FontWeight.w700))),

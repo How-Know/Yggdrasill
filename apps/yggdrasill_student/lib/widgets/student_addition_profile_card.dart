@@ -160,6 +160,8 @@ class _AdditionReport extends StatelessWidget {
                 onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                         builder: (_) => AdditionProfilePractice(
+                            operation: profile.operation,
+                            course: profile.runs.first.rationalCourse,
                             expression: example.display))),
                 child: const Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,

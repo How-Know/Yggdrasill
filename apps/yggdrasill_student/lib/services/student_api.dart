@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:ygg_arithmetic/ygg_arithmetic.dart' show AdditionAssessmentSettings, ArithmeticOp, TrainingOperation;
+import 'package:ygg_arithmetic/ygg_arithmetic.dart' show AdditionAssessmentSettings, ArithmeticOp, TrainingOperation, RationalOperation;
 
 import 'app_config.dart';
 import 'addition_profile.dart';
@@ -1557,7 +1557,15 @@ class StudentApi {
 
   Future<void> saveAdditionResult(
       String item, String run, Map<String, dynamic> result, {ArithmeticOp operation = ArithmeticOp.add}) async {
-    await _client.rpc(operation.isProduct ? 'student_save_product_result_v1' : operation == ArithmeticOp.sub ? 'student_save_subtraction_result_v1' : 'student_save_addition_result_v1', params: {
+    final rpc = switch (operation) {
+      ArithmeticOp.integerAdd => 'student_save_integer_addition_result_v1',
+      ArithmeticOp.integerSub => 'student_save_integer_subtraction_result_v1',
+      ArithmeticOp.sub => 'student_save_subtraction_result_v1',
+      ArithmeticOp.add => 'student_save_addition_result_v1',
+      ArithmeticOp.mul || ArithmeticOp.div || ArithmeticOp.integerMul || ArithmeticOp.integerDiv => 'student_save_product_result_v1',
+      ArithmeticOp.rationalAdd || ArithmeticOp.rationalSub || ArithmeticOp.rationalMul || ArithmeticOp.rationalDiv => 'student_save_rational_result_v1',
+    };
+    await _client.rpc(rpc, params: {
       'p_item': item,
       'p_run': run,
       'p_result': result,
@@ -1568,12 +1576,20 @@ class StudentApi {
   Future<AdditionProfile> additionProfile({ArithmeticOp operation = ArithmeticOp.add}) async {
     final id = await identity();
     if (id == null) throw StateError('학생 정보를 찾지 못했습니다.');
+    final table = switch (operation) {
+      ArithmeticOp.integerAdd => 'integer_addition_assessment_runs',
+      ArithmeticOp.integerSub => 'integer_subtraction_assessment_runs',
+      ArithmeticOp.sub => 'subtraction_assessment_runs',
+      ArithmeticOp.add => 'addition_assessment_runs',
+      ArithmeticOp.mul || ArithmeticOp.div || ArithmeticOp.integerMul || ArithmeticOp.integerDiv => 'product_assessment_runs',
+      ArithmeticOp.rationalAdd || ArithmeticOp.rationalSub || ArithmeticOp.rationalMul || ArithmeticOp.rationalDiv => 'rational_assessment_runs',
+    };
     var query = _client
-        .from(operation.isProduct ? 'product_assessment_runs' : operation == ArithmeticOp.sub ? 'subtraction_assessment_runs' : 'addition_assessment_runs')
+        .from(table)
         .select('finished_at,result')
         .eq('academy_id', id.academyId)
         .eq('student_id', id.studentId);
-    if (operation.isProduct) query = query.eq('operation', operation.name);
+    if (operation.isProduct || operation.isRational) query = query.eq('operation', operation.name);
     final rows = await query.order('finished_at', ascending: false)
         .order('run_key')
         .limit(20);
