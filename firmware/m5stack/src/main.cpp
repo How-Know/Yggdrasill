@@ -77,6 +77,11 @@ static uint32_t g_last_mqtt_rx_any_ms = 0;
 static uint32_t g_last_mqtt_rx_ack_ms = 0;
 static uint32_t g_last_mqtt_rx_homeworks_ms = 0;
 static uint32_t g_last_mqtt_rx_student_info_ms = 0;
+// 과제 목록이 새로 오면(채점·계획 저장 등) 반가워요 화면 숫자도 다시 받아 온다.
+// 목록이 연달아 와도 서버에 몰아 묻지 않도록 15초에 한 번으로 묶고, 마지막 변경은 놓치지 않는다.
+static const uint32_t STATS_REFRESH_MIN_GAP_MS = 15000;
+static bool g_stats_refresh_wanted = false;
+static uint32_t g_last_stats_refresh_ms = 0;
 static uint32_t g_last_watchdog_soft_ms = 0;
 static uint32_t g_last_watchdog_hard_ms = 0;
 static bool g_has_homeworks_sync_state = false;
@@ -216,14 +221,51 @@ static lv_indev_drv_t g_lv_indev_drv;
 static lv_indev_t* g_lv_indev = nullptr;
 static void lvgl_touch_read_cb(lv_indev_drv_t* drv, lv_indev_data_t* data) {
   (void)drv;
+  // 터치 칩이 한두 번 값을 놓치면 누르고 있는 중에도 "뗌"으로 읽혀서 드래그가 끊기고
+  // 길게 누르기가 취소된다. 짧은 끊김은 계속 누른 것으로 본다.
+  static const uint32_t kReleaseHoldMs = 35;
+  // 손가락을 가만히 대고 있어도 좌표가 1~2픽셀씩 흔들린다. 이만큼은 움직임으로 치지 않는다.
+  static const int kJitterPx = 2;
+  static bool s_down = false;
+  static uint32_t s_last_seen_ms = 0;
+  static lv_coord_t s_x = 0;
+  static lv_coord_t s_y = 0;
+
+  const uint32_t now = millis();
   auto d = M5.Touch.getDetail();
   if (d.isPressed()) {
-    data->state = LV_INDEV_STATE_PRESSED;
-    data->point.x = d.x;
-    data->point.y = d.y;
-  } else {
-    data->state = LV_INDEV_STATE_RELEASED;
+    // Core2는 화면 아래 테두리(y 240~279)도 터치로 잡힌다. 화면 맨 아랫줄로 붙여서
+    // 테두리에서 위로 쓸어 올리는 동작이 아래 시트 손잡이에 닿게 한다.
+    int x = d.x;
+    int y = d.y;
+    const int w = (int)lv_disp_get_hor_res(NULL);
+    const int h = (int)lv_disp_get_ver_res(NULL);
+    if (x < 0) x = 0;
+    if (x > w - 1) x = w - 1;
+    if (y < 0) y = 0;
+    if (y > h - 1) y = h - 1;
+    if (!s_down) {
+      s_x = (lv_coord_t)x;
+      s_y = (lv_coord_t)y;
+    } else {
+      int dx = x - s_x;
+      int dy = y - s_y;
+      if (dx < 0) dx = -dx;
+      if (dy < 0) dy = -dy;
+      if (dx > kJitterPx || dy > kJitterPx) {
+        s_x = (lv_coord_t)x;
+        s_y = (lv_coord_t)y;
+      }
+    }
+    s_down = true;
+    s_last_seen_ms = now;
+  } else if (s_down && (now - s_last_seen_ms) >= kReleaseHoldMs) {
+    s_down = false;
   }
+  // 뗀 뒤에도 마지막 좌표를 넘겨야 LVGL이 뗀 자리를 정확히 안다.
+  data->point.x = s_x;
+  data->point.y = s_y;
+  data->state = s_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
   data->continue_reading = 0;
 }
 static lv_obj_t* g_lblTitle = nullptr;
@@ -1633,6 +1675,7 @@ void loop() {
       g_first_ui_data_ready = true;
       g_restored_binding_guard_active = false;
       publish_homeworks_sync_ack(meta, (unsigned)arr.size());
+      g_stats_refresh_wanted = true;
     } else {
       Serial.printf("[M5SYNC][parse_error] device=%s student=%s err=%s len=%u\n",
                     deviceId.c_str(),
@@ -1696,6 +1739,16 @@ void loop() {
           Serial.println("[LIST-DIAG] published:\n" + diag);
         }
       }
+    }
+  }
+
+  if (g_stats_refresh_wanted && studentId.length() > 0 && mqtt.connected()) {
+    const uint32_t nowStats = millis();
+    if (g_last_stats_refresh_ms == 0 || (nowStats - g_last_stats_refresh_ms) >= STATS_REFRESH_MIN_GAP_MS) {
+      g_stats_refresh_wanted = false;
+      g_last_stats_refresh_ms = nowStats;
+      Serial.println("[STATS] refresh student_info after homeworks update");
+      fw_publish_student_info(studentId.c_str());
     }
   }
 

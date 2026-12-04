@@ -1,6 +1,7 @@
 #include "screensaver.h"
 #include <Arduino.h>
 #include <M5Unified.h>
+#include <WiFi.h>
 
 // Forward declaration from ui_port (화면보호기는 삭제 대신 숨김으로 진입해 복귀 시 복원)
 extern void ui_before_screensaver(void);
@@ -28,6 +29,17 @@ static const uint32_t kFaceIntervalMs = 30UL * 60UL * 1000UL;
 
 static screensaver_wake_cb_t g_wake_cb = NULL;
 static volatile bool g_touch_pressed = false;
+
+// 화면이 꺼진 동안만 와이파이 절전을 켠다(공유기 신호 주기에 맞춰 잠깐씩만 깬다).
+// 칩 속도를 낮추는 것은 넣지 않는다: 1호기에서 속도를 바꾸면 5초 뒤 와이파이가
+// 끊겼다(BEACON_TIMEOUT) 다시 붙는 것이 매번 재현됐다.
+static void power_save_set(bool on) {
+    static bool s_on = false;
+    if (s_on == on) return;
+    s_on = on;
+    WiFi.setSleep(on);
+    Serial.printf("[POWER] wifi_sleep=%d\n", on ? 1 : 0);
+}
 
 void screensaver_set_wake_callback(screensaver_wake_cb_t cb) { g_wake_cb = cb; }
 void screensaver_notify_touch(bool pressed) { g_touch_pressed = pressed; }
@@ -707,6 +719,7 @@ static void enter_display_sleep(void) {
     Serial.println("[SCREENSAVER] Display sleep");
     M5.Display.sleep();
     g_display_sleeping = true;
+    power_save_set(true);
     if (g_blink_timer) { lv_timer_pause(g_blink_timer); }
     if (g_blink_once_timer) { lv_timer_pause(g_blink_once_timer); }
 }
@@ -724,7 +737,8 @@ void screensaver_poll(void) {
     }
 
     if (!g_saver_scr && !g_display_sleeping && now - g_last_activity_ms > g_timeout_ms) {
-        bool face_allowed = (g_last_face_ms == 0) || ((now - g_last_face_ms) >= kFaceIntervalMs);
+        // 얼굴 화면보호기는 쓰지 않는다(화면이 켜진 채라 전기만 쓴다). 바로 화면을 끈다.
+        bool face_allowed = false;
         Serial.printf("[SCREENSAVER] Timeout reached. now=%lu, last=%lu, delta=%lu, threshold=%lu face=%d\n",
                       now, g_last_activity_ms, now - g_last_activity_ms, g_timeout_ms, face_allowed ? 1 : 0);
         if (face_allowed) {
@@ -756,6 +770,7 @@ void screensaver_check_shake(void) {
         Serial.printf("[SCREENSAVER] Shake detected! accel=%.2f - returning to main screen\n", accel_magnitude);
         
         // Wake display
+        power_save_set(false);
         M5.Display.wakeup();
         M5.Display.setBrightness(128);
         g_display_sleeping = false;
@@ -793,6 +808,7 @@ void screensaver_check_shake(void) {
 void screensaver_dismiss(void) {
     if (!g_saver_scr && !g_display_sleeping) return;
     if (g_display_sleeping) {
+        power_save_set(false);
         M5.Display.wakeup();
         M5.Display.setBrightness(128);
         g_display_sleeping = false;

@@ -18,10 +18,13 @@ extern String studentId;
 // Small bitmap font for meta text (school/grade)
 extern const lv_font_t kakao_kr_16;
 extern const lv_font_t kakao_kr_24;
+extern const lv_font_t sw_digits_44;
 
 // External icon declarations
 LV_IMG_DECLARE(home_64dp_E3E3E3_FILL0_wght400_GRAD0_opsz48);
 LV_IMG_DECLARE(icon_back_left);
+LV_IMG_DECLARE(ui_shape_back_chevron_36);
+LV_IMG_DECLARE(ui_shape_sw_button_68);
 LV_IMG_DECLARE(avatar_fluent_owl);
 LV_IMG_DECLARE(avatar_fluent_fox);
 LV_IMG_DECLARE(avatar_fluent_panda);
@@ -55,6 +58,14 @@ LV_IMG_DECLARE(play_arrow_100dp_999999_FILL0_wght400_GRAD0_opsz48);
 LV_IMG_DECLARE(stop_100dp_999999_FILL0_wght400_GRAD0_opsz48);
 LV_IMG_DECLARE(lists_100dp_999999_FILL0_wght400_GRAD0_opsz48);
 LV_IMG_DECLARE(check_100dp_999999_FILL0_wght400_GRAD0_opsz48);
+// Icons8 iOS 외곽선, 표시 크기 그대로(48)라 확대·축소 없이 그린다. src/icons8_menu.c
+LV_IMG_DECLARE(icons8_menu_list_48);
+LV_IMG_DECLARE(icons8_menu_stopwatch_48);
+LV_IMG_DECLARE(icons8_menu_info_48);
+LV_IMG_DECLARE(icons8_menu_settings_48);
+LV_IMG_DECLARE(icons8_sheet_question_40);
+LV_IMG_DECLARE(icons8_sheet_home_40);
+LV_IMG_DECLARE(icons8_sheet_add_40);
 
 extern void screensaver_attach_activity(lv_obj_t* root);
 
@@ -73,6 +84,71 @@ static lv_coord_t s_ui_w = 320;
 static lv_coord_t s_ui_h = 240;
 static lv_coord_t s_welcome_dx = 0;
 static lv_coord_t s_welcome_dy = 0;
+
+// ===== 색 묶음 (다크 / 화이트) =====
+// 값은 학습앱 최신 화면(학원 탭, FabTabBarTokens / PreviewAcademyPanelStyle)에서 옮긴 것이다.
+// 배치는 애플 워치 목록(검정 바탕, 둥근 회색 줄, 큰 제목 + 오른쪽 위 시계)을 따른다.
+// 새로 고치는 화면은 lv_color_hex 를 직접 쓰지 말고 ui_pal() 로 색을 가져온다.
+struct UiPalette {
+  uint32_t surface_base;   // 화면 배경
+  uint32_t surface_panel;  // 목록 줄·카드
+  uint32_t surface_field;  // 눌림·보조 버튼 바탕
+  uint32_t border;         // 구분선
+  uint32_t text;           // 본문
+  uint32_t text_sub;       // 보조 글자
+  uint32_t accent;         // 강조(초록)
+};
+static const UiPalette kUiDark = {
+  0x000000, 0x1C1C1E, 0x2C2C2E, 0x38383A, 0xFFFFFF, 0x8E8E93, 0x33A373
+};
+static const UiPalette kUiLight = {
+  0xF8F8F8, 0xF1F1F1, 0xE5E5EA, 0xE5E5EA, 0x000000, 0x6B6B6B, 0x33A373
+};
+static bool s_ui_light = false;  // 기본값: 다크
+static const UiPalette& ui_pal() { return s_ui_light ? kUiLight : kUiDark; }
+static void ui_theme_load() {
+  Preferences prefs;
+  if (prefs.begin("m5cfg", true)) {
+    s_ui_light = prefs.getBool("ui_light", false);
+    prefs.end();
+  }
+}
+// 색을 따로 지정하지 않은 글자는 LVGL 기본 테마 색을 쓴다. 기본 테마의 밝기와
+// 버튼 글자색을 지금 모드에 맞춘다. 화면 장치가 준비된 뒤에 불러야 한다.
+static lv_style_t s_ui_btn_text_style;
+static bool s_ui_btn_text_style_inited = false;
+static lv_theme_t s_ui_lv_theme;
+static void ui_lv_theme_apply_cb(lv_theme_t* th, lv_obj_t* obj) {
+  (void)th;
+  if (lv_obj_check_type(obj, &lv_btn_class)) lv_obj_add_style(obj, &s_ui_btn_text_style, 0);
+}
+static void ui_apply_lv_theme() {
+  lv_disp_t* d = lv_disp_get_default();
+  if (!d) return;
+  if (!s_ui_btn_text_style_inited) {
+    lv_style_init(&s_ui_btn_text_style);
+    s_ui_btn_text_style_inited = true;
+  }
+  lv_style_set_text_color(&s_ui_btn_text_style, lv_color_hex(ui_pal().text));
+  lv_theme_t* base = lv_theme_default_init(d, lv_color_hex(ui_pal().accent), lv_palette_main(LV_PALETTE_RED),
+                                           !s_ui_light, LV_FONT_DEFAULT);
+  if (!base) return;
+  s_ui_lv_theme = *base;
+  lv_theme_set_parent(&s_ui_lv_theme, base);
+  lv_theme_set_apply_cb(&s_ui_lv_theme, ui_lv_theme_apply_cb);
+  lv_disp_set_theme(d, &s_ui_lv_theme);
+  lv_obj_report_style_change(&s_ui_btn_text_style);
+}
+static void ui_theme_save() {
+  Preferences prefs;
+  if (prefs.begin("m5cfg", false)) {
+    prefs.putBool("ui_light", s_ui_light);
+    prefs.end();
+  }
+}
+static lv_obj_t* s_list_count_lbl = nullptr;  // 등원 예정 리스트 머리줄의 "N명"
+static lv_obj_t* s_list_clock_lbl = nullptr;  // 같은 머리줄의 시계
+static lv_timer_t* s_list_clock_timer = nullptr;
 
 static bool ui_is_round() {
 #ifdef CFG_BOARD_STOPWATCH
@@ -165,6 +241,13 @@ static int s_homework_due_count = -1;
 static int s_plan_minutes = -1;
 static int s_remaining_minutes = -1;
 static int s_progress_percent = 0;
+// 오늘 등원 후 풀이 지표(서버 계산). 값이 없으면 -1.
+static int s_today_sec_per_problem = -1;
+static int s_today_accuracy_percent = -1;
+static int s_today_avg_fix_x10 = -1;
+static lv_obj_t* s_welcome_today = nullptr;      // 왼쪽: 한 문제당 시간
+static lv_obj_t* s_welcome_accuracy = nullptr;   // 오른쪽 첫 줄: 정답률
+static lv_obj_t* s_welcome_fix = nullptr;        // 오른쪽 둘째 줄: 수정 횟수
 static lv_obj_t* s_welcome_next = nullptr;
 static lv_obj_t* s_depart_btn = nullptr;
 static lv_obj_t* s_depart_lbl = nullptr;
@@ -582,25 +665,96 @@ static void style_flat_button(lv_obj_t* btn) {
   lv_obj_set_style_shadow_ofs_y(btn, 0, LV_PART_MAIN);
 }
 
+// 안내창(확인창·알림창) 공용 모양: 패널색 바탕, 가는 테두리, 둥근 모서리 24, 안쪽 여백 16.
+// 버튼은 높이 44 캡슐(취소 = 입력칸색, 확인 = 초록)로 맞춘다.
+static void style_dialog_card(lv_obj_t* box) {
+  const UiPalette& pal = ui_pal();
+  lv_obj_set_style_bg_color(box, lv_color_hex(pal.surface_panel), 0);
+  lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(box, 1, 0);
+  lv_obj_set_style_border_color(box, lv_color_hex(pal.border), 0);
+  lv_obj_set_style_radius(box, 24, 0);
+  lv_obj_set_style_pad_all(box, 16, 0);
+  lv_obj_set_style_shadow_width(box, 0, 0);
+}
+
 static void style_pill_confirm(lv_obj_t* btn) {
   if (!btn) return;
   style_flat_button(btn);
   lv_obj_set_style_radius(btn, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_bg_color(btn, lv_color_hex(0x1FA95B), 0);
+  lv_obj_set_style_bg_color(btn, lv_color_hex(ui_pal().accent), 0);
+  lv_obj_set_style_text_color(btn, lv_color_hex(0xFFFFFF), 0);
   lv_obj_set_style_border_width(btn, 0, 0);
 }
 
+// 공용 뒤로가기: 36px 동그라미 안에 선으로 그린 꺾쇠(‹). 그림 파일이 아니라
+// 선이라 또렷하고, 모드에 따라 색이 바뀐다.
+static const lv_coord_t kBackBtnX = 8;
+static const lv_coord_t kBackBtnY = 4;
+static const lv_coord_t kPageHeaderH = 44;
 static void style_back_button(lv_obj_t* btn) {
   if (!btn) return;
   style_flat_button(btn);
   lv_obj_set_size(btn, 36, 36);
   lv_obj_set_style_radius(btn, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_bg_color(btn, lv_color_hex(0x1E1E1E), 0);
+  lv_obj_set_style_bg_color(btn, lv_color_hex(ui_pal().surface_panel), 0);
+  lv_obj_set_style_bg_color(btn, lv_color_hex(ui_pal().surface_field), LV_STATE_PRESSED);
+  lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(btn, 0, 0);
+  lv_obj_set_style_pad_all(btn, 0, 0);
+  lv_obj_set_style_translate_y(btn, 0, LV_STATE_PRESSED);
+  lv_obj_set_style_transform_width(btn, 0, LV_STATE_PRESSED);
+  lv_obj_set_style_transform_height(btn, 0, LV_STATE_PRESSED);
+  // 꺾쇠는 미리 매끈하게 그려 둔 그림(버튼과 같은 36x36)을 색만 입혀 쓴다.
   lv_obj_t* img = lv_img_create(btn);
-  lv_img_set_src(img, &icon_back_left);
-  lv_obj_center(img);
+  lv_img_set_src(img, &ui_shape_back_chevron_36);
+  lv_obj_set_style_img_recolor(img, lv_color_hex(ui_pal().text), 0);
+  lv_obj_set_style_img_recolor_opa(img, LV_OPA_COVER, 0);
+  lv_obj_set_pos(img, 0, 0);
   lv_obj_clear_flag(img, LV_OBJ_FLAG_CLICKABLE);
+}
+
+// 뒤로가기를 화면 왼쪽 위 (8,4)에 놓는다. 부모에 안쪽 여백이나 테두리가 있어도
+// 그만큼 빼서, 어느 화면이든 화면 기준으로 같은 자리에 오게 한다.
+// 부모는 화면 왼쪽 위(0,0)에서 시작하는 것이어야 한다.
+static lv_coord_t page_origin_dx(lv_obj_t* parent) {
+  return lv_obj_get_style_pad_left(parent, 0) + lv_obj_get_style_border_width(parent, 0);
+}
+static lv_coord_t page_origin_dy(lv_obj_t* parent) {
+  return lv_obj_get_style_pad_top(parent, 0) + lv_obj_get_style_border_width(parent, 0);
+}
+static void place_back_button(lv_obj_t* btn) {
+  lv_obj_t* parent = lv_obj_get_parent(btn);
+  lv_obj_add_flag(btn, LV_OBJ_FLAG_FLOATING);
+  lv_obj_set_pos(btn, kBackBtnX - page_origin_dx(parent), kBackBtnY - page_origin_dy(parent));
+  // 확인용: 화면이 다 열린 뒤(0.6초) 실제 화면 좌표를 기록에 남긴다. 어느 화면이든 x=8 y=4 여야 한다.
+  lv_timer_t* t = lv_timer_create([](lv_timer_t* tm) {
+    lv_obj_t* b = (lv_obj_t*)tm->user_data;
+    if (b && lv_obj_is_valid(b)) {
+      lv_area_t a;
+      lv_obj_get_coords(b, &a);
+      Serial.printf("[BACK] x=%d y=%d w=%d h=%d\n", (int)a.x1, (int)a.y1, (int)lv_area_get_width(&a), (int)lv_area_get_height(&a));
+    }
+  }, 600, btn);
+  lv_timer_set_repeat_count(t, 1);
+}
+
+// 공용 머리: 뒤로가기(8,4) + 굵은 제목. 어느 화면이든 같은 자리에 온다.
+// 부모가 세로 나열(flex)이어도 자리를 지키도록 떠 있는 요소로 둔다.
+static lv_obj_t* make_page_header(lv_obj_t* parent, const char* title, lv_event_cb_t back_cb) {
+  lv_obj_t* back_btn = lv_btn_create(parent);
+  style_back_button(back_btn);
+  place_back_button(back_btn);
+  if (back_cb) lv_obj_add_event_cb(back_btn, back_cb, LV_EVENT_CLICKED, NULL);
+  if (title && title[0]) {
+    lv_obj_t* lbl = lv_label_create(parent);
+    lv_obj_add_flag(lbl, LV_OBJ_FLAG_FLOATING);
+    lv_obj_set_style_text_font(lbl, &kakao_kr_24, 0);
+    lv_obj_set_style_text_color(lbl, lv_color_hex(ui_pal().text), 0);
+    lv_label_set_text(lbl, title);
+    lv_obj_set_pos(lbl, kBackBtnX + 36 + 12 - page_origin_dx(parent), 8 - page_origin_dy(parent));
+  }
+  return back_btn;
 }
 
 static void list_scroll_activity_cb(lv_event_t* e) {
@@ -759,22 +913,49 @@ extern const lv_img_dsc_t academy_logo;
 
 void ui_port_show_boot_status(void) {
   if (s_boot_status_overlay && lv_obj_is_valid(s_boot_status_overlay)) return;
+  ui_theme_load();  // 로딩 화면은 ui_port_init 보다 먼저 뜰 수 있다
+  const UiPalette& pal = ui_pal();
   lv_obj_t* parent = s_stage && lv_obj_is_valid(s_stage) ? s_stage : lv_scr_act();
   s_boot_status_overlay = lv_obj_create(parent);
   lv_obj_set_size(s_boot_status_overlay, lv_pct(100), lv_pct(100));
   lv_obj_align(s_boot_status_overlay, LV_ALIGN_TOP_LEFT, 0, 0);
-  lv_obj_set_style_bg_color(s_boot_status_overlay, lv_color_hex(0x071012), 0);
+  lv_obj_set_style_bg_color(s_boot_status_overlay, lv_color_hex(pal.surface_base), 0);
   lv_obj_set_style_bg_opa(s_boot_status_overlay, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_boot_status_overlay, 0, 0);
   lv_obj_set_style_radius(s_boot_status_overlay, 0, 0);
   lv_obj_set_style_pad_all(s_boot_status_overlay, 8, 0);
+  lv_obj_set_style_pad_row(s_boot_status_overlay, 0, 0);
   lv_obj_set_flex_flow(s_boot_status_overlay, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(s_boot_status_overlay, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_clear_flag(s_boot_status_overlay, LV_OBJ_FLAG_SCROLLABLE);
 
-  lv_obj_t* logo_shell = lv_obj_create(s_boot_status_overlay);
-  lv_obj_set_size(logo_shell, 126, 126);
-  lv_obj_set_style_radius(logo_shell, 63, 0);
+  // 워치의 활동 고리처럼, 로고를 감싼 고리가 진행률만큼 초록으로 찬다.
+  lv_obj_t* ring_box = lv_obj_create(s_boot_status_overlay);
+  lv_obj_set_size(ring_box, 128, 128);
+  lv_obj_set_style_bg_opa(ring_box, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_border_width(ring_box, 0, 0);
+  lv_obj_set_style_pad_all(ring_box, 0, 0);
+  lv_obj_clear_flag(ring_box, LV_OBJ_FLAG_SCROLLABLE);
+
+  s_boot_progress_bar = lv_arc_create(ring_box);
+  lv_obj_set_size(s_boot_progress_bar, 128, 128);
+  lv_obj_center(s_boot_progress_bar);
+  lv_arc_set_rotation(s_boot_progress_bar, 270);
+  lv_arc_set_bg_angles(s_boot_progress_bar, 0, 360);
+  lv_arc_set_range(s_boot_progress_bar, 0, 100);
+  lv_arc_set_value(s_boot_progress_bar, 5);
+  lv_obj_remove_style(s_boot_progress_bar, NULL, LV_PART_KNOB);
+  lv_obj_clear_flag(s_boot_progress_bar, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_style_arc_width(s_boot_progress_bar, 6, LV_PART_MAIN);
+  lv_obj_set_style_arc_width(s_boot_progress_bar, 6, LV_PART_INDICATOR);
+  lv_obj_set_style_arc_color(s_boot_progress_bar, lv_color_hex(pal.surface_field), LV_PART_MAIN);
+  lv_obj_set_style_arc_color(s_boot_progress_bar, lv_color_hex(pal.accent), LV_PART_INDICATOR);
+  lv_obj_set_style_arc_rounded(s_boot_progress_bar, true, LV_PART_INDICATOR);
+
+  lv_obj_t* logo_shell = lv_obj_create(ring_box);
+  lv_obj_set_size(logo_shell, 100, 100);
+  lv_obj_center(logo_shell);
+  lv_obj_set_style_radius(logo_shell, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_bg_color(logo_shell, lv_color_hex(0xFFFFFF), 0);
   lv_obj_set_style_bg_opa(logo_shell, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(logo_shell, 0, 0);
@@ -783,34 +964,22 @@ void ui_port_show_boot_status(void) {
 
   lv_obj_t* logo = lv_img_create(logo_shell);
   lv_img_set_src(logo, &academy_logo);
-  lv_img_set_zoom(logo, 213);
+  lv_img_set_zoom(logo, 169);
   lv_obj_center(logo);
-  lv_obj_set_style_pad_bottom(logo_shell, 8, 0);
 
   lv_obj_t* name = lv_label_create(s_boot_status_overlay);
-  lv_obj_set_style_text_color(name, lv_color_hex(0xFFFFFF), 0);
+  lv_obj_set_style_text_color(name, lv_color_hex(pal.text), 0);
   lv_obj_set_style_text_font(name, &kakao_kr_24, 0);
   lv_label_set_text(name, u8"정현수학교습소");
-  lv_obj_set_style_pad_bottom(name, 14, 0);
-
-  s_boot_progress_bar = lv_bar_create(s_boot_status_overlay);
-  lv_obj_set_size(s_boot_progress_bar, 220, 8);
-  lv_obj_set_style_radius(s_boot_progress_bar, 4, 0);
-  lv_obj_set_style_bg_color(s_boot_progress_bar, lv_color_hex(0x1E2A2E), LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(s_boot_progress_bar, LV_OPA_COVER, LV_PART_MAIN);
-  lv_obj_set_style_bg_color(s_boot_progress_bar, lv_color_hex(0x35C29A), LV_PART_INDICATOR);
-  lv_obj_set_style_radius(s_boot_progress_bar, 4, LV_PART_INDICATOR);
-  lv_bar_set_range(s_boot_progress_bar, 0, 100);
-  lv_bar_set_value(s_boot_progress_bar, 5, LV_ANIM_OFF);
-  lv_obj_set_style_pad_top(s_boot_progress_bar, 0, 0);
+  lv_obj_set_style_pad_top(name, 12, 0);
 
   s_boot_status_label = lv_label_create(s_boot_status_overlay);
-  lv_obj_set_style_text_color(s_boot_status_label, lv_color_hex(0xB8C0C2), 0);
+  lv_obj_set_style_text_color(s_boot_status_label, lv_color_hex(pal.text_sub), 0);
   lv_obj_set_style_text_font(s_boot_status_label, &kakao_kr_16, 0);
   lv_label_set_long_mode(s_boot_status_label, LV_LABEL_LONG_WRAP);
   lv_obj_set_width(s_boot_status_label, 280);
   lv_obj_set_style_text_align(s_boot_status_label, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_style_pad_top(s_boot_status_label, 10, 0);
+  lv_obj_set_style_pad_top(s_boot_status_label, 4, 0);
   lv_label_set_text(s_boot_status_label, u8"준비 중...");
 
   lv_obj_move_foreground(s_boot_status_overlay);
@@ -825,7 +994,7 @@ void ui_port_update_boot_status(const char* status, int progress) {
   if (s_boot_progress_bar && lv_obj_is_valid(s_boot_progress_bar)) {
     if (progress < 0) progress = 0;
     if (progress > 100) progress = 100;
-    lv_bar_set_value(s_boot_progress_bar, progress, LV_ANIM_OFF);
+    lv_arc_set_value(s_boot_progress_bar, progress);
   }
 }
 
@@ -855,6 +1024,8 @@ static void show_homework_child_list_page(int group_idx);
 static void close_homework_child_list_page(bool animated);
 static void bottom_sheet_drag_cb(lv_event_t* e);
 static void update_battery_widget(void);
+static lv_obj_t* battery_glyph_create(lv_obj_t* parent, uint32_t frame_color);
+static void battery_glyph_set(lv_obj_t* g, int level, bool charging, uint32_t normal_color);
 static void update_hub_battery(void);
 static void hub_clock_timer_cb(lv_timer_t* timer);
 static void hide_snackbar(void);
@@ -893,7 +1064,7 @@ static void show_snackbar_phase4(int count, uint32_t color) {
   if (!s_snackbar || !lv_obj_is_valid(s_snackbar)) return;
   s_snackbar_type = 1;
   s_snackbar_click_enable_after_ms = millis() + 300;
-  lv_obj_set_style_border_color(s_snackbar, lv_color_hex(0x2A2A2A), 0);
+  lv_obj_set_style_border_color(s_snackbar, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(s_snackbar, 1, 0);
   char buf[32];
   snprintf(buf, sizeof(buf), u8"확인 과제 %d건", count);
@@ -943,24 +1114,23 @@ static void show_ota_restart_dialog(void) {
   hide_snackbar();
 
   s_ota_restart_popup = lv_obj_create(lv_layer_top());
-  lv_obj_set_size(s_ota_restart_popup, 276, 168);
+  lv_obj_set_size(s_ota_restart_popup, 288, 180);
   lv_obj_center(s_ota_restart_popup);
-  lv_obj_set_style_bg_color(s_ota_restart_popup, lv_color_hex(0x202020), 0);
+  lv_obj_set_style_bg_color(s_ota_restart_popup, lv_color_hex(ui_pal().surface_panel), 0);
   lv_obj_set_style_bg_opa(s_ota_restart_popup, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_ota_restart_popup, 1, 0);
-  lv_obj_set_style_border_color(s_ota_restart_popup, lv_color_hex(0x3A3A3A), 0);
-  lv_obj_set_style_radius(s_ota_restart_popup, 14, 0);
-  lv_obj_set_style_pad_all(s_ota_restart_popup, 12, 0);
+  lv_obj_set_style_border_color(s_ota_restart_popup, lv_color_hex(ui_pal().border), 0);
+  style_dialog_card(s_ota_restart_popup);
   lv_obj_set_style_pad_row(s_ota_restart_popup, 10, 0);
   lv_obj_clear_flag(s_ota_restart_popup, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_flex_flow(s_ota_restart_popup, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(s_ota_restart_popup, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
   lv_obj_t* msg = lv_label_create(s_ota_restart_popup);
-  lv_obj_set_width(msg, 248);
+  lv_obj_set_width(msg, 252);
   lv_obj_set_style_text_align(msg, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_font(msg, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(msg, lv_color_hex(0xD0D0D0), 0);
+  lv_obj_set_style_text_color(msg, lv_color_hex(ui_pal().text), 0);
   lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
   lv_label_set_text(msg, u8"업데이트를 위해\n다시 시작할까요?");
 
@@ -976,10 +1146,10 @@ static void show_ota_restart_dialog(void) {
   lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
   lv_obj_t* cancel_btn = lv_btn_create(row);
-  lv_obj_set_size(cancel_btn, 118, 40);
+  lv_obj_set_size(cancel_btn, 124, 44);
   lv_obj_set_style_radius(cancel_btn, LV_RADIUS_CIRCLE, 0);
   style_flat_button(cancel_btn);
-  lv_obj_set_style_bg_color(cancel_btn, lv_color_hex(0x323232), 0);
+  lv_obj_set_style_bg_color(cancel_btn, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(cancel_btn, 0, 0);
   lv_obj_t* cancel_lbl = lv_label_create(cancel_btn);
   lv_obj_set_style_text_font(cancel_lbl, &kakao_kr_16, 0);
@@ -992,7 +1162,7 @@ static void show_ota_restart_dialog(void) {
   }, LV_EVENT_CLICKED, NULL);
 
   lv_obj_t* confirm_btn = lv_btn_create(row);
-  lv_obj_set_size(confirm_btn, 118, 40);
+  lv_obj_set_size(confirm_btn, 124, 44);
   style_pill_confirm(confirm_btn);
   lv_obj_set_style_border_width(confirm_btn, 0, 0);
   lv_obj_t* confirm_lbl = lv_label_create(confirm_btn);
@@ -1024,11 +1194,11 @@ static void show_snackbar_rest(void) {
   if (!s_snackbar || !lv_obj_is_valid(s_snackbar)) return;
   s_snackbar_type = 2;
   s_rest_mode = true;
-  lv_obj_set_style_border_color(s_snackbar, lv_color_hex(0x1FA95B), 0);
+  lv_obj_set_style_border_color(s_snackbar, lv_color_hex(ui_pal().accent), 0);
   lv_obj_set_style_border_width(s_snackbar, 1, 0);
   if (s_snackbar_lbl) {
     lv_label_set_text(s_snackbar_lbl, u8"휴식 중");
-    lv_obj_set_style_text_color(s_snackbar_lbl, lv_color_hex(0x1FA95B), 0);
+    lv_obj_set_style_text_color(s_snackbar_lbl, lv_color_hex(ui_pal().accent), 0);
     lv_obj_align(s_snackbar_lbl, LV_ALIGN_LEFT_MID, 2, 0);
   }
   if (s_snackbar_dot) lv_obj_add_flag(s_snackbar_dot, LV_OBJ_FLAG_HIDDEN);
@@ -1046,7 +1216,7 @@ static void show_snackbar_notice(const char* text) {
   if (!s_snackbar || !lv_obj_is_valid(s_snackbar) || !text || !text[0]) return;
   if (s_notice_timer) { lv_timer_del(s_notice_timer); s_notice_timer = nullptr; }
   s_snackbar_type = 4;
-  lv_obj_set_style_border_color(s_snackbar, lv_color_hex(0x3A3A3A), 0);
+  lv_obj_set_style_border_color(s_snackbar, lv_color_hex(ui_pal().border), 0);
   lv_obj_set_style_border_width(s_snackbar, 1, 0);
   if (s_snackbar_lbl) {
     lv_label_set_text(s_snackbar_lbl, text);
@@ -1133,12 +1303,12 @@ static void set_child_check_cached(const char* item_id, bool checked) {
 static void apply_child_check_visual(lv_obj_t* box, lv_obj_t* mark, bool checked) {
   if (!box || !lv_obj_is_valid(box)) return;
   if (checked) {
-    lv_obj_set_style_bg_color(box, lv_color_hex(0x1B8F50), 0);
-    lv_obj_set_style_border_color(box, lv_color_hex(0x1B8F50), 0);
+    lv_obj_set_style_bg_color(box, lv_color_hex(ui_pal().accent), 0);
+    lv_obj_set_style_border_color(box, lv_color_hex(ui_pal().accent), 0);
     if (mark && lv_obj_is_valid(mark)) lv_obj_clear_flag(mark, LV_OBJ_FLAG_HIDDEN);
   } else {
-    lv_obj_set_style_bg_color(box, lv_color_hex(0x121212), 0);
-    lv_obj_set_style_border_color(box, lv_color_hex(0x575757), 0);
+    lv_obj_set_style_bg_color(box, lv_color_hex(ui_pal().surface_panel), 0);
+    lv_obj_set_style_border_color(box, lv_color_hex(ui_pal().text_sub), 0);
     if (mark && lv_obj_is_valid(mark)) lv_obj_add_flag(mark, LV_OBJ_FLAG_HIDDEN);
   }
 }
@@ -1225,35 +1395,41 @@ static void refresh_list_cb(lv_event_t* e) {
   fw_publish_list_today();
 }
 
+// 목록 끝의 "새로고침". 워치 목록 끝에 붙는 가로로 긴 캡슐 버튼 모양이다.
 static void append_refresh_button() {
   if (!s_list || !lv_obj_is_valid(s_list)) return;
-  lv_obj_t* card = lv_obj_create(s_list);
-  lv_obj_set_width(card, lv_pct(100));
-  lv_obj_set_height(card, 72);
-  lv_obj_set_style_radius(card, 10, 0);
-  lv_obj_set_style_bg_color(card, lv_color_hex(0x232326), 0);
-  lv_obj_set_style_border_color(card, lv_color_hex(0x2C2C2C), 0);
-  lv_obj_set_style_border_width(card, 2, 0);
-  lv_obj_set_style_pad_all(card, 12, 0);
-  lv_obj_t* lbl = lv_label_create(card);
-  lv_obj_set_style_text_color(lbl, lv_color_hex(0xE6E6E6), 0);
-  if (s_global_font) lv_obj_set_style_text_font(lbl, s_global_font, 0);
+  const UiPalette& pal = ui_pal();
+  lv_obj_t* btn = lv_obj_create(s_list);
+  lv_obj_set_width(btn, lv_pct(100));
+  lv_obj_set_height(btn, 44);
+  lv_obj_set_style_radius(btn, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_bg_color(btn, lv_color_hex(pal.surface_field), 0);
+  lv_obj_set_style_bg_color(btn, lv_color_hex(pal.border), LV_STATE_PRESSED);
+  lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(btn, 0, 0);
+  lv_obj_set_style_pad_all(btn, 0, 0);
+  lv_obj_set_scrollbar_mode(btn, LV_SCROLLBAR_MODE_OFF);
+  lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_t* lbl = lv_label_create(btn);
+  lv_obj_set_style_text_color(lbl, lv_color_hex(pal.accent), 0);
+  lv_obj_set_style_text_font(lbl, &kakao_kr_16, 0);
   lv_label_set_text(lbl, u8"새로고침");
   lv_obj_center(lbl);
-  lv_obj_add_event_cb(card, refresh_list_cb, LV_EVENT_CLICKED, NULL);
+  lv_obj_add_event_cb(btn, refresh_list_cb, LV_EVENT_CLICKED, NULL);
 }
 
 static void append_empty_message() {
   if (!s_list || !lv_obj_is_valid(s_list)) return;
   lv_obj_t* row = lv_obj_create(s_list);
   lv_obj_set_width(row, lv_pct(100));
-  lv_obj_set_height(row, 64);
+  lv_obj_set_height(row, 120);
   lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(row, 0, 0);
   lv_obj_set_style_pad_all(row, 8, 0);
+  lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_t* lbl = lv_label_create(row);
-  lv_obj_set_style_text_color(lbl, lv_color_hex(0xA0A0A0), 0);
-  if (s_global_font) lv_obj_set_style_text_font(lbl, s_global_font, 0);
+  lv_obj_set_style_text_color(lbl, lv_color_hex(ui_pal().text_sub), 0);
+  lv_obj_set_style_text_font(lbl, &kakao_kr_16, 0);
   lv_label_set_text(lbl, u8"등원 예정 학생이 없습니다.");
   lv_obj_center(lbl);
 }
@@ -1267,7 +1443,7 @@ static void append_homework_empty_message(lv_obj_t* list, const char* message) {
   lv_obj_set_style_border_width(row, 0, 0);
   lv_obj_set_style_pad_all(row, 8, 0);
   lv_obj_t* lbl = lv_label_create(row);
-  lv_obj_set_style_text_color(lbl, lv_color_hex(0xA0A0A0), 0);
+  lv_obj_set_style_text_color(lbl, lv_color_hex(ui_pal().text_sub), 0);
   if (s_global_font) lv_obj_set_style_text_font(lbl, s_global_font, 0);
   lv_label_set_text(lbl, message);
   lv_obj_center(lbl);
@@ -1277,7 +1453,7 @@ static lv_obj_t* create_homework_list_page(lv_obj_t* parent, lv_coord_t x) {
   lv_obj_t* list = lv_obj_create(parent);
   lv_obj_set_size(list, lv_pct(100), lv_pct(100));
   lv_obj_set_pos(list, x, 0);
-  lv_obj_set_style_bg_color(list, lv_color_hex(0x0B1112), 0);
+  lv_obj_set_style_bg_color(list, lv_color_hex(ui_pal().surface_base), 0);
   lv_obj_set_style_bg_opa(list, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(list, 0, 0);
   lv_obj_set_style_radius(list, 0, 0);
@@ -1287,7 +1463,7 @@ static lv_obj_t* create_homework_list_page(lv_obj_t* parent, lv_coord_t x) {
   lv_obj_set_style_pad_bottom(list, ui_is_round() ? ui_pad() + 24 : 28, 0);
   lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
-  lv_obj_set_style_pad_row(list, 12, 0);
+  lv_obj_set_style_pad_row(list, 8, 0);
   lv_obj_set_scroll_dir(list, LV_DIR_VER);
   lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
   lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLL_ELASTIC);
@@ -1464,7 +1640,7 @@ static void show_hw_add_menu_page(void) {
   s_hw_add_menu_screen = lv_obj_create(s_stage);
   lv_obj_set_size(s_hw_add_menu_screen, ui_col_w(), ui_is_round() ? 240 : ui_h());
   lv_obj_set_pos(s_hw_add_menu_screen, ui_w(), ui_is_round() ? (ui_h() - 240) / 2 : 0);
-  lv_obj_set_style_bg_color(s_hw_add_menu_screen, lv_color_hex(0x0B1112), 0);
+  lv_obj_set_style_bg_color(s_hw_add_menu_screen, lv_color_hex(ui_pal().surface_base), 0);
   lv_obj_set_style_bg_opa(s_hw_add_menu_screen, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_hw_add_menu_screen, 0, 0);
   lv_obj_set_style_radius(s_hw_add_menu_screen, 0, 0);
@@ -1482,7 +1658,7 @@ static void show_hw_add_menu_page(void) {
 
   lv_obj_t* back_btn = lv_btn_create(header);
   style_back_button(back_btn);
-  lv_obj_set_pos(back_btn, 8, 2);
+  place_back_button(back_btn);
   lv_obj_add_event_cb(back_btn, [](lv_event_t* e) {
     (void)e;
     close_hw_add_menu_page_animated();
@@ -1490,7 +1666,7 @@ static void show_hw_add_menu_page(void) {
 
   lv_obj_t* title = lv_label_create(header);
   lv_obj_set_style_text_font(title, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(title, lv_color_hex(0xFFFFFF), 0);
+  lv_obj_set_style_text_color(title, lv_color_hex(ui_pal().text), 0);
   lv_label_set_text(title, u8"과제추가");
   lv_obj_align(title, LV_ALIGN_LEFT_MID, 56, 1);
 
@@ -1525,7 +1701,7 @@ static void show_hw_add_menu_page(void) {
         lv_obj_set_style_shadow_width(b, 0, 0);
         lv_obj_t* lb = lv_label_create(b);
         lv_obj_set_style_text_font(lb, &kakao_kr_16, 0);
-        lv_obj_set_style_text_color(lb, lv_color_hex(0xE6E6E6), 0);
+        lv_obj_set_style_text_color(lb, lv_color_hex(ui_pal().text), 0);
         lv_label_set_text(lb, u8"서술");
         lv_obj_center(lb);
         lv_obj_add_event_cb(b, [](lv_event_t* e) {
@@ -1538,7 +1714,7 @@ static void show_hw_add_menu_page(void) {
         lv_obj_set_size(ph, r * 2, r * 2);
         lv_obj_set_pos(ph, cx, cy);
         lv_obj_set_style_radius(ph, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_color(ph, lv_color_hex(0x2A2A2A), 0);
+        lv_obj_set_style_bg_color(ph, lv_color_hex(ui_pal().surface_field), 0);
         lv_obj_set_style_bg_opa(ph, LV_OPA_40, 0);
         lv_obj_set_style_border_width(ph, 0, 0);
         lv_obj_clear_flag(ph, LV_OBJ_FLAG_CLICKABLE);
@@ -1566,7 +1742,7 @@ static void create_base_container() {
   // 단일 루트(stage)로 평탄화해 불필요한 컨테이너 중첩 제거
   s_stage = lv_obj_create(scr);
   lv_obj_set_size(s_stage, lv_pct(100), lv_pct(100));
-  lv_obj_set_style_bg_color(s_stage, lv_color_hex(0x0B1112), 0);
+  lv_obj_set_style_bg_color(s_stage, lv_color_hex(ui_pal().surface_base), 0);
   lv_obj_set_style_bg_opa(s_stage, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_stage, 0, 0);
   lv_obj_set_style_radius(s_stage, 0, 0);
@@ -1586,15 +1762,14 @@ static void show_transient_notice(const char* message) {
   lv_obj_t* popup = lv_obj_create(lv_scr_act());
   lv_obj_set_size(popup, 220, 90);
   lv_obj_center(popup);
-  lv_obj_set_style_bg_color(popup, lv_color_hex(0x202020), 0);
+  lv_obj_set_style_bg_color(popup, lv_color_hex(ui_pal().surface_panel), 0);
   lv_obj_set_style_bg_opa(popup, LV_OPA_90, 0);
   lv_obj_set_style_border_width(popup, 0, 0);
-  lv_obj_set_style_radius(popup, 12, 0);
-  lv_obj_set_style_pad_all(popup, 12, 0);
+  style_dialog_card(popup);
   lv_obj_clear_flag(popup, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_t* label = lv_label_create(popup);
   if (s_global_font) lv_obj_set_style_text_font(label, s_global_font, 0);
-  lv_obj_set_style_text_color(label, lv_color_hex(0xFFFFFF), 0);
+  lv_obj_set_style_text_color(label, lv_color_hex(ui_pal().text), 0);
   lv_label_set_text(label, message);
   lv_obj_center(label);
 
@@ -1641,24 +1816,23 @@ static void show_raise_question_confirm_popup(void) {
   if (s_raise_question_confirm_popup && lv_obj_is_valid(s_raise_question_confirm_popup)) return;
 
   s_raise_question_confirm_popup = lv_obj_create(lv_scr_act());
-  lv_obj_set_size(s_raise_question_confirm_popup, 276, 148);
+  lv_obj_set_size(s_raise_question_confirm_popup, 288, 160);
   lv_obj_center(s_raise_question_confirm_popup);
-  lv_obj_set_style_bg_color(s_raise_question_confirm_popup, lv_color_hex(0x202020), 0);
+  lv_obj_set_style_bg_color(s_raise_question_confirm_popup, lv_color_hex(ui_pal().surface_panel), 0);
   lv_obj_set_style_bg_opa(s_raise_question_confirm_popup, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_raise_question_confirm_popup, 1, 0);
-  lv_obj_set_style_border_color(s_raise_question_confirm_popup, lv_color_hex(0x3A3A3A), 0);
-  lv_obj_set_style_radius(s_raise_question_confirm_popup, 14, 0);
-  lv_obj_set_style_pad_all(s_raise_question_confirm_popup, 12, 0);
+  lv_obj_set_style_border_color(s_raise_question_confirm_popup, lv_color_hex(ui_pal().border), 0);
+  style_dialog_card(s_raise_question_confirm_popup);
   lv_obj_set_style_pad_row(s_raise_question_confirm_popup, 10, 0);
   lv_obj_clear_flag(s_raise_question_confirm_popup, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_flex_flow(s_raise_question_confirm_popup, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(s_raise_question_confirm_popup, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
   lv_obj_t* msg = lv_label_create(s_raise_question_confirm_popup);
-  lv_obj_set_width(msg, 248);
+  lv_obj_set_width(msg, 252);
   lv_obj_set_style_text_align(msg, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_font(msg, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(msg, lv_color_hex(0xD0D0D0), 0);
+  lv_obj_set_style_text_color(msg, lv_color_hex(ui_pal().text), 0);
   lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
   lv_label_set_text(msg, u8"질문 하고 싶어요.");
 
@@ -1675,10 +1849,10 @@ static void show_raise_question_confirm_popup(void) {
   lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
   lv_obj_t* cancel_btn = lv_btn_create(row);
-  lv_obj_set_size(cancel_btn, 118, 40);
+  lv_obj_set_size(cancel_btn, 124, 44);
   lv_obj_set_style_radius(cancel_btn, LV_RADIUS_CIRCLE, 0);
   style_flat_button(cancel_btn);
-  lv_obj_set_style_bg_color(cancel_btn, lv_color_hex(0x323232), 0);
+  lv_obj_set_style_bg_color(cancel_btn, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(cancel_btn, 0, 0);
   lv_obj_t* cancel_lbl = lv_label_create(cancel_btn);
   lv_obj_set_style_text_font(cancel_lbl, &kakao_kr_16, 0);
@@ -1690,7 +1864,7 @@ static void show_raise_question_confirm_popup(void) {
   }, LV_EVENT_CLICKED, NULL);
 
   lv_obj_t* confirm_btn = lv_btn_create(row);
-  lv_obj_set_size(confirm_btn, 118, 40);
+  lv_obj_set_size(confirm_btn, 124, 44);
   style_pill_confirm(confirm_btn);
   lv_obj_set_style_border_width(confirm_btn, 0, 0);
   lv_obj_t* confirm_lbl = lv_label_create(confirm_btn);
@@ -1720,24 +1894,23 @@ static void show_test_start_confirm_popup(int group_idx) {
   }
 
   s_test_start_confirm_popup = lv_obj_create(lv_scr_act());
-  lv_obj_set_size(s_test_start_confirm_popup, 276, 148);
+  lv_obj_set_size(s_test_start_confirm_popup, 288, 160);
   lv_obj_center(s_test_start_confirm_popup);
-  lv_obj_set_style_bg_color(s_test_start_confirm_popup, lv_color_hex(0x202020), 0);
+  lv_obj_set_style_bg_color(s_test_start_confirm_popup, lv_color_hex(ui_pal().surface_panel), 0);
   lv_obj_set_style_bg_opa(s_test_start_confirm_popup, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_test_start_confirm_popup, 1, 0);
-  lv_obj_set_style_border_color(s_test_start_confirm_popup, lv_color_hex(0x3A3A3A), 0);
-  lv_obj_set_style_radius(s_test_start_confirm_popup, 14, 0);
-  lv_obj_set_style_pad_all(s_test_start_confirm_popup, 12, 0);
+  lv_obj_set_style_border_color(s_test_start_confirm_popup, lv_color_hex(ui_pal().border), 0);
+  style_dialog_card(s_test_start_confirm_popup);
   lv_obj_set_style_pad_row(s_test_start_confirm_popup, 10, 0);
   lv_obj_clear_flag(s_test_start_confirm_popup, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_flex_flow(s_test_start_confirm_popup, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(s_test_start_confirm_popup, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
   lv_obj_t* msg = lv_label_create(s_test_start_confirm_popup);
-  lv_obj_set_width(msg, 248);
+  lv_obj_set_width(msg, 252);
   lv_obj_set_style_text_align(msg, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_font(msg, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(msg, lv_color_hex(0xD0D0D0), 0);
+  lv_obj_set_style_text_color(msg, lv_color_hex(ui_pal().text), 0);
   lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
   lv_label_set_text(msg, msgbuf);
 
@@ -1754,10 +1927,10 @@ static void show_test_start_confirm_popup(int group_idx) {
   lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
   lv_obj_t* cancel_btn = lv_btn_create(row);
-  lv_obj_set_size(cancel_btn, 118, 40);
+  lv_obj_set_size(cancel_btn, 124, 44);
   lv_obj_set_style_radius(cancel_btn, LV_RADIUS_CIRCLE, 0);
   style_flat_button(cancel_btn);
-  lv_obj_set_style_bg_color(cancel_btn, lv_color_hex(0x323232), 0);
+  lv_obj_set_style_bg_color(cancel_btn, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(cancel_btn, 0, 0);
   lv_obj_t* cancel_lbl = lv_label_create(cancel_btn);
   lv_obj_set_style_text_font(cancel_lbl, &kakao_kr_16, 0);
@@ -1769,7 +1942,7 @@ static void show_test_start_confirm_popup(int group_idx) {
   }, LV_EVENT_CLICKED, NULL);
 
   lv_obj_t* confirm_btn = lv_btn_create(row);
-  lv_obj_set_size(confirm_btn, 118, 40);
+  lv_obj_set_size(confirm_btn, 124, 44);
   style_pill_confirm(confirm_btn);
   lv_obj_set_style_border_width(confirm_btn, 0, 0);
   lv_obj_t* confirm_lbl = lv_label_create(confirm_btn);
@@ -1797,24 +1970,23 @@ static void show_test_abort_confirm_popup(void) {
   if (s_detail_group_idx < 0 || s_detail_group_idx >= s_group_cnt) return;
 
   s_test_abort_confirm_popup = lv_obj_create(lv_scr_act());
-  lv_obj_set_size(s_test_abort_confirm_popup, 276, 148);
+  lv_obj_set_size(s_test_abort_confirm_popup, 288, 160);
   lv_obj_center(s_test_abort_confirm_popup);
-  lv_obj_set_style_bg_color(s_test_abort_confirm_popup, lv_color_hex(0x202020), 0);
+  lv_obj_set_style_bg_color(s_test_abort_confirm_popup, lv_color_hex(ui_pal().surface_panel), 0);
   lv_obj_set_style_bg_opa(s_test_abort_confirm_popup, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_test_abort_confirm_popup, 1, 0);
-  lv_obj_set_style_border_color(s_test_abort_confirm_popup, lv_color_hex(0x3A3A3A), 0);
-  lv_obj_set_style_radius(s_test_abort_confirm_popup, 14, 0);
-  lv_obj_set_style_pad_all(s_test_abort_confirm_popup, 12, 0);
+  lv_obj_set_style_border_color(s_test_abort_confirm_popup, lv_color_hex(ui_pal().border), 0);
+  style_dialog_card(s_test_abort_confirm_popup);
   lv_obj_set_style_pad_row(s_test_abort_confirm_popup, 10, 0);
   lv_obj_clear_flag(s_test_abort_confirm_popup, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_flex_flow(s_test_abort_confirm_popup, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(s_test_abort_confirm_popup, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
   lv_obj_t* msg = lv_label_create(s_test_abort_confirm_popup);
-  lv_obj_set_width(msg, 248);
+  lv_obj_set_width(msg, 252);
   lv_obj_set_style_text_align(msg, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_font(msg, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(msg, lv_color_hex(0xD0D0D0), 0);
+  lv_obj_set_style_text_color(msg, lv_color_hex(ui_pal().text), 0);
   lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
   lv_label_set_text(msg, u8"중단하면 자동 제출 단계로\n이동합니다. 계속할까요?");
 
@@ -1831,10 +2003,10 @@ static void show_test_abort_confirm_popup(void) {
   lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
   lv_obj_t* cancel_btn = lv_btn_create(row);
-  lv_obj_set_size(cancel_btn, 118, 40);
+  lv_obj_set_size(cancel_btn, 124, 44);
   lv_obj_set_style_radius(cancel_btn, LV_RADIUS_CIRCLE, 0);
   style_flat_button(cancel_btn);
-  lv_obj_set_style_bg_color(cancel_btn, lv_color_hex(0x323232), 0);
+  lv_obj_set_style_bg_color(cancel_btn, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(cancel_btn, 0, 0);
   lv_obj_t* cancel_lbl = lv_label_create(cancel_btn);
   lv_obj_set_style_text_font(cancel_lbl, &kakao_kr_16, 0);
@@ -1846,7 +2018,7 @@ static void show_test_abort_confirm_popup(void) {
   }, LV_EVENT_CLICKED, NULL);
 
   lv_obj_t* confirm_btn = lv_btn_create(row);
-  lv_obj_set_size(confirm_btn, 118, 40);
+  lv_obj_set_size(confirm_btn, 124, 44);
   style_pill_confirm(confirm_btn);
   lv_obj_set_style_border_width(confirm_btn, 0, 0);
   lv_obj_t* confirm_lbl = lv_label_create(confirm_btn);
@@ -1900,17 +2072,15 @@ void show_complete_overlay(void) {
   lv_obj_clear_flag(s_complete_overlay, LV_OBJ_FLAG_SCROLLABLE);
 
   lv_obj_t* card = lv_obj_create(s_complete_overlay);
-  lv_obj_set_size(card, 252, 120);
+  lv_obj_set_size(card, 264, 112);
   lv_obj_center(card);
-  lv_obj_set_style_bg_color(card, lv_color_hex(0x1C1C1C), 0);
-  lv_obj_set_style_radius(card, 16, 0);
-  lv_obj_set_style_border_width(card, 2, 0);
-  lv_obj_set_style_border_color(card, lv_color_hex(0x33A373), 0);
+  lv_obj_set_style_bg_color(card, lv_color_hex(ui_pal().surface_panel), 0);
+  style_dialog_card(card);
   lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
 
   lv_obj_t* l = lv_label_create(card);
   lv_obj_set_style_text_font(l, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(l, lv_color_hex(0xE6E6E6), 0);
+  lv_obj_set_style_text_color(l, lv_color_hex(ui_pal().text), 0);
   lv_obj_set_width(l, 220);
   lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
   lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
@@ -1925,18 +2095,18 @@ void show_complete_overlay(void) {
 
 static void finish_logout(bool print_notice) {
   lv_obj_t* popup = lv_obj_create(lv_layer_top());
-  lv_obj_set_size(popup, 276, 120);
+  lv_obj_set_size(popup, 288, 112);
   lv_obj_center(popup);
-  lv_obj_set_style_radius(popup, 14, 0);
-  lv_obj_set_style_bg_color(popup, lv_color_hex(0x202020), 0);
+  style_dialog_card(popup);
+  lv_obj_set_style_bg_color(popup, lv_color_hex(ui_pal().surface_panel), 0);
   lv_obj_set_style_bg_opa(popup, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(popup, 1, 0);
-  lv_obj_set_style_border_color(popup, lv_color_hex(0x3A3A3A), 0);
+  lv_obj_set_style_border_color(popup, lv_color_hex(ui_pal().border), 0);
   lv_obj_set_style_shadow_width(popup, 0, 0);
   lv_obj_clear_flag(popup, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_t* msg_lbl = lv_label_create(popup);
   lv_obj_set_style_text_font(msg_lbl, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(msg_lbl, lv_color_hex(0xE6E6E6), 0);
+  lv_obj_set_style_text_color(msg_lbl, lv_color_hex(ui_pal().text), 0);
   lv_label_set_text(msg_lbl, u8"오늘도 수고했어!");
   lv_obj_center(msg_lbl);
   fw_publish_unbind(print_notice);
@@ -1946,31 +2116,30 @@ static void finish_logout(bool print_notice) {
 
 static void show_logout_notice_popup(void) {
   lv_obj_t* popup = lv_obj_create(lv_layer_top());
-  lv_obj_set_size(popup, 276, 168);
+  lv_obj_set_size(popup, 288, 180);
   lv_obj_center(popup);
-  lv_obj_set_style_radius(popup, 14, 0);
-  lv_obj_set_style_bg_color(popup, lv_color_hex(0x202020), 0);
+  style_dialog_card(popup);
+  lv_obj_set_style_bg_color(popup, lv_color_hex(ui_pal().surface_panel), 0);
   lv_obj_set_style_bg_opa(popup, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(popup, 1, 0);
-  lv_obj_set_style_border_color(popup, lv_color_hex(0x3A3A3A), 0);
+  lv_obj_set_style_border_color(popup, lv_color_hex(ui_pal().border), 0);
   lv_obj_set_style_shadow_width(popup, 0, 0);
-  lv_obj_set_style_pad_all(popup, 12, 0);
   lv_obj_clear_flag(popup, LV_OBJ_FLAG_SCROLLABLE);
 
   lv_obj_t* msg = lv_label_create(popup);
-  lv_obj_set_width(msg, 248);
+  lv_obj_set_width(msg, 252);
   lv_obj_align(msg, LV_ALIGN_TOP_MID, 0, 16);
   lv_obj_set_style_text_align(msg, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_font(msg, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(msg, lv_color_hex(0xD0D0D0), 0);
+  lv_obj_set_style_text_color(msg, lv_color_hex(ui_pal().text), 0);
   lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
   lv_label_set_text(msg, u8"알림장을 인쇄할까요?");
 
   lv_obj_t* skip_btn = lv_btn_create(popup);
-  lv_obj_set_size(skip_btn, 118, 40);
+  lv_obj_set_size(skip_btn, 124, 44);
   lv_obj_align(skip_btn, LV_ALIGN_BOTTOM_LEFT, 0, 0);
   lv_obj_set_style_radius(skip_btn, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_bg_color(skip_btn, lv_color_hex(0x323232), 0);
+  lv_obj_set_style_bg_color(skip_btn, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(skip_btn, 0, 0);
   style_flat_button(skip_btn);
   lv_obj_t* skip_lbl = lv_label_create(skip_btn);
@@ -1984,7 +2153,7 @@ static void show_logout_notice_popup(void) {
   }, LV_EVENT_CLICKED, NULL);
 
   lv_obj_t* print_btn = lv_btn_create(popup);
-  lv_obj_set_size(print_btn, 118, 40);
+  lv_obj_set_size(print_btn, 124, 44);
   lv_obj_align(print_btn, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
   style_pill_confirm(print_btn);
   lv_obj_t* print_lbl = lv_label_create(print_btn);
@@ -2008,13 +2177,16 @@ static void close_student_info_screen(bool show_entry_hub) {
 
 static void populate_student_info_container(lv_obj_t* target, bool include_back_header) {
   if (!target || !lv_obj_is_valid(target)) return;
+  const UiPalette& pal = ui_pal();
   lv_obj_clean(target);
-  lv_obj_set_style_bg_color(target, lv_color_hex(0x0B1112), 0);
+  lv_obj_set_style_bg_color(target, lv_color_hex(pal.surface_base), 0);
   lv_obj_set_style_bg_opa(target, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(target, 0, 0);
   lv_obj_set_style_radius(target, 0, 0);
-  lv_obj_set_style_pad_all(target, 16, 0);
-  lv_obj_set_style_pad_row(target, 8, 0);
+  lv_obj_set_style_pad_hor(target, 8, 0);
+  lv_obj_set_style_pad_top(target, 0, 0);
+  lv_obj_set_style_pad_bottom(target, 8, 0);
+  lv_obj_set_style_pad_row(target, 4, 0);
   lv_obj_set_scrollbar_mode(target, LV_SCROLLBAR_MODE_OFF);
   lv_obj_set_style_width(target, 0, LV_PART_SCROLLBAR);
   lv_obj_set_style_bg_opa(target, LV_OPA_TRANSP, LV_PART_SCROLLBAR);
@@ -2023,41 +2195,42 @@ static void populate_student_info_container(lv_obj_t* target, bool include_back_
   lv_obj_set_flex_align(target, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
 
   if (include_back_header) {
-    lv_obj_t* header = lv_obj_create(target);
-    lv_obj_set_width(header, lv_pct(100));
-    lv_obj_set_height(header, 44);
-    lv_obj_set_style_bg_opa(header, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(header, 0, 0);
-    lv_obj_set_style_pad_all(header, 0, 0);
-    lv_obj_set_flex_flow(header, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(header, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-
-    lv_obj_t* back_btn = lv_btn_create(header);
-    style_back_button(back_btn);
-    lv_obj_add_event_cb(back_btn, [](lv_event_t* e) {
+    make_page_header(target, u8"정보", [](lv_event_t* e) {
       (void)e;
       close_student_info_screen(true);
-    }, LV_EVENT_CLICKED, NULL);
-
-    lv_obj_t* title = lv_label_create(header);
-    lv_obj_set_style_text_font(title, &kakao_kr_16, 0);
-    lv_obj_set_style_text_color(title, lv_color_hex(0xE6E6E6), 0);
-    lv_obj_set_style_pad_left(title, 8, 0);
-    lv_label_set_text(title, u8"정보");
+    });
+    // 떠 있는 머리 아래로 내용이 오도록 자리만 차지하는 빈 칸.
+    lv_obj_t* gap = lv_obj_create(target);
+    lv_obj_set_size(gap, 1, kPageHeaderH - 4);
+    lv_obj_set_style_bg_opa(gap, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(gap, 0, 0);
+    lv_obj_clear_flag(gap, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(gap, LV_OBJ_FLAG_CLICKABLE);
   }
 
-  lv_obj_t* name_lbl = lv_label_create(target);
+  // 이름·학교를 한 장의 카드에 담는다.
+  lv_obj_t* card = lv_obj_create(target);
+  lv_obj_set_width(card, lv_pct(100));
+  lv_obj_set_height(card, 84);
+  lv_obj_set_flex_align(card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+  lv_obj_set_style_radius(card, 20, 0);
+  lv_obj_set_style_bg_color(card, lv_color_hex(pal.surface_panel), 0);
+  lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(card, 0, 0);
+  lv_obj_set_style_pad_hor(card, 16, 0);
+  lv_obj_set_style_pad_ver(card, 0, 0);
+  lv_obj_set_style_pad_row(card, 4, 0);
+  lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
+  lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_clear_flag(card, LV_OBJ_FLAG_CLICKABLE);
+
+  lv_obj_t* name_lbl = lv_label_create(card);
   lv_obj_set_style_text_font(name_lbl, &kakao_kr_24, 0);
-  lv_obj_set_style_text_color(name_lbl, lv_color_hex(0xF2F2F2), 0);
+  lv_obj_set_style_text_color(name_lbl, lv_color_hex(pal.text), 0);
   lv_label_set_text(name_lbl, s_student_name_cache.c_str());
 
-  lv_obj_t* spacer = lv_obj_create(target);
-  lv_obj_set_size(spacer, 1, 14);
-  lv_obj_set_style_bg_opa(spacer, LV_OPA_TRANSP, 0);
-  lv_obj_set_style_border_width(spacer, 0, 0);
-
-  lv_obj_t* sg = lv_label_create(target);
-  lv_obj_set_style_text_color(sg, lv_color_hex(0x8A8A8A), 0);
+  lv_obj_t* sg = lv_label_create(card);
+  lv_obj_set_style_text_color(sg, lv_color_hex(pal.text_sub), 0);
   lv_obj_set_style_text_font(sg, &kakao_kr_16, 0);
   char line2[128];
   if (s_student_school_cache.length() > 0 && s_student_grade_cache >= 0) {
@@ -2081,15 +2254,18 @@ static void populate_student_info_container(lv_obj_t* target, bool include_back_
   lv_obj_clear_flag(spacer2, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_clear_flag(spacer2, LV_OBJ_FLAG_CLICKABLE);
 
+  // 로그아웃: 회색 캡슐에 빨간 글자(되돌릴 수 없는 동작 표시).
   lv_obj_t* logout_btn = lv_btn_create(target);
-  lv_obj_set_size(logout_btn, 200, 44);
+  lv_obj_set_size(logout_btn, lv_pct(100), 44);
   lv_obj_set_style_radius(logout_btn, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_bg_color(logout_btn, lv_color_hex(0x1E1E1E), 0);
+  lv_obj_set_style_bg_color(logout_btn, lv_color_hex(pal.surface_field), 0);
+  lv_obj_set_style_bg_color(logout_btn, lv_color_hex(pal.border), LV_STATE_PRESSED);
+  lv_obj_set_style_bg_opa(logout_btn, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(logout_btn, 0, 0);
   style_flat_button(logout_btn);
   lv_obj_t* logout_lbl = lv_label_create(logout_btn);
   lv_obj_set_style_text_font(logout_lbl, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(logout_lbl, lv_color_hex(0xE6E6E6), 0);
+  lv_obj_set_style_text_color(logout_lbl, lv_color_hex(0xFF3B30), 0);
   lv_label_set_text(logout_lbl, u8"로그아웃");
   lv_obj_center(logout_lbl);
   lv_obj_add_event_cb(logout_btn, [](lv_event_t* e) {
@@ -2133,6 +2309,7 @@ static void sw_timer_cb(lv_timer_t* t) {
 }
 
 static void sw_update_buttons(void);
+static uint32_t s_sw_last_lap_ms = 0;
 
 static void sw_start(void) {
   s_sw_start_tick = lv_tick_get();
@@ -2157,46 +2334,102 @@ static void sw_reset(void) {
   s_sw_elapsed_ms = 0;
   s_sw_running = false;
   s_sw_lap_count = 0;
+  s_sw_last_lap_ms = 0;
   if (s_sw_timer) { lv_timer_del(s_sw_timer); s_sw_timer = nullptr; }
   sw_update_display();
   if (s_sw_lap_list && lv_obj_is_valid(s_sw_lap_list)) lv_obj_clean(s_sw_lap_list);
   sw_update_buttons();
 }
 
+// 랩 한 줄: 왼쪽 "랩 N", 가운데 누적 시간(보조색), 오른쪽 이번 구간 시간. 최신이 맨 위.
 static void sw_lap(void) {
   if (!s_sw_running || !s_sw_lap_list || !lv_obj_is_valid(s_sw_lap_list)) return;
   uint32_t elapsed = s_sw_elapsed_ms + (lv_tick_get() - s_sw_start_tick);
+  uint32_t split = elapsed - s_sw_last_lap_ms;
+  s_sw_last_lap_ms = elapsed;
   s_sw_lap_count++;
-  char buf[32];
-  char tbuf[16];
-  sw_format_time(elapsed, tbuf, sizeof(tbuf));
-  snprintf(buf, sizeof(buf), "#%d  %s", s_sw_lap_count, tbuf);
-  lv_obj_t* lbl = lv_label_create(s_sw_lap_list);
-  lv_obj_set_width(lbl, lv_pct(100));
-  lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
-  lv_obj_set_style_text_color(lbl, lv_color_hex(0xC0C0C0), 0);
-  lv_label_set_text(lbl, buf);
-  lv_obj_move_to_index(lbl, 0);
+  const UiPalette& pal = ui_pal();
+
+  lv_obj_t* row = lv_obj_create(s_sw_lap_list);
+  lv_obj_set_size(row, lv_pct(100), 30);
+  lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_radius(row, 0, 0);
+  lv_obj_set_style_pad_all(row, 0, 0);
+  lv_obj_set_style_border_width(row, 1, 0);
+  lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, 0);
+  lv_obj_set_style_border_color(row, lv_color_hex(pal.border), 0);
+  lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_clear_flag(row, LV_OBJ_FLAG_CLICKABLE);
+
+  char buf[24];
+  lv_obj_t* name = lv_label_create(row);
+  lv_obj_set_style_text_font(name, &kakao_kr_16, 0);
+  lv_obj_set_style_text_color(name, lv_color_hex(pal.text), 0);
+  snprintf(buf, sizeof(buf), u8"랩 %d", s_sw_lap_count);
+  lv_label_set_text(name, buf);
+  lv_obj_align(name, LV_ALIGN_LEFT_MID, 0, 0);
+
+  lv_obj_t* total = lv_label_create(row);
+  lv_obj_set_style_text_font(total, &kakao_kr_16, 0);
+  lv_obj_set_style_text_color(total, lv_color_hex(pal.text_sub), 0);
+  sw_format_time(elapsed, buf, sizeof(buf));
+  lv_label_set_text(total, buf);
+  lv_obj_align(total, LV_ALIGN_CENTER, 0, 0);
+
+  lv_obj_t* sp = lv_label_create(row);
+  lv_obj_set_style_text_font(sp, &kakao_kr_16, 0);
+  lv_obj_set_style_text_color(sp, lv_color_hex(pal.text), 0);
+  sw_format_time(split, buf, sizeof(buf));
+  lv_label_set_text(sp, buf);
+  lv_obj_align(sp, LV_ALIGN_RIGHT_MID, 0, 0);
+
+  lv_obj_move_to_index(row, 0);
   lv_obj_scroll_to_y(s_sw_lap_list, 0, LV_ANIM_ON);
+}
+
+// 동그란 버튼 색. 왼쪽 = 회색(랩/재설정), 오른쪽 = 옅은 초록 바탕+초록 글자(시작)
+// 또는 옅은 빨강 바탕+빨강 글자(중단). 바깥에 같은 색 고리를 한 겹 두른다.
+static void sw_paint_round_btn(lv_obj_t* btn, lv_obj_t* lbl, uint32_t tint, bool tinted, bool enabled) {
+  if (!btn || !lv_obj_is_valid(btn)) return;
+  const UiPalette& pal = ui_pal();
+  lv_obj_t* img = lv_obj_get_child(btn, 0);
+  if (img) {
+    lv_obj_set_style_img_recolor(img, lv_color_hex(tinted ? tint : pal.surface_field), 0);
+    lv_obj_set_style_img_recolor_opa(img, LV_OPA_COVER, 0);
+    lv_obj_set_style_img_opa(img, tinted ? LV_OPA_30 : LV_OPA_COVER, 0);
+    // 누르는 동안 쓸 농도와 평소 농도를 버튼에 적어 둔다(아래 눌림 처리에서 읽음).
+    lv_obj_set_user_data(btn, (void*)(uintptr_t)(tinted ? 1 : 0));
+  }
+  if (lbl && lv_obj_is_valid(lbl)) {
+    lv_obj_set_style_text_color(lbl, lv_color_hex(tinted ? tint : pal.text), 0);
+    lv_obj_set_style_text_opa(lbl, enabled ? LV_OPA_COVER : LV_OPA_40, 0);
+  }
+}
+
+// 누르는 동안 그림 농도를 바꿔 눌림을 보여 준다.
+static void sw_round_btn_press_cb(lv_event_t* e) {
+  lv_obj_t* btn = lv_event_get_target(e);
+  lv_obj_t* img = lv_obj_get_child(btn, 0);
+  if (!img) return;
+  const bool tinted = ((uintptr_t)lv_obj_get_user_data(btn)) == 1;
+  const bool down = lv_event_get_code(e) == LV_EVENT_PRESSED;
+  if (tinted) lv_obj_set_style_img_opa(img, down ? LV_OPA_50 : LV_OPA_30, 0);
+  else lv_obj_set_style_img_opa(img, down ? LV_OPA_70 : LV_OPA_COVER, 0);
 }
 
 static void sw_update_buttons(void) {
   if (!s_sw_left_btn || !s_sw_right_btn) return;
   if (s_sw_running) {
     if (s_sw_left_lbl) lv_label_set_text(s_sw_left_lbl, u8"랩");
-    lv_obj_set_style_bg_color(s_sw_left_btn, lv_color_hex(0x333333), 0);
-    lv_obj_set_style_bg_opa(s_sw_left_btn, LV_OPA_80, 0);
+    sw_paint_round_btn(s_sw_left_btn, s_sw_left_lbl, 0, false, true);
     if (s_sw_right_lbl) lv_label_set_text(s_sw_right_lbl, u8"중단");
-    lv_obj_set_style_bg_color(s_sw_right_btn, lv_color_hex(0xDC143C), 0);
-    lv_obj_set_style_bg_opa(s_sw_right_btn, LV_OPA_60, 0);
+    sw_paint_round_btn(s_sw_right_btn, s_sw_right_lbl, 0xFF453A, true, true);
   } else {
     bool has_time = s_sw_elapsed_ms > 0;
     if (s_sw_left_lbl) lv_label_set_text(s_sw_left_lbl, u8"재설정");
-    lv_obj_set_style_bg_color(s_sw_left_btn, lv_color_hex(0x333333), 0);
-    lv_obj_set_style_bg_opa(s_sw_left_btn, has_time ? LV_OPA_80 : LV_OPA_40, 0);
+    sw_paint_round_btn(s_sw_left_btn, s_sw_left_lbl, 0, false, has_time);
     if (s_sw_right_lbl) lv_label_set_text(s_sw_right_lbl, u8"시작");
-    lv_obj_set_style_bg_color(s_sw_right_btn, lv_color_hex(0x1FA95B), 0);
-    lv_obj_set_style_bg_opa(s_sw_right_btn, LV_OPA_60, 0);
+    sw_paint_round_btn(s_sw_right_btn, s_sw_right_lbl, ui_pal().accent, true, true);
   }
 }
 
@@ -2205,6 +2438,7 @@ static void close_stopwatch_screen(bool show_hub) {
   s_sw_running = false;
   s_sw_elapsed_ms = 0;
   s_sw_lap_count = 0;
+  s_sw_last_lap_ms = 0;
   if (s_stopwatch_screen && lv_obj_is_valid(s_stopwatch_screen)) {
     lv_obj_del(s_stopwatch_screen);
   }
@@ -2219,6 +2453,7 @@ static void close_stopwatch_screen(bool show_hub) {
   if (show_hub) show_entry_hub_overlay();
 }
 
+// iOS 스톱워치 구성: 위에 큰 시간, 그 아래 좌우 끝에 동그란 버튼 둘, 맨 아래 랩 목록.
 static void show_stopwatch_screen(void) {
   if (!s_stage || !lv_obj_is_valid(s_stage)) return;
   if (s_entry_hub && lv_obj_is_valid(s_entry_hub)) {
@@ -2235,132 +2470,122 @@ static void show_stopwatch_screen(void) {
     lv_obj_move_foreground(s_stopwatch_screen);
     return;
   }
+  const UiPalette& pal = ui_pal();
 
   s_stopwatch_screen = lv_obj_create(s_stage);
   lv_obj_set_size(s_stopwatch_screen, ui_col_w(), ui_is_round() ? 240 : ui_h());
   if (ui_is_round()) lv_obj_align(s_stopwatch_screen, LV_ALIGN_CENTER, 0, 0);
   else lv_obj_set_pos(s_stopwatch_screen, 0, 0);
-  lv_obj_set_style_bg_color(s_stopwatch_screen, lv_color_hex(0x141414), 0);
+  lv_obj_set_style_bg_color(s_stopwatch_screen, lv_color_hex(pal.surface_base), 0);
   lv_obj_set_style_bg_opa(s_stopwatch_screen, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_stopwatch_screen, 0, 0);
   lv_obj_set_style_radius(s_stopwatch_screen, 0, 0);
   lv_obj_set_style_pad_all(s_stopwatch_screen, 0, 0);
   lv_obj_clear_flag(s_stopwatch_screen, LV_OBJ_FLAG_SCROLLABLE);
 
-  // Header (same style as student info screen)
-  lv_obj_t* header = lv_obj_create(s_stopwatch_screen);
-  lv_obj_set_size(header, ui_col_w(), 44);
-  lv_obj_set_pos(header, 0, 0);
-  lv_obj_set_style_bg_opa(header, LV_OPA_TRANSP, 0);
-  lv_obj_set_style_border_width(header, 0, 0);
-  lv_obj_set_style_pad_left(header, 16, 0);
-  lv_obj_set_style_pad_top(header, 0, 0);
-  lv_obj_set_style_pad_bottom(header, 0, 0);
-  lv_obj_set_flex_flow(header, LV_FLEX_FLOW_ROW);
-  lv_obj_set_flex_align(header, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-
-  lv_obj_t* back_btn = lv_btn_create(header);
-  style_back_button(back_btn);
-  lv_obj_add_event_cb(back_btn, [](lv_event_t* e) {
+  make_page_header(s_stopwatch_screen, u8"스톱워치", [](lv_event_t* e) {
     (void)e;
     close_stopwatch_screen(true);
-  }, LV_EVENT_CLICKED, NULL);
+  });
 
-  lv_obj_t* title = lv_label_create(header);
-  if (s_global_font) lv_obj_set_style_text_font(title, s_global_font, 0);
-  lv_obj_set_style_text_color(title, lv_color_hex(0xFFFFFF), 0);
-  lv_obj_set_style_pad_left(title, 10, 0);
-  lv_label_set_text(title, u8"스톱워치");
-
-  // Time display — each single digit in its own fixed-width label
+  // 큰 시간. 숫자마다 폭이 같은 칸에 넣어 흔들리지 않게 한다.
   s_sw_time_label = lv_obj_create(s_stopwatch_screen);
   lv_obj_remove_style_all(s_sw_time_label);
-  lv_obj_set_size(s_sw_time_label, 260, 36);
-  lv_obj_align(s_sw_time_label, LV_ALIGN_TOP_MID, 0, 70);
+  lv_obj_set_size(s_sw_time_label, 216, 36);
+  lv_obj_align(s_sw_time_label, LV_ALIGN_TOP_MID, 0, 50);
   lv_obj_set_layout(s_sw_time_label, LV_LAYOUT_FLEX);
   lv_obj_set_flex_flow(s_sw_time_label, LV_FLEX_FLOW_ROW);
   lv_obj_set_flex_align(s_sw_time_label, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_column(s_sw_time_label, 0, 0);
   lv_obj_clear_flag(s_sw_time_label, LV_OBJ_FLAG_SCROLLABLE);
 
-  const lv_coord_t dw = 26;  // single digit width
-  const lv_coord_t sw = 16;  // separator width
+  const lv_coord_t dw = 28;  // 숫자 한 칸
+  const lv_coord_t sw = 12;  // 구분 기호 한 칸
 
-  auto make_digit = [&](const char* txt, lv_coord_t w, uint32_t color) -> lv_obj_t* {
+  auto make_digit = [&](const char* txt, lv_coord_t w) -> lv_obj_t* {
     lv_obj_t* lbl = lv_label_create(s_sw_time_label);
-    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_28, 0);
-    lv_obj_set_style_text_color(lbl, lv_color_hex(color), 0);
+    lv_obj_set_style_text_font(lbl, &sw_digits_44, 0);
+    lv_obj_set_style_text_color(lbl, lv_color_hex(pal.text), 0);
     lv_obj_set_width(lbl, w);
     lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_text(lbl, txt);
     return lbl;
   };
 
-  // min10, min1, ":", sec10, sec1, ".", cs10, cs1
-  s_sw_digits[0] = make_digit("0", dw, 0xFFFFFF);
-  s_sw_digits[1] = make_digit("0", dw, 0xFFFFFF);
-  s_sw_digits[2] = make_digit(":", sw, 0x888888);
-  s_sw_digits[3] = make_digit("0", dw, 0xFFFFFF);
-  s_sw_digits[4] = make_digit("0", dw, 0xFFFFFF);
-  s_sw_digits[5] = make_digit(".", sw, 0x888888);
-  s_sw_digits[6] = make_digit("0", dw, 0xFFFFFF);
-  s_sw_digits[7] = make_digit("0", dw, 0xFFFFFF);
+  // 분 두 자리, ":", 초 두 자리, ".", 1/100초 두 자리
+  s_sw_digits[0] = make_digit("0", dw);
+  s_sw_digits[1] = make_digit("0", dw);
+  s_sw_digits[2] = make_digit(":", sw);
+  s_sw_digits[3] = make_digit("0", dw);
+  s_sw_digits[4] = make_digit("0", dw);
+  s_sw_digits[5] = make_digit(".", sw);
+  s_sw_digits[6] = make_digit("0", dw);
+  s_sw_digits[7] = make_digit("0", dw);
 
-  // Bottom buttons
-  const lv_coord_t btn_w = 110, btn_h = 44, btn_y = 120;
-  s_sw_left_btn = lv_btn_create(s_stopwatch_screen);
-  lv_obj_set_size(s_sw_left_btn, btn_w, btn_h);
-  lv_obj_set_pos(s_sw_left_btn, 24, btn_y);
-  lv_obj_set_style_radius(s_sw_left_btn, 22, 0);
-  lv_obj_set_style_bg_color(s_sw_left_btn, lv_color_hex(0x333333), 0);
-  lv_obj_set_style_bg_opa(s_sw_left_btn, LV_OPA_40, 0);
-  lv_obj_set_style_border_width(s_sw_left_btn, 0, 0);
-  lv_obj_set_style_shadow_width(s_sw_left_btn, 0, 0);
-  s_sw_left_lbl = lv_label_create(s_sw_left_btn);
-  lv_obj_set_style_text_font(s_sw_left_lbl, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(s_sw_left_lbl, lv_color_hex(0xE6E6E6), 0);
-  lv_label_set_text(s_sw_left_lbl, u8"재설정");
-  lv_obj_center(s_sw_left_lbl);
+  // 동그란 버튼 둘. 원과 바깥 고리는 미리 매끈하게 그려 둔 68x68 그림을 쓴다.
+  const lv_coord_t btn_d = 68, btn_y = 96, btn_margin = 16;
+  auto make_round_btn = [&](lv_coord_t x, lv_obj_t** out_lbl) -> lv_obj_t* {
+    lv_obj_t* btn = lv_btn_create(s_stopwatch_screen);
+    lv_obj_set_size(btn, btn_d, btn_d);
+    lv_obj_set_pos(btn, x, btn_y);
+    lv_obj_set_style_radius(btn, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_opa(btn, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_opa(btn, LV_OPA_TRANSP, LV_STATE_PRESSED);
+    lv_obj_set_style_border_width(btn, 0, 0);
+    lv_obj_set_style_shadow_width(btn, 0, 0);
+    lv_obj_set_style_outline_width(btn, 0, 0);
+    lv_obj_set_style_pad_all(btn, 0, 0);
+    lv_obj_set_style_translate_y(btn, 0, LV_STATE_PRESSED);
+    lv_obj_set_style_transform_width(btn, 0, LV_STATE_PRESSED);
+    lv_obj_set_style_transform_height(btn, 0, LV_STATE_PRESSED);
+    lv_obj_t* img = lv_img_create(btn);
+    lv_img_set_src(img, &ui_shape_sw_button_68);
+    lv_obj_set_pos(img, 0, 0);
+    lv_obj_clear_flag(img, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t* lbl = lv_label_create(btn);
+    lv_obj_set_style_text_font(lbl, &kakao_kr_16, 0);
+    lv_label_set_text(lbl, "");
+    lv_obj_center(lbl);
+    lv_obj_add_event_cb(btn, sw_round_btn_press_cb, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(btn, sw_round_btn_press_cb, LV_EVENT_RELEASED, NULL);
+    lv_obj_add_event_cb(btn, sw_round_btn_press_cb, LV_EVENT_PRESS_LOST, NULL);
+    *out_lbl = lbl;
+    return btn;
+  };
+  s_sw_left_btn = make_round_btn(btn_margin, &s_sw_left_lbl);
   lv_obj_add_event_cb(s_sw_left_btn, [](lv_event_t* e) {
     (void)e;
     if (s_sw_running) sw_lap();
     else sw_reset();
   }, LV_EVENT_CLICKED, NULL);
-
-  s_sw_right_btn = lv_btn_create(s_stopwatch_screen);
-  lv_obj_set_size(s_sw_right_btn, btn_w, btn_h);
-  lv_obj_set_pos(s_sw_right_btn, ui_col_w() - 24 - btn_w, btn_y);
-  lv_obj_set_style_radius(s_sw_right_btn, 22, 0);
-  lv_obj_set_style_bg_color(s_sw_right_btn, lv_color_hex(0x1FA95B), 0);
-  lv_obj_set_style_bg_opa(s_sw_right_btn, LV_OPA_60, 0);
-  lv_obj_set_style_border_width(s_sw_right_btn, 0, 0);
-  lv_obj_set_style_shadow_width(s_sw_right_btn, 0, 0);
-  s_sw_right_lbl = lv_label_create(s_sw_right_btn);
-  lv_obj_set_style_text_font(s_sw_right_lbl, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(s_sw_right_lbl, lv_color_hex(0xE6E6E6), 0);
-  lv_label_set_text(s_sw_right_lbl, u8"시작");
-  lv_obj_center(s_sw_right_lbl);
+  s_sw_right_btn = make_round_btn(ui_col_w() - btn_margin - btn_d, &s_sw_right_lbl);
   lv_obj_add_event_cb(s_sw_right_btn, [](lv_event_t* e) {
     (void)e;
     if (s_sw_running) sw_stop();
     else sw_start();
   }, LV_EVENT_CLICKED, NULL);
 
-  // Lap list
+  // 랩 목록 (버튼 아래 ~ 화면 끝)
+  const lv_coord_t list_y = btn_y + btn_d + 8;
   s_sw_lap_list = lv_obj_create(s_stopwatch_screen);
-  lv_obj_set_size(s_sw_lap_list, 280, 240 - btn_y - btn_h - 12);
-  lv_obj_set_pos(s_sw_lap_list, 20, btn_y + btn_h + 8);
+  lv_obj_set_size(s_sw_lap_list, ui_col_w() - 32, (ui_is_round() ? 240 : ui_h()) - list_y);
+  lv_obj_set_pos(s_sw_lap_list, 16, list_y);
   lv_obj_set_style_bg_opa(s_sw_lap_list, LV_OPA_TRANSP, 0);
-  lv_obj_set_style_border_width(s_sw_lap_list, 0, 0);
-  lv_obj_set_style_pad_all(s_sw_lap_list, 4, 0);
-  lv_obj_set_style_pad_row(s_sw_lap_list, 4, 0);
+  lv_obj_set_style_radius(s_sw_lap_list, 0, 0);
+  lv_obj_set_style_border_width(s_sw_lap_list, 1, 0);
+  lv_obj_set_style_border_side(s_sw_lap_list, LV_BORDER_SIDE_TOP, 0);
+  lv_obj_set_style_border_color(s_sw_lap_list, lv_color_hex(pal.border), 0);
+  lv_obj_set_style_pad_all(s_sw_lap_list, 0, 0);
+  lv_obj_set_style_pad_row(s_sw_lap_list, 0, 0);
   lv_obj_set_flex_flow(s_sw_lap_list, LV_FLEX_FLOW_COLUMN);
-  lv_obj_set_scrollbar_mode(s_sw_lap_list, LV_SCROLLBAR_MODE_ACTIVE);
+  lv_obj_set_scrollbar_mode(s_sw_lap_list, LV_SCROLLBAR_MODE_OFF);
   lv_obj_set_scroll_dir(s_sw_lap_list, LV_DIR_VER);
 
   s_sw_elapsed_ms = 0;
   s_sw_running = false;
   s_sw_lap_count = 0;
+  s_sw_last_lap_ms = 0;
+  sw_update_buttons();
 
   screensaver_attach_activity(s_stopwatch_screen);
 }
@@ -2384,7 +2609,7 @@ static void show_student_info_screen(void) {
   s_student_info_screen = lv_obj_create(s_stage);
   lv_obj_set_size(s_student_info_screen, lv_pct(100), lv_pct(100));
   lv_obj_set_pos(s_student_info_screen, 0, 0);
-  lv_obj_set_style_bg_color(s_student_info_screen, lv_color_hex(0x141414), 0);
+  lv_obj_set_style_bg_color(s_student_info_screen, lv_color_hex(ui_pal().surface_base), 0);
   lv_obj_set_style_bg_opa(s_student_info_screen, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_student_info_screen, 0, 0);
   lv_obj_set_style_radius(s_student_info_screen, 0, 0);
@@ -2544,7 +2769,7 @@ static bool decode_avatar_square(const uint8_t* data, size_t len, uint8_t* out, 
   M5Canvas canvas(&M5.Display);
   canvas.setColorDepth(16);
   if (!canvas.createSprite(side, side)) return false;
-  canvas.fillSprite(lv_color_to16(lv_color_hex(0x2A2A2A)));
+  canvas.fillSprite(lv_color_to16(lv_color_hex(ui_pal().surface_field)));
   bool ok = jpg
       ? canvas.drawJpg(data, (uint32_t)len, dx, dy, side, side, off_x, off_y, scale, scale)
       : canvas.drawPng(data, (uint32_t)len, dx, dy, side, side, off_x, off_y, scale, scale);
@@ -2702,7 +2927,8 @@ static bool download_avatar_bytes(const char* url, uint8_t** out, size_t* out_le
 }
 
 static void show_avatar_photo(const uint8_t* px) {
-  if (!s_welcome_avatar_img || !px) return;
+  // 화면을 다시 만드는 사이에 사진이 도착하면 이전 화면의 그림 칸을 가리키고 있을 수 있다.
+  if (!s_welcome_avatar_img || !lv_obj_is_valid(s_welcome_avatar_img) || !px) return;
   const size_t nbytes = (size_t)kAvatarSide * kAvatarSide * 2;
   if (!s_avatar_photo_px) s_avatar_photo_px = (uint8_t*)malloc(nbytes);
   if (!s_avatar_photo_px) return;
@@ -2748,7 +2974,7 @@ static void apply_welcome_avatar(void) {
   }
 
   if (photo && strcmp(s_avatar_url, s_avatar_shown_url) == 0 && s_avatar_photo_px) {
-    lv_obj_set_style_bg_color(s_welcome_avatar, lv_color_hex(0x2A2A2A), 0);
+    lv_obj_set_style_bg_color(s_welcome_avatar, lv_color_hex(ui_pal().surface_field), 0);
     if (s_welcome_avatar_img && lv_obj_is_valid(s_welcome_avatar_img)) {
       lv_obj_clear_flag(s_welcome_avatar_img, LV_OBJ_FLAG_HIDDEN);
     }
@@ -2764,7 +2990,7 @@ static void apply_welcome_avatar(void) {
       strncpy(s_avatar_shown_url, s_avatar_url, sizeof(s_avatar_shown_url) - 1);
       s_avatar_shown_url[sizeof(s_avatar_shown_url) - 1] = '\0';
       s_avatar_failed_url[0] = '\0';
-      lv_obj_set_style_bg_color(s_welcome_avatar, lv_color_hex(0x2A2A2A), 0);
+      lv_obj_set_style_bg_color(s_welcome_avatar, lv_color_hex(ui_pal().surface_field), 0);
       show_avatar_photo(square);
       free(square);
       return;
@@ -2785,7 +3011,7 @@ static void apply_welcome_avatar(void) {
       strncpy(s_avatar_shown_url, s_avatar_url, sizeof(s_avatar_shown_url) - 1);
       s_avatar_shown_url[sizeof(s_avatar_shown_url) - 1] = '\0';
       s_avatar_failed_url[0] = '\0';
-      lv_obj_set_style_bg_color(s_welcome_avatar, lv_color_hex(0x2A2A2A), 0);
+      lv_obj_set_style_bg_color(s_welcome_avatar, lv_color_hex(ui_pal().surface_field), 0);
       show_avatar_photo(square);
       free(square);
       return;
@@ -2845,7 +3071,7 @@ static void show_avatar_picker(void) {
   extern const lv_font_t kakao_kr_16;
   s_avatar_picker = lv_obj_create(lv_scr_act());
   lv_obj_set_size(s_avatar_picker, ui_w(), ui_h());
-  lv_obj_set_style_bg_color(s_avatar_picker, lv_color_hex(0x101414), 0);
+  lv_obj_set_style_bg_color(s_avatar_picker, lv_color_hex(ui_pal().surface_base), 0);
   lv_obj_set_style_bg_opa(s_avatar_picker, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_avatar_picker, 0, 0);
   lv_obj_set_style_radius(s_avatar_picker, 0, 0);
@@ -2863,14 +3089,14 @@ static void show_avatar_picker(void) {
   lv_obj_clear_flag(head, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_t* title = lv_label_create(head);
   lv_obj_set_style_text_font(title, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(title, lv_color_hex(0xF2F2F2), 0);
+  lv_obj_set_style_text_color(title, lv_color_hex(ui_pal().text), 0);
   lv_label_set_text(title, u8"프로필");
   lv_obj_align(title, LV_ALIGN_LEFT_MID, 4, 0);
   lv_obj_t* close_btn = lv_btn_create(head);
   lv_obj_set_size(close_btn, 72, 32);
   lv_obj_align(close_btn, LV_ALIGN_RIGHT_MID, 0, 0);
   style_pill_confirm(close_btn);
-  lv_obj_set_style_bg_color(close_btn, lv_color_hex(0x323232), 0);
+  lv_obj_set_style_bg_color(close_btn, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_t* close_lbl = lv_label_create(close_btn);
   lv_obj_set_style_text_font(close_lbl, &kakao_kr_16, 0);
   lv_label_set_text(close_lbl, u8"닫기");
@@ -2886,10 +3112,10 @@ static void show_avatar_picker(void) {
     lv_obj_set_height(photo_btn, 36);
     lv_obj_set_style_radius(photo_btn, LV_RADIUS_CIRCLE, 0);
     style_flat_button(photo_btn);
-    lv_obj_set_style_bg_color(photo_btn, lv_color_hex(0x1E1E1E), 0);
+    lv_obj_set_style_bg_color(photo_btn, lv_color_hex(ui_pal().surface_panel), 0);
     lv_obj_t* photo_lbl = lv_label_create(photo_btn);
     lv_obj_set_style_text_font(photo_lbl, &kakao_kr_16, 0);
-    lv_obj_set_style_text_color(photo_lbl, lv_color_hex(0xF2F2F2), 0);
+    lv_obj_set_style_text_color(photo_lbl, lv_color_hex(ui_pal().text), 0);
     lv_label_set_text(photo_lbl, u8"저장된 사진");
     lv_obj_center(photo_lbl);
     lv_obj_add_event_cb(photo_btn, [](lv_event_t* e) {
@@ -2934,7 +3160,7 @@ static void show_avatar_picker(void) {
 
   lv_obj_t* mono_label = lv_label_create(s_avatar_picker);
   lv_obj_set_style_text_font(mono_label, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(mono_label, lv_color_hex(0xC8C8C8), 0);
+  lv_obj_set_style_text_color(mono_label, lv_color_hex(ui_pal().text), 0);
   lv_label_set_text(mono_label, u8"이니셜");
 
   lv_obj_t* colors = lv_obj_create(s_avatar_picker);
@@ -2984,7 +3210,7 @@ static void refresh_welcome_labels(void) {
       const bool early = s_arrival_delta_minutes > 0;
       snprintf(buf, sizeof(buf), "(%s%d%s)", early ? "-" : "+", minutes, u8"분");
       lv_label_set_text(s_welcome_arrival_delta, buf);
-      const uint32_t color = early ? 0x33A373 : 0xFF3B30;
+      const uint32_t color = early ? ui_pal().accent : 0xFF3B30;
       lv_obj_set_style_text_color(s_welcome_arrival_delta, lv_color_hex(color), 0);
       lv_obj_clear_flag(s_welcome_arrival_delta, LV_OBJ_FLAG_HIDDEN);
       lv_obj_align_to(s_welcome_arrival_delta, s_welcome_arrival, LV_ALIGN_OUT_RIGHT_MID, 4, 0);
@@ -3037,7 +3263,7 @@ static void apply_planned_departure_iso(const char* iso) {
 static void apply_arrival_iso(const char* iso) {
   int year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
   if (!iso || sscanf(iso, "%d-%d-%dT%d:%d:%d", &year, &month, &day, &hour, &minute, &second) != 6) {
-    s_arrival_text = u8"도착 시간 확인 중";
+    s_arrival_text = u8"도착 확인 중";
     refresh_welcome_labels();
     return;
   }
@@ -3050,17 +3276,28 @@ static void apply_arrival_iso(const char* iso) {
 
 static void refresh_depart_button(void) {
   if (!s_depart_lbl || !lv_obj_is_valid(s_depart_lbl)) return;
+  // 한 줄 요약의 뒷부분: "· 18:30 하원 >". 가운뎃점과 꺾쇠는 보조색, 시각은 본문색.
+  const unsigned sub = (unsigned)(ui_pal().text_sub & 0xFFFFFF);
+  char buf[72];
   if (s_depart_hour < 0) {
-    lv_label_set_text(s_depart_lbl, u8"하원 예정 없음");
+    snprintf(buf, sizeof(buf), u8"#%06X ·# 하원 미정 #%06X >#", sub, sub);
   } else {
-    char buf[24];
-    snprintf(buf, sizeof(buf), "%02d:%02d 하원", s_depart_hour, s_depart_minute);
-    lv_label_set_text(s_depart_lbl, buf);
+    snprintf(buf, sizeof(buf), u8"#%06X ·# %02d:%02d 하원 #%06X >#", sub, s_depart_hour, s_depart_minute, sub);
   }
+  lv_label_set_text(s_depart_lbl, buf);
   if (s_depart_btn && lv_obj_is_valid(s_depart_btn)) {
     lv_obj_set_width(s_depart_btn, LV_SIZE_CONTENT);
-    // 남은 시간 라벨과 같이 화면 오른쪽에서 16px. 너비가 바뀌어도 오른쪽 끝이 유지된다.
-    lv_obj_align(s_depart_btn, LV_ALIGN_TOP_RIGHT, -16 - s_welcome_dx, 114 + s_welcome_dy);
+    // 도착 글자(지각/조기 표시가 있으면 그 뒤) 바로 오른쪽에 이어 붙인다.
+    lv_obj_t* anchor = s_welcome_arrival;
+    if (s_welcome_arrival_delta && lv_obj_is_valid(s_welcome_arrival_delta) &&
+        !lv_obj_has_flag(s_welcome_arrival_delta, LV_OBJ_FLAG_HIDDEN)) {
+      anchor = s_welcome_arrival_delta;
+    }
+    if (anchor && lv_obj_is_valid(anchor)) {
+      lv_obj_align_to(s_depart_btn, anchor, LV_ALIGN_OUT_RIGHT_MID, 0, 0);
+    } else {
+      lv_obj_align(s_depart_btn, LV_ALIGN_TOP_LEFT, 16 + kAvatarSide + 12 + s_welcome_dx, 72 + s_welcome_dy);
+    }
   }
 }
 
@@ -3119,19 +3356,18 @@ static void show_depart_popup(void) {
   s_pick_minute = s_depart_hour >= 0 ? s_depart_minute : 0;
 
   s_depart_popup = lv_obj_create(lv_layer_top());
-  lv_obj_set_size(s_depart_popup, 276, 196);
+  lv_obj_set_size(s_depart_popup, 288, 208);
   lv_obj_center(s_depart_popup);
-  lv_obj_set_style_bg_color(s_depart_popup, lv_color_hex(0x202020), 0);
+  lv_obj_set_style_bg_color(s_depart_popup, lv_color_hex(ui_pal().surface_panel), 0);
   lv_obj_set_style_bg_opa(s_depart_popup, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_depart_popup, 1, 0);
-  lv_obj_set_style_border_color(s_depart_popup, lv_color_hex(0x3A3A3A), 0);
-  lv_obj_set_style_radius(s_depart_popup, 14, 0);
-  lv_obj_set_style_pad_all(s_depart_popup, 12, 0);
+  lv_obj_set_style_border_color(s_depart_popup, lv_color_hex(ui_pal().border), 0);
+  style_dialog_card(s_depart_popup);
   lv_obj_clear_flag(s_depart_popup, LV_OBJ_FLAG_SCROLLABLE);
 
   lv_obj_t* title = lv_label_create(s_depart_popup);
   lv_obj_set_style_text_font(title, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(title, lv_color_hex(0xD0D0D0), 0);
+  lv_obj_set_style_text_color(title, lv_color_hex(ui_pal().text), 0);
   lv_label_set_text(title, u8"희망 하원시간");
   lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 0);
 
@@ -3140,7 +3376,7 @@ static void show_depart_popup(void) {
     lv_obj_set_size(btn, 36, 32);
     lv_obj_set_pos(btn, x, 0);
     lv_obj_set_style_radius(btn, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(btn, lv_color_hex(0x323232), 0);
+    lv_obj_set_style_bg_color(btn, lv_color_hex(ui_pal().surface_field), 0);
     lv_obj_set_style_border_width(btn, 0, 0);
     style_flat_button(btn);
     lv_obj_t* lbl = lv_label_create(btn);
@@ -3164,11 +3400,11 @@ static void show_depart_popup(void) {
   });
   s_pick_hour_lbl = lv_label_create(hour_row);
   lv_obj_set_style_text_font(s_pick_hour_lbl, &lv_font_montserrat_14, 0);
-  lv_obj_set_style_text_color(s_pick_hour_lbl, lv_color_hex(0xF2F2F2), 0);
+  lv_obj_set_style_text_color(s_pick_hour_lbl, lv_color_hex(ui_pal().text), 0);
   lv_obj_align(s_pick_hour_lbl, LV_ALIGN_CENTER, -8, 0);
   lv_obj_t* hour_unit = lv_label_create(hour_row);
   lv_obj_set_style_text_font(hour_unit, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(hour_unit, lv_color_hex(0xC8C8C8), 0);
+  lv_obj_set_style_text_color(hour_unit, lv_color_hex(ui_pal().text), 0);
   lv_label_set_text(hour_unit, u8"시");
   lv_obj_align(hour_unit, LV_ALIGN_CENTER, 22, 0);
   make_step(hour_row, "+", 132, [](lv_event_t* e) {
@@ -3191,11 +3427,11 @@ static void show_depart_popup(void) {
   });
   s_pick_minute_lbl = lv_label_create(minute_row);
   lv_obj_set_style_text_font(s_pick_minute_lbl, &lv_font_montserrat_14, 0);
-  lv_obj_set_style_text_color(s_pick_minute_lbl, lv_color_hex(0xF2F2F2), 0);
+  lv_obj_set_style_text_color(s_pick_minute_lbl, lv_color_hex(ui_pal().text), 0);
   lv_obj_align(s_pick_minute_lbl, LV_ALIGN_CENTER, -8, 0);
   lv_obj_t* minute_unit = lv_label_create(minute_row);
   lv_obj_set_style_text_font(minute_unit, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(minute_unit, lv_color_hex(0xC8C8C8), 0);
+  lv_obj_set_style_text_color(minute_unit, lv_color_hex(ui_pal().text), 0);
   lv_label_set_text(minute_unit, u8"분");
   lv_obj_align(minute_unit, LV_ALIGN_CENTER, 22, 0);
   make_step(minute_row, "+", 132, [](lv_event_t* e) {
@@ -3206,10 +3442,10 @@ static void show_depart_popup(void) {
   refresh_pick_labels();
 
   lv_obj_t* cancel_btn = lv_btn_create(s_depart_popup);
-  lv_obj_set_size(cancel_btn, 118, 40);
+  lv_obj_set_size(cancel_btn, 124, 44);
   lv_obj_align(cancel_btn, LV_ALIGN_BOTTOM_LEFT, 0, 0);
   lv_obj_set_style_radius(cancel_btn, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_bg_color(cancel_btn, lv_color_hex(0x323232), 0);
+  lv_obj_set_style_bg_color(cancel_btn, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(cancel_btn, 0, 0);
   style_flat_button(cancel_btn);
   lv_obj_t* cancel_lbl = lv_label_create(cancel_btn);
@@ -3222,7 +3458,7 @@ static void show_depart_popup(void) {
   }, LV_EVENT_CLICKED, NULL);
 
   lv_obj_t* ok_btn = lv_btn_create(s_depart_popup);
-  lv_obj_set_size(ok_btn, 118, 40);
+  lv_obj_set_size(ok_btn, 124, 44);
   lv_obj_align(ok_btn, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
   style_pill_confirm(ok_btn);
   lv_obj_t* ok_lbl = lv_label_create(ok_btn);
@@ -3238,6 +3474,65 @@ static void show_depart_popup(void) {
     refresh_depart_button();
     close_depart_popup();
   }, LV_EVENT_CLICKED, NULL);
+}
+
+// 배터리 그림: 테두리 몸통 + 잔량만큼 차는 속 + 꼭지. 그림 파일을 줄여 그리지 않아 또렷하다.
+// 자식 순서: [0]=몸통(그 안 [0]=속), [1]=꼭지.
+static const lv_coord_t kBatGlyphInnerW = 20;
+static lv_obj_t* battery_glyph_create(lv_obj_t* parent, uint32_t frame_color) {
+  lv_obj_t* g = lv_obj_create(parent);
+  lv_obj_set_size(g, 27, 13);
+  lv_obj_set_style_bg_opa(g, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_border_width(g, 0, 0);
+  lv_obj_set_style_pad_all(g, 0, 0);
+  lv_obj_clear_flag(g, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_clear_flag(g, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_t* body = lv_obj_create(g);
+  lv_obj_set_size(body, kBatGlyphInnerW + 4, 13);
+  lv_obj_set_pos(body, 0, 0);
+  lv_obj_set_style_radius(body, 4, 0);
+  lv_obj_set_style_bg_opa(body, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_border_width(body, 1, 0);
+  lv_obj_set_style_border_color(body, lv_color_hex(frame_color), 0);
+  lv_obj_set_style_pad_all(body, 1, 0);
+  lv_obj_clear_flag(body, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_clear_flag(body, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_t* fill = lv_obj_create(body);
+  lv_obj_set_size(fill, kBatGlyphInnerW, 9);
+  lv_obj_set_pos(fill, 0, 0);
+  lv_obj_set_style_radius(fill, 2, 0);
+  lv_obj_set_style_border_width(fill, 0, 0);
+  lv_obj_set_style_bg_opa(fill, LV_OPA_COVER, 0);
+  lv_obj_set_style_bg_color(fill, lv_color_hex(frame_color), 0);
+  lv_obj_clear_flag(fill, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_clear_flag(fill, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_t* nub = lv_obj_create(g);
+  lv_obj_set_size(nub, 2, 5);
+  lv_obj_set_pos(nub, kBatGlyphInnerW + 5, 4);
+  lv_obj_set_style_radius(nub, 1, 0);
+  lv_obj_set_style_border_width(nub, 0, 0);
+  lv_obj_set_style_bg_opa(nub, LV_OPA_COVER, 0);
+  lv_obj_set_style_bg_color(nub, lv_color_hex(frame_color), 0);
+  lv_obj_clear_flag(nub, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_clear_flag(nub, LV_OBJ_FLAG_CLICKABLE);
+  return g;
+}
+
+// 잔량 20% 이하는 빨강, 충전 중은 초록, 그 외는 본문색.
+static void battery_glyph_set(lv_obj_t* g, int level, bool charging, uint32_t normal_color) {
+  if (!g || !lv_obj_is_valid(g)) return;
+  lv_obj_t* body = lv_obj_get_child(g, 0);
+  lv_obj_t* fill = body ? lv_obj_get_child(body, 0) : nullptr;
+  if (!fill) return;
+  if (level < 0) level = 0;
+  if (level > 100) level = 100;
+  lv_coord_t w = (lv_coord_t)((kBatGlyphInnerW * level + 50) / 100);
+  if (w < 2) w = 2;
+  lv_obj_set_width(fill, w);
+  uint32_t c = normal_color;
+  if (charging) c = 0x33A373;
+  else if (level <= 20) c = 0xFF3B30;
+  lv_obj_set_style_bg_color(fill, lv_color_hex(c), 0);
 }
 
 static void sync_topbar_for_page(void) {
@@ -3257,17 +3552,21 @@ static void update_study_badge(void) {
   for (uint8_t i = 0; i < s_group_cnt; i++) {
     if (s_groups[i].phase == 2) { studying = true; break; }
   }
+  // 공부중 = 초록 캡슐 + 흰 글자, 휴식중 = 회색 캡슐 + 보조색 글자.
   if (s_status_badge && lv_obj_is_valid(s_status_badge)) {
-    lv_obj_set_style_bg_color(s_status_badge, lv_color_hex(studying ? 0x1FA95B : 0x5C5C5C), 0);
+    lv_obj_set_style_bg_color(s_status_badge, lv_color_hex(studying ? ui_pal().accent : ui_pal().surface_field), 0);
   }
   if (s_status_badge_lbl && lv_obj_is_valid(s_status_badge_lbl)) {
     lv_label_set_text(s_status_badge_lbl, studying ? u8"공부중" : u8"휴식중");
+    lv_obj_set_style_text_color(s_status_badge_lbl, lv_color_hex(studying ? 0xFFFFFF : ui_pal().text_sub), 0);
   }
+  // 상세 화면은 아직 어두운 바탕 고정이라 어두운 쪽 색을 그대로 쓴다.
   if (s_detail_status_badge && lv_obj_is_valid(s_detail_status_badge)) {
-    lv_obj_set_style_bg_color(s_detail_status_badge, lv_color_hex(studying ? 0x1FA95B : 0x5C5C5C), 0);
+    lv_obj_set_style_bg_color(s_detail_status_badge, lv_color_hex(studying ? ui_pal().accent : ui_pal().surface_field), 0);
   }
   if (s_detail_status_lbl && lv_obj_is_valid(s_detail_status_lbl)) {
     lv_label_set_text(s_detail_status_lbl, studying ? u8"공부중" : u8"휴식중");
+    lv_obj_set_style_text_color(s_detail_status_lbl, lv_color_hex(studying ? 0xFFFFFF : ui_pal().text_sub), 0);
   }
 }
 
@@ -3279,33 +3578,61 @@ static void format_welcome_minutes(char* buf, size_t sz, const char* prefix, int
 }
 
 static void refresh_welcome_stats(void) {
-  const uint32_t goal_color = s_goal_saved ? 0x33A373 : 0x8A8A8A;
+  // 숫자 줄은 본문색, 시간 줄과 진행 막대 채움은 보조색(회색). 목표가 없으면 전부 보조색.
+  const UiPalette& pal = ui_pal();
+  const uint32_t count_color = s_goal_saved ? pal.text : pal.text_sub;
   if (s_welcome_counts && lv_obj_is_valid(s_welcome_counts)) {
     char buf[48];
     if (!s_goal_saved) snprintf(buf, sizeof(buf), u8"오늘 목표 -   숙제 -");
     else snprintf(buf, sizeof(buf), u8"오늘 목표 %d   숙제 %d", s_goal_count < 0 ? 0 : s_goal_count, s_homework_due_count < 0 ? 0 : s_homework_due_count);
     lv_label_set_text(s_welcome_counts, buf);
-    lv_obj_set_style_text_color(s_welcome_counts, lv_color_hex(goal_color), 0);
+    lv_obj_set_style_text_color(s_welcome_counts, lv_color_hex(count_color), 0);
+  }
+  // 오늘 등원 후 풀이 지표. 계획이 없어도 채점 기록만 있으면 보인다.
+  // 왼쪽 둘째 줄에 한 문제당 시간, 오른쪽 끝에 정답률(첫 줄)과 수정 횟수(둘째 줄)를 세로로 맞춘다.
+  if (s_welcome_today && lv_obj_is_valid(s_welcome_today)) {
+    char buf[64];
+    const int sec = s_today_sec_per_problem;
+    if (sec < 0) snprintf(buf, sizeof(buf), u8"한 문제당 -");
+    else if (sec < 60) snprintf(buf, sizeof(buf), u8"한 문제당 %d초", sec);
+    else if (sec >= 6000) snprintf(buf, sizeof(buf), u8"한 문제당 %d분", sec / 60);
+    else snprintf(buf, sizeof(buf), u8"한 문제당 %d분 %d초", sec / 60, sec % 60);
+    lv_label_set_text(s_welcome_today, buf);
+    lv_obj_set_style_text_color(s_welcome_today, lv_color_hex(pal.text_sub), 0);
+  }
+  if (s_welcome_accuracy && lv_obj_is_valid(s_welcome_accuracy)) {
+    char buf[32];
+    if (s_today_accuracy_percent < 0) snprintf(buf, sizeof(buf), u8"정답률 -");
+    else snprintf(buf, sizeof(buf), u8"정답률 %d%%", s_today_accuracy_percent > 100 ? 100 : s_today_accuracy_percent);
+    lv_label_set_text(s_welcome_accuracy, buf);
+    lv_obj_set_style_text_color(s_welcome_accuracy, lv_color_hex(pal.text_sub), 0);
+  }
+  if (s_welcome_fix && lv_obj_is_valid(s_welcome_fix)) {
+    char buf[32];
+    if (s_today_avg_fix_x10 < 0) snprintf(buf, sizeof(buf), u8"수정 -");
+    else snprintf(buf, sizeof(buf), u8"수정 %d.%d회", s_today_avg_fix_x10 / 10, s_today_avg_fix_x10 % 10);
+    lv_label_set_text(s_welcome_fix, buf);
+    lv_obj_set_style_text_color(s_welcome_fix, lv_color_hex(pal.text_sub), 0);
   }
   if (s_welcome_plan && lv_obj_is_valid(s_welcome_plan)) {
     char buf[40];
     if (!s_goal_saved) snprintf(buf, sizeof(buf), u8"예정 -");
     else format_welcome_minutes(buf, sizeof(buf), u8"예정", s_plan_minutes);
     lv_label_set_text(s_welcome_plan, buf);
-    lv_obj_set_style_text_color(s_welcome_plan, lv_color_hex(goal_color), 0);
+    lv_obj_set_style_text_color(s_welcome_plan, lv_color_hex(pal.text_sub), 0);
   }
   if (s_welcome_remain && lv_obj_is_valid(s_welcome_remain)) {
     char buf[40];
     if (!s_goal_saved) snprintf(buf, sizeof(buf), u8"남은 -");
     else format_welcome_minutes(buf, sizeof(buf), u8"남은", s_remaining_minutes);
     lv_label_set_text(s_welcome_remain, buf);
-    lv_obj_set_style_text_color(s_welcome_remain, lv_color_hex(goal_color), 0);
+    lv_obj_set_style_text_color(s_welcome_remain, lv_color_hex(pal.text_sub), 0);
   }
   if (s_welcome_bar && lv_obj_is_valid(s_welcome_bar)) {
     int pct = s_goal_saved ? s_progress_percent : 0;
     if (pct < 0) pct = 0;
     if (pct > 100) pct = 100;
-    lv_obj_set_style_bg_color(s_welcome_bar, lv_color_hex(goal_color), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(s_welcome_bar, lv_color_hex(pal.text_sub), LV_PART_INDICATOR);
     lv_bar_set_value(s_welcome_bar, pct, LV_ANIM_OFF);
   }
 }
@@ -3340,10 +3667,11 @@ static void ensure_hub_pager(void) {
 static void refresh_hub_pager(void) {
   if (!s_hub_dot_left || !lv_obj_is_valid(s_hub_dot_left)) return;
   if (!s_hub_dot_right || !lv_obj_is_valid(s_hub_dot_right)) return;
+  // 반가워요 화면이 왼쪽 페이지다. 지금 보고 있는 쪽 점이 본문색(다크에서는 흰색)이다.
   const bool welcome = s_hub_page_idx == 0;
-  lv_obj_set_style_bg_color(s_hub_dot_left, lv_color_hex(welcome ? 0xE6E6E6 : 0x3A3A3A), 0);
+  lv_obj_set_style_bg_color(s_hub_dot_left, lv_color_hex(welcome ? ui_pal().text : ui_pal().border), 0);
   lv_obj_set_style_bg_opa(s_hub_dot_left, LV_OPA_COVER, 0);
-  lv_obj_set_style_bg_color(s_hub_dot_right, lv_color_hex(welcome ? 0x3A3A3A : 0xE6E6E6), 0);
+  lv_obj_set_style_bg_color(s_hub_dot_right, lv_color_hex(welcome ? ui_pal().border : ui_pal().text), 0);
   lv_obj_set_style_bg_opa(s_hub_dot_right, LV_OPA_COVER, 0);
 }
 
@@ -3437,8 +3765,9 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
   if (!s_entry_hub || !lv_obj_is_valid(s_entry_hub)) {
     s_entry_hub = lv_obj_create(s_stage);
     lv_obj_set_size(s_entry_hub, lv_pct(100), lv_pct(100));
+    const UiPalette& pal = ui_pal();
     lv_obj_set_pos(s_entry_hub, 0, 0);
-    lv_obj_set_style_bg_color(s_entry_hub, lv_color_hex(0x0B1112), 0);
+    lv_obj_set_style_bg_color(s_entry_hub, lv_color_hex(pal.surface_base), 0);
     lv_obj_set_style_bg_opa(s_entry_hub, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(s_entry_hub, 0, 0);
     lv_obj_set_style_radius(s_entry_hub, 0, 0);
@@ -3452,7 +3781,7 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     lv_obj_set_size(s_hub_topbar, ui_is_round() ? 250 : ui_w(), 40);
     if (ui_is_round()) lv_obj_align(s_hub_topbar, LV_ALIGN_TOP_MID, 0, ui_pad() / 2);
     else lv_obj_set_pos(s_hub_topbar, 0, 0);
-    lv_obj_set_style_bg_color(s_hub_topbar, lv_color_hex(0x0B1112), 0);
+    lv_obj_set_style_bg_color(s_hub_topbar, lv_color_hex(pal.surface_base), 0);
     lv_obj_set_style_bg_opa(s_hub_topbar, ui_is_round() ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(s_hub_topbar, 0, 0);
     lv_obj_set_style_radius(s_hub_topbar, 0, 0);
@@ -3462,32 +3791,33 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
 
     s_entry_name_label = lv_label_create(s_hub_topbar);
     lv_obj_set_width(s_entry_name_label, 120);
-    lv_obj_set_style_text_color(s_entry_name_label, lv_color_hex(0xE6E6E6), 0);
+    lv_obj_set_style_text_color(s_entry_name_label, lv_color_hex(pal.text), 0);
     lv_obj_set_style_text_font(s_entry_name_label, &kakao_kr_16, 0);
     lv_label_set_long_mode(s_entry_name_label, LV_LABEL_LONG_DOT);
     lv_label_set_text(s_entry_name_label, s_student_name_cache.c_str());
-    lv_obj_align(s_entry_name_label, LV_ALIGN_TOP_LEFT, 14, 8);
+    lv_obj_align(s_entry_name_label, LV_ALIGN_LEFT_MID, 16, 0);
 
     s_status_badge = lv_obj_create(s_hub_topbar);
     lv_obj_set_height(s_status_badge, 24);
     lv_obj_set_width(s_status_badge, LV_SIZE_CONTENT);
     lv_obj_set_style_radius(s_status_badge, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(s_status_badge, lv_color_hex(0x5C5C5C), 0);
+    lv_obj_set_style_bg_color(s_status_badge, lv_color_hex(pal.surface_field), 0);
     lv_obj_set_style_border_width(s_status_badge, 0, 0);
     lv_obj_set_style_shadow_width(s_status_badge, 0, 0);
-    lv_obj_set_style_pad_hor(s_status_badge, 8, 0);
-    lv_obj_set_style_pad_ver(s_status_badge, 3, 0);
-    lv_obj_align(s_status_badge, LV_ALIGN_TOP_LEFT, 12, 5);
+    lv_obj_set_style_pad_hor(s_status_badge, 10, 0);
+    lv_obj_set_style_pad_ver(s_status_badge, 0, 0);
+    lv_obj_clear_flag(s_status_badge, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_align(s_status_badge, LV_ALIGN_LEFT_MID, 12, 0);
     lv_obj_add_flag(s_status_badge, LV_OBJ_FLAG_HIDDEN);
     s_status_badge_lbl = lv_label_create(s_status_badge);
     lv_obj_set_style_text_font(s_status_badge_lbl, &kakao_kr_16, 0);
-    lv_obj_set_style_text_color(s_status_badge_lbl, lv_color_hex(0xF4F4F4), 0);
+    lv_obj_set_style_text_color(s_status_badge_lbl, lv_color_hex(pal.text_sub), 0);
     lv_label_set_text(s_status_badge_lbl, u8"휴식중");
     lv_obj_center(s_status_badge_lbl);
 
     s_hub_clock_label = lv_label_create(s_hub_topbar);
-    lv_obj_set_style_text_color(s_hub_clock_label, lv_color_hex(0xE6E6E6), 0);
-    lv_obj_set_style_text_font(s_hub_clock_label, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(s_hub_clock_label, lv_color_hex(pal.text), 0);
+    lv_obj_set_style_text_font(s_hub_clock_label, &kakao_kr_16, 0);
     struct tm ti;
     if (getLocalTime(&ti, 0)) {
       char buf[8]; snprintf(buf, sizeof(buf), "%02d:%02d", ti.tm_hour, ti.tm_min);
@@ -3495,7 +3825,7 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     } else {
       lv_label_set_text(s_hub_clock_label, "--:--");
     }
-    lv_obj_align(s_hub_clock_label, LV_ALIGN_TOP_MID, 0, 10);
+    lv_obj_align(s_hub_clock_label, LV_ALIGN_CENTER, 0, 0);
 
     s_hub_battery_widget = lv_obj_create(s_hub_topbar);
     lv_obj_set_size(s_hub_battery_widget, 84, 28);
@@ -3504,16 +3834,15 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     lv_obj_set_style_pad_all(s_hub_battery_widget, 0, 0);
     lv_obj_set_flex_flow(s_hub_battery_widget, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(s_hub_battery_widget, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_align(s_hub_battery_widget, LV_ALIGN_TOP_RIGHT, -8, 4);
+    lv_obj_set_style_pad_column(s_hub_battery_widget, 6, 0);
+    lv_obj_clear_flag(s_hub_battery_widget, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(s_hub_battery_widget, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_align(s_hub_battery_widget, LV_ALIGN_RIGHT_MID, -12, 0);
     s_hub_battery_label = lv_label_create(s_hub_battery_widget);
     lv_label_set_text(s_hub_battery_label, "");
-    lv_obj_set_style_text_color(s_hub_battery_label, lv_color_hex(0xC0C0C0), 0);
-    lv_obj_set_style_text_font(s_hub_battery_label, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_pad_right(s_hub_battery_label, 2, 0);
-    lv_obj_t* bat_img = lv_img_create(s_hub_battery_widget);
-    lv_img_set_src(bat_img, &battery_android_frame_full_32dp_999999_FILL0_wght400_GRAD0_opsz40);
-    lv_obj_set_style_img_recolor(bat_img, lv_color_hex(0xC0C0C0), 0);
-    lv_obj_set_style_img_recolor_opa(bat_img, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_color(s_hub_battery_label, lv_color_hex(pal.text_sub), 0);
+    lv_obj_set_style_text_font(s_hub_battery_label, &kakao_kr_16, 0);
+    battery_glyph_create(s_hub_battery_widget, pal.text_sub);
 
     // --- 2x2 grid buttons ---
     const lv_coord_t btn_w = ui_is_round() ? 138 : 116;
@@ -3532,27 +3861,31 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
       lv_obj_t* btn = lv_btn_create(parent);
       lv_obj_set_size(btn, w, h);
       lv_obj_set_pos(btn, x, y);
+      const UiPalette& gp = ui_pal();
       lv_obj_set_style_radius(btn, 20, 0);
-      lv_obj_set_style_bg_color(btn, lv_color_hex(0x1A1A1A), 0);
-      lv_obj_set_style_border_color(btn, lv_color_hex(0x2C2C2C), 0);
-      lv_obj_set_style_border_width(btn, 1, 0);
+      lv_obj_set_style_bg_color(btn, lv_color_hex(gp.surface_panel), 0);
+      lv_obj_set_style_bg_color(btn, lv_color_hex(gp.surface_field), LV_STATE_PRESSED);
+      lv_obj_set_style_border_width(btn, 0, 0);
       lv_obj_set_style_shadow_width(btn, 0, 0);
+      lv_obj_set_style_pad_all(btn, 0, 0);
       if (icon) {
         lv_obj_t* img = lv_img_create(btn);
         lv_img_set_src(img, icon);
-        lv_img_set_zoom(img, 154);
-        lv_obj_set_style_img_recolor(img, lv_color_hex(0xE6E6E6), 0);
+        lv_obj_set_style_img_recolor(img, lv_color_hex(gp.text), 0);
         lv_obj_set_style_img_recolor_opa(img, LV_OPA_COVER, 0);
-        lv_obj_align(img, LV_ALIGN_CENTER, 0, -8);
+        // 아이콘 48 + 간격 4 + 글자 한 줄을 한 묶음으로 보고 버튼 세로 가운데에 둔다.
+        const lv_coord_t label_h = lv_font_get_line_height(&kakao_kr_16);
+        const lv_coord_t block_top = (h - (48 + 4 + label_h)) / 2;
+        lv_obj_align(img, LV_ALIGN_TOP_MID, 0, block_top);
         lv_obj_t* lbl = lv_label_create(btn);
         lv_obj_set_style_text_font(lbl, &kakao_kr_16, 0);
-        lv_obj_set_style_text_color(lbl, lv_color_hex(0xA0A0A0), 0);
+        lv_obj_set_style_text_color(lbl, lv_color_hex(gp.text), 0);
         lv_label_set_text(lbl, text);
-        lv_obj_align(lbl, LV_ALIGN_BOTTOM_MID, 0, 2);
+        lv_obj_align(lbl, LV_ALIGN_TOP_MID, 0, block_top + 48 + 4);
       } else {
         lv_obj_t* lbl = lv_label_create(btn);
         if (s_global_font) lv_obj_set_style_text_font(lbl, s_global_font, 0);
-        lv_obj_set_style_text_color(lbl, lv_color_hex(0xE6E6E6), 0);
+        lv_obj_set_style_text_color(lbl, lv_color_hex(gp.text), 0);
         lv_label_set_text(lbl, text);
         lv_obj_center(lbl);
       }
@@ -3563,7 +3896,7 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     s_welcome_page = lv_obj_create(s_stage);
     lv_obj_set_size(s_welcome_page, ui_w(), ui_h());
     lv_obj_set_pos(s_welcome_page, -ui_w(), 0);
-    lv_obj_set_style_bg_color(s_welcome_page, lv_color_hex(0x0B1112), 0);
+    lv_obj_set_style_bg_color(s_welcome_page, lv_color_hex(pal.surface_base), 0);
     lv_obj_set_style_bg_opa(s_welcome_page, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(s_welcome_page, 0, 0);
     lv_obj_set_style_radius(s_welcome_page, 0, 0);
@@ -3572,12 +3905,29 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     lv_obj_add_flag(s_welcome_page, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(s_welcome_page, hub_pages_swipe_cb, LV_EVENT_ALL, NULL);
 
+    // 워치식 둥근 바탕 두 장. 글자와 버튼은 예전처럼 페이지에 직접 놓이고, 이 바탕은 뒤에 깔리기만 한다.
+    auto make_platter = [](lv_obj_t* parent, lv_coord_t y, lv_coord_t h) {
+      lv_obj_t* box = lv_obj_create(parent);
+      lv_obj_set_size(box, 304, h);
+      lv_obj_set_pos(box, 8 + s_welcome_dx, y + s_welcome_dy);
+      lv_obj_set_style_radius(box, 20, 0);
+      lv_obj_set_style_bg_color(box, lv_color_hex(ui_pal().surface_panel), 0);
+      lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
+      lv_obj_set_style_border_width(box, 0, 0);
+      lv_obj_set_style_pad_all(box, 0, 0);
+      lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+      lv_obj_clear_flag(box, LV_OBJ_FLAG_CLICKABLE);
+    };
+    // 프로필 그림(y 50~98) 오른쪽에 인사말과 도착·하원 한 줄을 두 줄로 쌓아 그림 높이에 맞춘다.
+    // 하원 쪽을 누르면 시간 선택 창이 뜬다. 그 아래는 전부 오늘 목표 카드가 쓴다.
+    make_platter(s_welcome_page, 108, 116);   // 오늘 목표 + 진행
+
     s_welcome_avatar = lv_obj_create(s_welcome_page);
     lv_obj_set_size(s_welcome_avatar, kAvatarSide, kAvatarSide);
     lv_obj_align(s_welcome_avatar, LV_ALIGN_TOP_LEFT, 16 + s_welcome_dx, 50 + s_welcome_dy);
     lv_obj_set_style_radius(s_welcome_avatar, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_clip_corner(s_welcome_avatar, true, 0);
-    lv_obj_set_style_bg_color(s_welcome_avatar, lv_color_hex(0x2A2A2A), 0);
+    lv_obj_set_style_bg_color(s_welcome_avatar, lv_color_hex(ui_pal().surface_field), 0);
     lv_obj_set_style_bg_opa(s_welcome_avatar, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(s_welcome_avatar, 0, 0);
     lv_obj_set_style_pad_all(s_welcome_avatar, 0, 0);
@@ -3594,7 +3944,7 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     lv_obj_add_flag(s_welcome_avatar_img, LV_OBJ_FLAG_HIDDEN);
     s_welcome_avatar_lbl = lv_label_create(s_welcome_avatar);
     lv_obj_set_style_text_font(s_welcome_avatar_lbl, &kakao_kr_16, 0);
-    lv_obj_set_style_text_color(s_welcome_avatar_lbl, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_text_color(s_welcome_avatar_lbl, lv_color_hex(pal.text), 0);
     lv_obj_set_style_text_align(s_welcome_avatar_lbl, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_text(s_welcome_avatar_lbl, "");
     lv_obj_center(s_welcome_avatar_lbl);
@@ -3602,14 +3952,18 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     s_welcome_hello = lv_label_create(s_welcome_page);
     lv_obj_set_width(s_welcome_hello, 228);
     lv_obj_set_style_text_font(s_welcome_hello, &kakao_kr_24, 0);
-    lv_obj_set_style_text_color(s_welcome_hello, lv_color_hex(0xF2F2F2), 0);
-    lv_obj_set_style_text_align(s_welcome_hello, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_label_set_long_mode(s_welcome_hello, LV_LABEL_LONG_WRAP);
-    lv_obj_align(s_welcome_hello, LV_ALIGN_TOP_RIGHT, -16 - s_welcome_dx, 49 + s_welcome_dy);
+    lv_obj_set_style_text_color(s_welcome_hello, lv_color_hex(pal.text), 0);
+    // 프로필 그림 바로 오른쪽에서 왼쪽 정렬 (그림 48 + 간격 12).
+    lv_obj_set_style_text_align(s_welcome_hello, LV_TEXT_ALIGN_LEFT, 0);
+    // 한 줄로만 보인다(이름이 길면 끝을 ...으로 줄임). 아래 줄과 합쳐 그림 높이 48에 맞춘다.
+    lv_label_set_long_mode(s_welcome_hello, LV_LABEL_LONG_DOT);
+    lv_obj_set_height(s_welcome_hello, lv_font_get_line_height(&kakao_kr_24));
+    lv_obj_align(s_welcome_hello, LV_ALIGN_TOP_LEFT, 16 + kAvatarSide + 12 + s_welcome_dx, 48 + s_welcome_dy);
 
     lv_obj_t* arrival_row = lv_obj_create(s_welcome_page);
-    lv_obj_set_size(arrival_row, 284, 36);
-    lv_obj_align(arrival_row, LV_ALIGN_TOP_LEFT, 20 + s_welcome_dx, 112 + s_welcome_dy);
+    lv_obj_set_size(arrival_row, 244, 32);
+    lv_obj_align(arrival_row, LV_ALIGN_TOP_LEFT, 16 + kAvatarSide + 12 + s_welcome_dx, 72 + s_welcome_dy);
+    lv_obj_clear_flag(arrival_row, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_bg_opa(arrival_row, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(arrival_row, 0, 0);
     lv_obj_set_style_pad_all(arrival_row, 0, 0);
@@ -3617,7 +3971,7 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
 
     s_welcome_arrival = lv_label_create(arrival_row);
     lv_obj_set_style_text_font(s_welcome_arrival, &kakao_kr_16, 0);
-    lv_obj_set_style_text_color(s_welcome_arrival, lv_color_hex(0xC8C8C8), 0);
+    lv_obj_set_style_text_color(s_welcome_arrival, lv_color_hex(pal.text_sub), 0);
     lv_label_set_long_mode(s_welcome_arrival, LV_LABEL_LONG_CLIP);
     lv_obj_align(s_welcome_arrival, LV_ALIGN_LEFT_MID, 0, 0);
     s_welcome_arrival_delta = lv_label_create(arrival_row);
@@ -3629,14 +3983,18 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     s_depart_btn = lv_btn_create(s_welcome_page);
     lv_obj_set_height(s_depart_btn, 32);
     lv_obj_set_style_radius(s_depart_btn, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(s_depart_btn, lv_color_hex(0x1E1E1E), 0);
+    // 버튼 모양 없이 글자만 보인다. 누르는 동안에만 회색 바탕이 나타난다.
+    lv_obj_set_style_bg_color(s_depart_btn, lv_color_hex(pal.surface_field), 0);
+    lv_obj_set_style_bg_opa(s_depart_btn, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_opa(s_depart_btn, LV_OPA_COVER, LV_STATE_PRESSED);
     lv_obj_set_style_border_width(s_depart_btn, 0, 0);
     lv_obj_set_style_shadow_width(s_depart_btn, 0, 0);
-    lv_obj_set_style_pad_hor(s_depart_btn, 12, 0);
+    lv_obj_set_style_pad_hor(s_depart_btn, 4, 0);
     lv_obj_add_flag(s_depart_btn, LV_OBJ_FLAG_EVENT_BUBBLE);
     s_depart_lbl = lv_label_create(s_depart_btn);
+    lv_label_set_recolor(s_depart_lbl, true);
     lv_obj_set_style_text_font(s_depart_lbl, &kakao_kr_16, 0);
-    lv_obj_set_style_text_color(s_depart_lbl, lv_color_hex(0xD0D0D0), 0);
+    lv_obj_set_style_text_color(s_depart_lbl, lv_color_hex(pal.text), 0);
     lv_obj_center(s_depart_lbl);
     lv_obj_add_event_cb(s_depart_btn, [](lv_event_t* e) {
       (void)e;
@@ -3645,29 +4003,52 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     }, LV_EVENT_CLICKED, NULL);
 
     s_welcome_counts = lv_label_create(s_welcome_page);
-    lv_obj_set_width(s_welcome_counts, 280);
+    lv_obj_set_width(s_welcome_counts, 180);
     lv_obj_set_style_text_font(s_welcome_counts, &kakao_kr_16, 0);
     lv_obj_set_style_text_color(s_welcome_counts, lv_color_hex(0x33A373), 0);
-    lv_obj_align(s_welcome_counts, LV_ALIGN_TOP_LEFT, 20 + s_welcome_dx, 154 + s_welcome_dy);
+    lv_obj_align(s_welcome_counts, LV_ALIGN_TOP_LEFT, 24 + s_welcome_dx, 120 + s_welcome_dy);
+
+    // 오른쪽 열(정답률·수정): 아래 "남은 시간"과 같은 오른쪽 끝(화면 296)에 맞춘다.
+    auto make_right_stat = [&](lv_coord_t y) -> lv_obj_t* {
+      lv_obj_t* l = lv_label_create(s_welcome_page);
+      lv_obj_set_style_text_font(l, &kakao_kr_16, 0);
+      lv_obj_set_style_text_color(l, lv_color_hex(pal.text_sub), 0);
+      lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_RIGHT, 0);
+      lv_obj_align(l, LV_ALIGN_TOP_RIGHT, -24 - s_welcome_dx, y + s_welcome_dy);
+      return l;
+    };
+    s_welcome_accuracy = make_right_stat(120);
+    s_welcome_fix = make_right_stat(146);
+
+    s_welcome_today = lv_label_create(s_welcome_page);
+    lv_obj_set_width(s_welcome_today, 190);
+    lv_label_set_long_mode(s_welcome_today, LV_LABEL_LONG_CLIP);
+    lv_obj_set_style_text_font(s_welcome_today, &kakao_kr_16, 0);
+    lv_obj_set_style_text_color(s_welcome_today, lv_color_hex(pal.text_sub), 0);
+    lv_obj_align(s_welcome_today, LV_ALIGN_TOP_LEFT, 24 + s_welcome_dx, 146 + s_welcome_dy);
 
     s_welcome_plan = lv_label_create(s_welcome_page);
     lv_obj_set_style_text_font(s_welcome_plan, &kakao_kr_16, 0);
     lv_obj_set_style_text_color(s_welcome_plan, lv_color_hex(0x33A373), 0);
-    lv_obj_align(s_welcome_plan, LV_ALIGN_TOP_LEFT, 20 + s_welcome_dx, 178 + s_welcome_dy);
+    lv_obj_align(s_welcome_plan, LV_ALIGN_TOP_LEFT, 24 + s_welcome_dx, 172 + s_welcome_dy);
 
     s_welcome_remain = lv_label_create(s_welcome_page);
     lv_obj_set_style_text_font(s_welcome_remain, &kakao_kr_16, 0);
-    lv_obj_set_style_text_color(s_welcome_remain, lv_color_hex(0x8A8A8A), 0);
+    lv_obj_set_style_text_color(s_welcome_remain, lv_color_hex(ui_pal().text_sub), 0);
     lv_obj_set_style_text_align(s_welcome_remain, LV_TEXT_ALIGN_RIGHT, 0);
-    // 하원 버튼 오른쪽 끝(화면 304)과 같은 세로선.
-    lv_obj_align(s_welcome_remain, LV_ALIGN_TOP_RIGHT, -16 - s_welcome_dx, 178 + s_welcome_dy);
+    // 둥근 바탕 안쪽 오른쪽 끝(화면 296)에 맞춘다.
+    lv_obj_align(s_welcome_remain, LV_ALIGN_TOP_RIGHT, -24 - s_welcome_dx, 172 + s_welcome_dy);
 
     s_welcome_bar = lv_bar_create(s_welcome_page);
-    lv_obj_set_size(s_welcome_bar, 280, 8);
-    lv_obj_align(s_welcome_bar, LV_ALIGN_TOP_LEFT, 20 + s_welcome_dx, 204 + s_welcome_dy);
+    lv_obj_set_size(s_welcome_bar, 272, 8);
+    lv_obj_align(s_welcome_bar, LV_ALIGN_TOP_LEFT, 24 + s_welcome_dx, 202 + s_welcome_dy);
     lv_obj_set_style_radius(s_welcome_bar, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(s_welcome_bar, lv_color_hex(0x2A2A2A), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(s_welcome_bar, lv_color_hex(0x33A373), LV_PART_INDICATOR);
+    // 기본 테마는 막대 바탕을 20% 농도로만 칠해 어두운 카드 위에서 거의 안 보인다.
+    // 바탕은 불투명한 회색, 채움은 본문 보조색(덜 튀는 회색)으로 둔다.
+    lv_obj_set_style_bg_color(s_welcome_bar, lv_color_hex(pal.surface_field), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(s_welcome_bar, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(s_welcome_bar, lv_color_hex(pal.text_sub), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(s_welcome_bar, LV_OPA_COVER, LV_PART_INDICATOR);
     lv_bar_set_range(s_welcome_bar, 0, 100);
     lv_bar_set_value(s_welcome_bar, 0, LV_ANIM_OFF);
     refresh_welcome_labels();
@@ -3675,7 +4056,7 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     lv_obj_add_event_cb(s_entry_hub, hub_pages_swipe_cb, LV_EVENT_ALL, NULL);
 
     lv_obj_t* hw_btn = make_grid_btn(s_entry_hub, u8"과제", col1_x, row1_y, btn_w, btn_h,
-                                      &format_list_bulleted_90dp_999999_FILL0_wght400_GRAD0_opsz48);
+                                      &icons8_menu_list_48);
     lv_obj_add_event_cb(hw_btn, [](lv_event_t* e) {
       (void)e;
       if (is_tap_suppressed()) return;
@@ -3698,7 +4079,7 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     }, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t* watch_btn = make_grid_btn(s_entry_hub, u8"스탑", col2_x, row1_y, btn_w, btn_h,
-                                        &timer_90dp_999999_FILL0_wght400_GRAD0_opsz48);
+                                        &icons8_menu_stopwatch_48);
     lv_obj_add_event_cb(watch_btn, [](lv_event_t* e) {
       (void)e;
       if (is_tap_suppressed()) return;
@@ -3706,7 +4087,7 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     }, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t* info_btn = make_grid_btn(s_entry_hub, u8"정보", col1_x, row2_y, btn_w, btn_h,
-                                       &info_i_90dp_999999_FILL0_wght400_GRAD0_opsz48);
+                                       &icons8_menu_info_48);
     lv_obj_add_event_cb(info_btn, [](lv_event_t* e) {
       (void)e;
       if (is_tap_suppressed()) return;
@@ -3714,7 +4095,7 @@ static void show_entry_hub_overlay(uint8_t page_idx) {
     }, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t* settings_btn = make_grid_btn(s_entry_hub, u8"설정", col2_x, row2_y, btn_w, btn_h,
-                                          &settings_90dp_999999_FILL0_wght400_GRAD0_opsz48);
+                                          &icons8_menu_settings_48);
     lv_obj_add_event_cb(settings_btn, [](lv_event_t* e) {
       (void)e;
       if (is_tap_suppressed()) return;
@@ -3768,24 +4149,23 @@ static void show_bind_confirm_popup(const char* student_id, const char* student_
   s_pending_bind_student_name = (student_name && *student_name) ? String(student_name) : u8"학생";
 
   s_bind_confirm_popup = lv_obj_create(lv_scr_act());
-  lv_obj_set_size(s_bind_confirm_popup, 276, 148);
+  lv_obj_set_size(s_bind_confirm_popup, 288, 160);
   lv_obj_center(s_bind_confirm_popup);
-  lv_obj_set_style_bg_color(s_bind_confirm_popup, lv_color_hex(0x202020), 0);
+  lv_obj_set_style_bg_color(s_bind_confirm_popup, lv_color_hex(ui_pal().surface_panel), 0);
   lv_obj_set_style_bg_opa(s_bind_confirm_popup, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_bind_confirm_popup, 1, 0);
-  lv_obj_set_style_border_color(s_bind_confirm_popup, lv_color_hex(0x3A3A3A), 0);
-  lv_obj_set_style_radius(s_bind_confirm_popup, 14, 0);
-  lv_obj_set_style_pad_all(s_bind_confirm_popup, 12, 0);
+  lv_obj_set_style_border_color(s_bind_confirm_popup, lv_color_hex(ui_pal().border), 0);
+  style_dialog_card(s_bind_confirm_popup);
   lv_obj_set_style_pad_row(s_bind_confirm_popup, 10, 0);
   lv_obj_clear_flag(s_bind_confirm_popup, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_flex_flow(s_bind_confirm_popup, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(s_bind_confirm_popup, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
   lv_obj_t* msg = lv_label_create(s_bind_confirm_popup);
-  lv_obj_set_width(msg, 248);
+  lv_obj_set_width(msg, 252);
   lv_obj_set_style_text_align(msg, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_font(msg, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(msg, lv_color_hex(0xD0D0D0), 0);
+  lv_obj_set_style_text_color(msg, lv_color_hex(ui_pal().text), 0);
   lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
   String message;
   message = s_pending_bind_student_name + u8" 학생으로 로그인할까요?";
@@ -3804,10 +4184,10 @@ static void show_bind_confirm_popup(const char* student_id, const char* student_
   lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
   lv_obj_t* cancel_btn = lv_btn_create(row);
-  lv_obj_set_size(cancel_btn, 118, 40);
+  lv_obj_set_size(cancel_btn, 124, 44);
   lv_obj_set_style_radius(cancel_btn, LV_RADIUS_CIRCLE, 0);
   style_flat_button(cancel_btn);
-  lv_obj_set_style_bg_color(cancel_btn, lv_color_hex(0x323232), 0);
+  lv_obj_set_style_bg_color(cancel_btn, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(cancel_btn, 0, 0);
   lv_obj_t* cancel_lbl = lv_label_create(cancel_btn);
   lv_obj_set_style_text_font(cancel_lbl, &kakao_kr_16, 0);
@@ -3819,7 +4199,7 @@ static void show_bind_confirm_popup(const char* student_id, const char* student_
   }, LV_EVENT_CLICKED, NULL);
 
   lv_obj_t* confirm_btn = lv_btn_create(row);
-  lv_obj_set_size(confirm_btn, 118, 40);
+  lv_obj_set_size(confirm_btn, 124, 44);
   style_pill_confirm(confirm_btn);
   lv_obj_set_style_border_width(confirm_btn, 0, 0);
   lv_obj_t* confirm_lbl = lv_label_create(confirm_btn);
@@ -3844,7 +4224,7 @@ static void update_pin_dots(void) {
   for (int i = 0; i < PIN_LEN; i++) {
     if (!s_pin_dots[i] || !lv_obj_is_valid(s_pin_dots[i])) continue;
     const bool filled = i < (int)s_pin_len;
-    lv_obj_set_style_bg_color(s_pin_dots[i], lv_color_hex(filled ? 0x33A373 : 0x2A2A2A), 0);
+    lv_obj_set_style_bg_color(s_pin_dots[i], lv_color_hex(filled ? ui_pal().accent : ui_pal().surface_field), 0);
     lv_obj_set_style_bg_opa(s_pin_dots[i], LV_OPA_COVER, 0);
   }
 }
@@ -3915,18 +4295,23 @@ static void pin_cancel_cb(lv_event_t* e) {
   close_pin_page();
 }
 
-static lv_obj_t* pin_make_btn(lv_obj_t* parent, const char* text, lv_coord_t x_ofs, lv_coord_t y, lv_coord_t w, lv_coord_t h, uint32_t bg) {
+// 숫자 키는 회색 캡슐에 굵은 숫자, 취소·지우기는 바탕 없이 글자만 (워치 암호 화면 방식).
+static lv_obj_t* pin_make_btn(lv_obj_t* parent, const char* text, lv_coord_t x_ofs, lv_coord_t y, lv_coord_t w, lv_coord_t h, bool digit) {
+  const UiPalette& pal = ui_pal();
   lv_obj_t* b = lv_btn_create(parent);
   lv_obj_set_size(b, w, h);
-  lv_obj_set_style_radius(b, 8, 0);
-  lv_obj_set_style_bg_color(b, lv_color_hex(bg), 0);
-  lv_obj_set_style_bg_color(b, lv_color_darken(lv_color_hex(bg), LV_OPA_30), LV_STATE_PRESSED);
+  lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_bg_color(b, lv_color_hex(pal.surface_panel), 0);
+  lv_obj_set_style_bg_opa(b, digit ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+  lv_obj_set_style_bg_color(b, lv_color_hex(pal.surface_field), LV_STATE_PRESSED);
+  lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_STATE_PRESSED);
   lv_obj_set_style_border_width(b, 0, 0);
   lv_obj_set_style_shadow_width(b, 0, 0);
+  lv_obj_set_style_pad_all(b, 0, 0);
   lv_obj_align(b, LV_ALIGN_TOP_MID, x_ofs, y);
   lv_obj_t* l = lv_label_create(b);
-  lv_obj_set_style_text_font(l, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(l, lv_color_hex(0xE6E6E6), 0);
+  lv_obj_set_style_text_font(l, digit ? &kakao_kr_24 : &kakao_kr_16, 0);
+  lv_obj_set_style_text_color(l, lv_color_hex(digit ? pal.text : pal.text_sub), 0);
   lv_label_set_text(l, text);
   lv_obj_center(l);
   return b;
@@ -3967,7 +4352,8 @@ static void show_pin_page(const char* student_id, const char* student_name, bool
   s_pin_page = lv_obj_create(lv_scr_act());
   lv_obj_set_size(s_pin_page, ui_w(), ui_h());
   lv_obj_set_pos(s_pin_page, 0, 0);
-  lv_obj_set_style_bg_color(s_pin_page, lv_color_hex(0x0B1112), 0);
+  const UiPalette& pal = ui_pal();
+  lv_obj_set_style_bg_color(s_pin_page, lv_color_hex(pal.surface_base), 0);
   lv_obj_set_style_bg_opa(s_pin_page, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_pin_page, 0, 0);
   lv_obj_set_style_radius(s_pin_page, 0, 0);
@@ -3976,39 +4362,41 @@ static void show_pin_page(const char* student_id, const char* student_name, bool
 
   s_pin_title_lbl = lv_label_create(s_pin_page);
   lv_obj_set_style_text_font(s_pin_title_lbl, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(s_pin_title_lbl, lv_color_hex(0xE6E6E6), 0);
-  lv_obj_set_width(s_pin_title_lbl, 300);
+  lv_obj_set_style_text_color(s_pin_title_lbl, lv_color_hex(pal.text), 0);
   lv_obj_set_style_text_align(s_pin_title_lbl, LV_TEXT_ALIGN_CENTER, 0);
-  lv_label_set_long_mode(s_pin_title_lbl, LV_LABEL_LONG_WRAP);
+  // 한 줄로 고정. 이름이 아주 길면 끝을 줄여서 아래 점과 겹치지 않게 한다.
+  lv_label_set_long_mode(s_pin_title_lbl, LV_LABEL_LONG_DOT);
+  lv_obj_set_size(s_pin_title_lbl, 300, lv_font_get_line_height(&kakao_kr_16));
   lv_obj_align(s_pin_title_lbl, LV_ALIGN_TOP_MID, 0, 8);
   set_pin_title_for_mode();
 
   for (int i = 0; i < PIN_LEN; i++) {
     lv_obj_t* dot = lv_obj_create(s_pin_page);
-    lv_obj_set_size(dot, 14, 14);
-    lv_obj_set_style_radius(dot, 7, 0);
+    lv_obj_set_size(dot, 12, 12);
+    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_border_width(dot, 0, 0);
     lv_obj_clear_flag(dot, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_align(dot, LV_ALIGN_TOP_MID, (i - 1) * 26 - 13, 46);
+    lv_obj_align(dot, LV_ALIGN_TOP_MID, (i - 1) * 24 - 12, 34);
     s_pin_dots[i] = dot;
   }
   update_pin_dots();
 
   s_pin_hint_lbl = lv_label_create(s_pin_page);
   lv_obj_set_style_text_font(s_pin_hint_lbl, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(s_pin_hint_lbl, lv_color_hex(0x909090), 0);
+  lv_obj_set_style_text_color(s_pin_hint_lbl, lv_color_hex(pal.text_sub), 0);
   lv_obj_set_width(s_pin_hint_lbl, 300);
   lv_obj_set_style_text_align(s_pin_hint_lbl, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_align(s_pin_hint_lbl, LV_ALIGN_TOP_MID, 0, 66);
+  lv_obj_align(s_pin_hint_lbl, LV_ALIGN_TOP_MID, 0, 52);
   if (s_pin_setup_mode) set_pin_hint(u8"새 PIN 4자리를 설정하세요", 0x33A373);
   else lv_label_set_text(s_pin_hint_lbl, "");
 
   const bool round = ui_is_round();
-  const lv_coord_t bw = round ? 88 : 64;
-  const lv_coord_t bh = round ? 52 : 34;
-  const lv_coord_t xo[3] = { round ? (lv_coord_t)-104 : (lv_coord_t)-72, 0, round ? (lv_coord_t)104 : (lv_coord_t)72 };
-  const lv_coord_t dy = round ? 60 : 37;
-  const lv_coord_t y0 = round ? (ui_h() - (dy * 3 + bh)) / 2 + 24 : 90;
+  // 일반 화면 키: 가로 96 x 세로 36, 가로 간격 6, 세로 간격 4. 네 줄이 74~230에 들어간다.
+  const lv_coord_t bw = round ? 88 : 96;
+  const lv_coord_t bh = round ? 52 : 36;
+  const lv_coord_t xo[3] = { round ? (lv_coord_t)-104 : (lv_coord_t)-102, 0, round ? (lv_coord_t)104 : (lv_coord_t)102 };
+  const lv_coord_t dy = round ? 60 : 40;
+  const lv_coord_t y0 = round ? (ui_h() - (dy * 3 + bh)) / 2 + 24 : 74;
   if (round && s_pin_title_lbl) lv_obj_align(s_pin_title_lbl, LV_ALIGN_TOP_MID, 0, y0 - 78);
   if (round && s_pin_hint_lbl) lv_obj_align(s_pin_hint_lbl, LV_ALIGN_TOP_MID, 0, y0 - 18);
   if (round) {
@@ -4021,15 +4409,15 @@ static void show_pin_page(const char* student_id, const char* student_name, bool
   for (int n = 1; n <= 9; n++) {
     int row = (n - 1) / 3, col = (n - 1) % 3;
     char t[2] = { (char)('0' + n), 0 };
-    lv_obj_t* b = pin_make_btn(s_pin_page, t, xo[col], y0 + row * dy, bw, bh, 0x1C1C1C);
+    lv_obj_t* b = pin_make_btn(s_pin_page, t, xo[col], y0 + row * dy, bw, bh, true);
     lv_obj_add_event_cb(b, pin_digit_cb, LV_EVENT_PRESSED, (void*)(intptr_t)n);
   }
   {
-    lv_obj_t* b0 = pin_make_btn(s_pin_page, "0", xo[1], y0 + 3 * dy, bw, bh, 0x1C1C1C);
+    lv_obj_t* b0 = pin_make_btn(s_pin_page, "0", xo[1], y0 + 3 * dy, bw, bh, true);
     lv_obj_add_event_cb(b0, pin_digit_cb, LV_EVENT_PRESSED, (void*)(intptr_t)0);
-    lv_obj_t* bc = pin_make_btn(s_pin_page, u8"취소", xo[0], y0 + 3 * dy, bw, bh, 0x323232);
+    lv_obj_t* bc = pin_make_btn(s_pin_page, u8"취소", xo[0], y0 + 3 * dy, bw, bh, false);
     lv_obj_add_event_cb(bc, pin_cancel_cb, LV_EVENT_PRESSED, nullptr);
-    lv_obj_t* bd = pin_make_btn(s_pin_page, u8"지우기", xo[2], y0 + 3 * dy, bw, bh, 0x323232);
+    lv_obj_t* bd = pin_make_btn(s_pin_page, u8"지우기", xo[2], y0 + 3 * dy, bw, bh, false);
     lv_obj_add_event_cb(bd, pin_del_cb, LV_EVENT_PRESSED, nullptr);
   }
   fw_mark_ui_stage(22);
@@ -4098,15 +4486,14 @@ static void show_center_toast(const char* msg, uint32_t ms) {
   lv_obj_t* o = lv_obj_create(lv_scr_act());
   lv_obj_set_size(o, 264, 64);
   lv_obj_align(o, LV_ALIGN_CENTER, 0, 72);
-  lv_obj_set_style_bg_color(o, lv_color_hex(0x202020), 0);
+  lv_obj_set_style_bg_color(o, lv_color_hex(ui_pal().surface_panel), 0);
   lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
-  lv_obj_set_style_radius(o, 12, 0);
-  lv_obj_set_style_border_width(o, 1, 0);
-  lv_obj_set_style_border_color(o, lv_color_hex(0x3A3A3A), 0);
+  style_dialog_card(o);
+  lv_obj_set_style_pad_all(o, 8, 0);
   lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_t* l = lv_label_create(o);
   lv_obj_set_style_text_font(l, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(l, lv_color_hex(0xE6E6E6), 0);
+  lv_obj_set_style_text_color(l, lv_color_hex(ui_pal().text), 0);
   lv_obj_set_width(l, 234);
   lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
   lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
@@ -4244,10 +4631,61 @@ static void build_student_list_ui() {
   s_homeworks_mode = false;
   s_student_list_signature_valid = false;
   // student list only
+  const UiPalette& pal = ui_pal();
+  s_list_count_lbl = nullptr;
+  lv_obj_set_style_bg_color(s_stage, lv_color_hex(pal.surface_base), 0);
+  // 머리줄(워치식): 왼쪽 큰 제목 + 인원, 오른쪽 위 시계. 목록을 내려도 그대로 있다.
+  // (원형 화면은 자리가 없어 생략)
+  const lv_coord_t head_h = ui_is_round() ? 0 : 44;
+  if (s_list_clock_timer) { lv_timer_del(s_list_clock_timer); s_list_clock_timer = nullptr; }
+  s_list_clock_lbl = nullptr;
+  if (head_h > 0) {
+    lv_obj_t* head = lv_obj_create(s_stage);
+    lv_obj_set_size(head, ui_w(), head_h);
+    lv_obj_set_pos(head, 0, 0);
+    lv_obj_set_style_bg_color(head, lv_color_hex(pal.surface_base), 0);
+    lv_obj_set_style_bg_opa(head, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(head, 0, 0);
+    lv_obj_set_style_radius(head, 0, 0);
+    lv_obj_set_style_pad_all(head, 0, 0);
+    lv_obj_set_scrollbar_mode(head, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_clear_flag(head, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t* title = lv_label_create(head);
+    lv_obj_set_style_text_font(title, &kakao_kr_24, 0);
+    lv_obj_set_style_text_color(title, lv_color_hex(pal.text), 0);
+    lv_label_set_text(title, u8"등원 예정");
+    lv_obj_align(title, LV_ALIGN_LEFT_MID, 16, 2);
+    s_list_count_lbl = lv_label_create(head);
+    lv_obj_set_style_text_font(s_list_count_lbl, &kakao_kr_16, 0);
+    lv_obj_set_style_text_color(s_list_count_lbl, lv_color_hex(pal.accent), 0);
+    lv_label_set_text(s_list_count_lbl, "");
+    lv_obj_align_to(s_list_count_lbl, title, LV_ALIGN_OUT_RIGHT_BOTTOM, 8, -3);
+    s_list_clock_lbl = lv_label_create(head);
+    lv_obj_set_style_text_font(s_list_clock_lbl, &kakao_kr_16, 0);
+    lv_obj_set_style_text_color(s_list_clock_lbl, lv_color_hex(pal.text_sub), 0);
+    lv_label_set_text(s_list_clock_lbl, "");
+    lv_obj_align(s_list_clock_lbl, LV_ALIGN_RIGHT_MID, -16, 2);
+    lv_obj_add_event_cb(s_list_clock_lbl, [](lv_event_t* e) {
+      if (lv_event_get_target(e) == s_list_clock_lbl) s_list_clock_lbl = nullptr;
+    }, LV_EVENT_DELETE, NULL);
+    auto tick = [](lv_timer_t* t) {
+      (void)t;
+      if (!s_list_clock_lbl) return;
+      struct tm ti;
+      if (!getLocalTime(&ti, 0)) return;
+      char buf[8];
+      snprintf(buf, sizeof(buf), "%d:%02d", ti.tm_hour, ti.tm_min);
+      lv_label_set_text(s_list_clock_lbl, buf);
+      lv_obj_align(s_list_clock_lbl, LV_ALIGN_RIGHT_MID, -16, 2);
+    };
+    s_list_clock_timer = lv_timer_create(tick, 5000, NULL);
+    tick(nullptr);
+    screensaver_attach_activity(head);
+  }
   s_list = lv_obj_create(s_stage);
-  lv_obj_set_size(s_list, lv_pct(100), lv_pct(100));
-  lv_obj_align(s_list, LV_ALIGN_TOP_LEFT, 0, 0);
-  lv_obj_set_style_bg_color(s_list, lv_color_hex(0x0B1112), 0);
+  lv_obj_set_size(s_list, ui_w(), ui_h() - head_h);
+  lv_obj_set_pos(s_list, 0, head_h);
+  lv_obj_set_style_bg_color(s_list, lv_color_hex(pal.surface_base), 0);
   lv_obj_set_style_border_width(s_list, 0, 0);
   lv_obj_set_style_radius(s_list, 0, 0);
   if (ui_is_round()) {
@@ -4256,7 +4694,10 @@ static void build_student_list_ui() {
     lv_obj_set_style_pad_left(s_list, ui_side(), 0);
     lv_obj_set_style_pad_right(s_list, ui_side(), 0);
   } else {
-    lv_obj_set_style_pad_all(s_list, 4, 0);
+    lv_obj_set_style_pad_left(s_list, 8, 0);
+    lv_obj_set_style_pad_right(s_list, 8, 0);
+    lv_obj_set_style_pad_top(s_list, 4, 0);
+    lv_obj_set_style_pad_bottom(s_list, 12, 0);
   }
   if (s_global_font) lv_obj_set_style_text_font(s_list, s_global_font, 0);
   lv_obj_set_flex_flow(s_list, LV_FLEX_FLOW_COLUMN);
@@ -4280,7 +4721,7 @@ static void build_student_list_ui() {
   lv_obj_set_style_bg_opa(s_empty_overlay, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(s_empty_overlay, 0, 0);
   s_empty_label = lv_label_create(s_empty_overlay);
-  lv_obj_set_style_text_color(s_empty_label, lv_color_hex(0xA0A0A0), 0);
+  lv_obj_set_style_text_color(s_empty_label, lv_color_hex(pal.text_sub), 0);
   lv_label_set_text(s_empty_label, u8"등원 예정 학생이 없습니다.");
   lv_obj_center(s_empty_label);
   lv_obj_add_flag(s_empty_overlay, LV_OBJ_FLAG_HIDDEN);
@@ -4315,6 +4756,9 @@ static void build_homeworks_ui_internal() {
   s_homeworks_mode = true;
   s_homework_page_idx = 0;
   hw_invalidate_cache();
+  s_list_count_lbl = nullptr;
+  if (s_list_clock_timer) { lv_timer_del(s_list_clock_timer); s_list_clock_timer = nullptr; }
+  lv_obj_set_style_bg_color(s_stage, lv_color_hex(ui_pal().surface_base), 0);
 
   s_pages = lv_obj_create(s_stage);
   lv_obj_set_size(s_pages, ui_w(), ui_h());
@@ -4341,7 +4785,7 @@ static void build_homeworks_ui_internal() {
     extern const lv_font_t kakao_kr_16;
     s_refresh_hint = lv_label_create(s_pages);
     lv_obj_set_style_text_font(s_refresh_hint, &kakao_kr_16, 0);
-    lv_obj_set_style_text_color(s_refresh_hint, lv_color_hex(0x8A8A8A), 0);
+    lv_obj_set_style_text_color(s_refresh_hint, lv_color_hex(ui_pal().text_sub), 0);
     lv_label_set_text(s_refresh_hint, u8"당겨서 새로고침");
     lv_obj_align(s_refresh_hint, LV_ALIGN_TOP_MID, 0, 4);
     lv_obj_add_flag(s_refresh_hint, LV_OBJ_FLAG_HIDDEN);
@@ -4360,7 +4804,7 @@ static void build_homeworks_ui_internal() {
   lv_obj_clear_flag(s_bottom_handle, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_t* indicator = lv_obj_create(s_bottom_handle);
   lv_obj_set_size(indicator, 60, 5);
-  lv_obj_set_style_bg_color(indicator, lv_color_hex(0xFFFFFF), 0);
+  lv_obj_set_style_bg_color(indicator, lv_color_hex(ui_pal().text), 0);
   lv_obj_set_style_bg_opa(indicator, LV_OPA_30, 0);
   lv_obj_set_style_radius(indicator, 3, 0);
   lv_obj_set_style_border_width(indicator, 0, 0);
@@ -4383,7 +4827,7 @@ static void build_homeworks_ui_internal() {
   s_bottom_sheet = lv_obj_create(s_stage);
   lv_obj_set_size(s_bottom_sheet, ui_sheet_w(), ui_sheet_h());
   lv_obj_set_pos(s_bottom_sheet, ui_sheet_x(), ui_sheet_closed_y());
-  lv_obj_set_style_bg_color(s_bottom_sheet, lv_color_hex(0x1A1A1A), 0);
+  lv_obj_set_style_bg_color(s_bottom_sheet, lv_color_hex(ui_pal().surface_panel), 0);
   lv_obj_set_style_bg_opa(s_bottom_sheet, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_bottom_sheet, 0, 0);
   lv_obj_set_style_radius(s_bottom_sheet, ui_is_round() ? 22 : 0, 0);
@@ -4400,16 +4844,18 @@ static void build_homeworks_ui_internal() {
 
   lv_obj_t* question_btn = lv_btn_create(s_bottom_sheet);
   lv_obj_set_size(question_btn, 50, 50);
-  lv_obj_set_style_radius(question_btn, 10, 0);
+  lv_obj_set_style_radius(question_btn, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_bg_color(question_btn, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_bg_opa(question_btn, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_bg_opa(question_btn, LV_OPA_COVER, LV_STATE_PRESSED);
+  lv_obj_set_style_pad_all(question_btn, 0, 0);
   lv_obj_set_style_border_width(question_btn, 0, 0);
   lv_obj_set_style_shadow_width(question_btn, 0, 0);
   lv_obj_set_style_translate_x(question_btn, -2, 0);
   lv_obj_t* question_img = lv_img_create(question_btn);
-  lv_img_set_src(question_img, &bottom_sheet_question_64);
-  lv_obj_set_style_img_recolor(question_img, lv_color_hex(0xC0C0C0), 0);
+  lv_img_set_src(question_img, &icons8_sheet_question_40);
+  lv_obj_set_style_img_recolor(question_img, lv_color_hex(ui_pal().text), 0);
   lv_obj_set_style_img_recolor_opa(question_img, LV_OPA_COVER, 0);
-  lv_img_set_zoom(question_img, 200);
   lv_obj_center(question_img);
   lv_obj_add_event_cb(question_btn, [](lv_event_t* e) {
     lv_indev_t* indev = lv_event_get_indev(e);
@@ -4441,32 +4887,36 @@ static void build_homeworks_ui_internal() {
   // home button
   lv_obj_t* home_btn = lv_btn_create(s_bottom_sheet);
   lv_obj_set_size(home_btn, 50, 50);
-  lv_obj_set_style_radius(home_btn, 10, 0);
+  lv_obj_set_style_radius(home_btn, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_bg_color(home_btn, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_bg_opa(home_btn, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_bg_opa(home_btn, LV_OPA_COVER, LV_STATE_PRESSED);
+  lv_obj_set_style_pad_all(home_btn, 0, 0);
   lv_obj_set_style_border_width(home_btn, 0, 0);
   lv_obj_set_style_shadow_width(home_btn, 0, 0);
   lv_obj_set_style_translate_x(home_btn, 0, 0);
   lv_obj_t* home_img = lv_img_create(home_btn);
-  lv_img_set_src(home_img, &home_64dp_E3E3E3_FILL0_wght400_GRAD0_opsz48);
-  lv_obj_set_style_img_recolor(home_img, lv_color_hex(0xC0C0C0), 0);
+  lv_img_set_src(home_img, &icons8_sheet_home_40);
+  lv_obj_set_style_img_recolor(home_img, lv_color_hex(ui_pal().text), 0);
   lv_obj_set_style_img_recolor_opa(home_img, LV_OPA_COVER, 0);
-  lv_img_set_zoom(home_img, 200);
   lv_obj_center(home_img);
   lv_obj_add_event_cb(home_btn, [](lv_event_t* e){ (void)e; show_entry_hub_overlay(); }, LV_EVENT_CLICKED, NULL);
 
   // 추가 (설정은 엔트리 허브에서 유지)
   lv_obj_t* add_btn = lv_btn_create(s_bottom_sheet);
   lv_obj_set_size(add_btn, 50, 50);
-  lv_obj_set_style_radius(add_btn, 10, 0);
+  lv_obj_set_style_radius(add_btn, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_bg_color(add_btn, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_bg_opa(add_btn, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_bg_opa(add_btn, LV_OPA_COVER, LV_STATE_PRESSED);
+  lv_obj_set_style_pad_all(add_btn, 0, 0);
   lv_obj_set_style_border_width(add_btn, 0, 0);
   lv_obj_set_style_shadow_width(add_btn, 0, 0);
   lv_obj_set_style_translate_x(add_btn, 2, 0);
   lv_obj_t* add_img = lv_img_create(add_btn);
-  lv_img_set_src(add_img, &bottom_sheet_add_64);
-  lv_obj_set_style_img_recolor(add_img, lv_color_hex(0xC0C0C0), 0);
+  lv_img_set_src(add_img, &icons8_sheet_add_40);
+  lv_obj_set_style_img_recolor(add_img, lv_color_hex(ui_pal().text), 0);
   lv_obj_set_style_img_recolor_opa(add_img, LV_OPA_COVER, 0);
-  lv_img_set_zoom(add_img, 200);
   lv_obj_center(add_img);
   lv_obj_add_event_cb(add_btn, [](lv_event_t* e) {
     (void)e;
@@ -4481,7 +4931,7 @@ static void build_homeworks_ui_internal() {
   lv_obj_set_height(s_snackbar, 38);
   lv_obj_set_style_bg_color(s_snackbar, lv_color_hex(0x232326), 0);
   lv_obj_set_style_bg_opa(s_snackbar, LV_OPA_COVER, 0);
-  lv_obj_set_style_border_color(s_snackbar, lv_color_hex(0x2A2A2A), 0);
+  lv_obj_set_style_border_color(s_snackbar, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(s_snackbar, 1, 0);
   lv_obj_set_style_radius(s_snackbar, 19, 0);
   lv_obj_set_style_pad_left(s_snackbar, 14, 0);
@@ -4538,6 +4988,8 @@ static void on_screensaver_wake(void) {
 }
 
 void ui_port_init() {
+  ui_theme_load();
+  ui_apply_lv_theme();
   // Load saved brightness/volume/student_id from LittleFS
   String savedStudentId = "";
   if (LittleFS.begin(true)) {
@@ -4745,31 +5197,31 @@ static void show_ota_popup(void) {
   if (s_ota_popup) return;
   
   s_ota_popup = lv_obj_create(lv_scr_act());
-  lv_obj_set_size(s_ota_popup, 280, 200);
+  lv_obj_set_size(s_ota_popup, 288, 200);
   lv_obj_center(s_ota_popup);
-  lv_obj_set_style_bg_color(s_ota_popup, lv_color_hex(0x1C1C1C), 0);
+  lv_obj_set_style_bg_color(s_ota_popup, lv_color_hex(ui_pal().surface_panel), 0);
   lv_obj_set_style_bg_opa(s_ota_popup, LV_OPA_COVER, 0);
-  lv_obj_set_style_border_color(s_ota_popup, lv_color_hex(0x404040), 0);
+  lv_obj_set_style_border_color(s_ota_popup, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(s_ota_popup, 1, 0);
-  lv_obj_set_style_radius(s_ota_popup, 12, 0);
+  style_dialog_card(s_ota_popup);
   lv_obj_set_style_pad_all(s_ota_popup, 24, 0);
   lv_obj_clear_flag(s_ota_popup, LV_OBJ_FLAG_SCROLLABLE);
   
   lv_obj_t* title = lv_label_create(s_ota_popup);
   if (s_global_font) lv_obj_set_style_text_font(title, s_global_font, 0);
   lv_label_set_text(title, u8"펌웨어 업데이트");
-  lv_obj_set_style_text_color(title, lv_color_white(), 0);
+  lv_obj_set_style_text_color(title, lv_color_hex(ui_pal().text), 0);
   lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 0);
   
   s_ota_status_label = lv_label_create(s_ota_popup);
   if (s_global_font) lv_obj_set_style_text_font(s_ota_status_label, s_global_font, 0);
   lv_label_set_text(s_ota_status_label, u8"확인 중...");
-  lv_obj_set_style_text_color(s_ota_status_label, lv_color_hex(0xC0C0C0), 0);
+  lv_obj_set_style_text_color(s_ota_status_label, lv_color_hex(ui_pal().text_sub), 0);
   lv_obj_align(s_ota_status_label, LV_ALIGN_CENTER, 0, -20);
   
   s_ota_progress_bar = lv_bar_create(s_ota_popup);
   lv_obj_set_size(s_ota_progress_bar, 220, 12);
-  lv_obj_set_style_bg_color(s_ota_progress_bar, lv_color_hex(0x2A2A2A), 0);
+  lv_obj_set_style_bg_color(s_ota_progress_bar, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_bg_color(s_ota_progress_bar, lv_color_hex(0x1E88E5), LV_PART_INDICATOR);
   lv_obj_set_style_radius(s_ota_progress_bar, 6, 0);
   lv_bar_set_range(s_ota_progress_bar, 0, 100);
@@ -4832,20 +5284,20 @@ static void start_ota_update(void) {
 static void show_brightness_popup(void) {
   if (s_brightness_popup) return;
   s_brightness_popup = lv_obj_create(lv_scr_act());
-  lv_obj_set_size(s_brightness_popup, 280, 180);
+  lv_obj_set_size(s_brightness_popup, 288, 184);
   lv_obj_center(s_brightness_popup);
   screensaver_attach_activity(lv_scr_act());
-  lv_obj_set_style_bg_color(s_brightness_popup, lv_color_hex(0x1C1C1C), 0);
+  lv_obj_set_style_bg_color(s_brightness_popup, lv_color_hex(ui_pal().surface_panel), 0);
   lv_obj_set_style_bg_opa(s_brightness_popup, LV_OPA_90, 0);
-  lv_obj_set_style_border_color(s_brightness_popup, lv_color_hex(0x404040), 0);
+  lv_obj_set_style_border_color(s_brightness_popup, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(s_brightness_popup, 1, 0);
-  lv_obj_set_style_radius(s_brightness_popup, 12, 0);
+  style_dialog_card(s_brightness_popup);
   lv_obj_set_style_pad_all(s_brightness_popup, 24, 0);
   lv_obj_set_flex_flow(s_brightness_popup, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(s_brightness_popup, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   
   lv_obj_t* title = lv_label_create(s_brightness_popup);
-  lv_obj_set_style_text_color(title, lv_color_hex(0xFFFFFF), 0);
+  lv_obj_set_style_text_color(title, lv_color_hex(ui_pal().text), 0);
   if (s_global_font) lv_obj_set_style_text_font(title, s_global_font, 0);
   lv_label_set_text(title, u8"밝기 조절");
   
@@ -4856,9 +5308,9 @@ static void show_brightness_popup(void) {
   lv_obj_add_event_cb(slider, brightness_slider_cb, LV_EVENT_VALUE_CHANGED, NULL);
   
   lv_obj_t* close_btn = lv_btn_create(s_brightness_popup);
-  lv_obj_set_size(close_btn, 120, 40);
+  lv_obj_set_size(close_btn, 238, 44);
   lv_obj_set_style_radius(close_btn, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_bg_color(close_btn, lv_color_hex(0x323232), 0);
+  lv_obj_set_style_bg_color(close_btn, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(close_btn, 0, 0);
   style_flat_button(close_btn);
   lv_obj_t* cl = lv_label_create(close_btn);
@@ -4884,42 +5336,7 @@ static void update_battery_widget(void) {
   }
   if (level < 0) level = 0;
   
-  // Get icon image (second child, index 1)
-  lv_obj_t* bat_img = lv_obj_get_child(s_battery_widget, 1);
-  if (!bat_img) {
-    Serial.println("[BAT] ERROR: bat_img not found");
-    return;
-  }
-  
-  const lv_img_dsc_t* icon = nullptr;
-  
-  if (charging) {
-    icon = &battery_android_bolt_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  } else if (level <= 1) {
-    icon = &battery_android_alert_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  } else if (level <= 5) {
-    icon = &battery_android_frame_1_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  } else if (level <= 20) {
-    icon = &battery_android_frame_2_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  } else if (level <= 35) {
-    icon = &battery_android_frame_3_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  } else if (level <= 50) {
-    icon = &battery_android_frame_4_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  } else if (level <= 65) {
-    icon = &battery_android_frame_5_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  } else if (level <= 80) {
-    icon = &battery_android_frame_6_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  } else if (level <= 95) {
-    icon = &battery_android_frame_full_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  } else {
-    icon = &battery_android_frame_full_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  }
-  
-  lv_img_set_src(bat_img, icon);
-  // ALPHA_8BIT 소스이므로 리컬러로 최종 색 지정 (밝은 회색)
-  lv_obj_set_style_img_recolor(bat_img, lv_color_hex(0xC0C0C0), 0);
-  lv_obj_set_style_img_recolor_opa(bat_img, LV_OPA_COVER, 0);
-  Serial.println("[BAT] icon applied");
+  battery_glyph_set(lv_obj_get_child(s_battery_widget, 1), level, charging, ui_pal().text);
 }
 
 static void update_hub_battery(void) {
@@ -4931,31 +5348,12 @@ static void update_hub_battery(void) {
     if (level < 0) lv_label_set_text(s_hub_battery_label, "--%");
     else lv_label_set_text_fmt(s_hub_battery_label, "%d%%", level);
   }
-  lv_obj_t* bat_img = lv_obj_get_child(s_hub_battery_widget, 1);
-  if (!bat_img) return;
-  if (level < 0) level = 0;
-  const lv_img_dsc_t* icon = nullptr;
-  if (charging) icon = &battery_android_bolt_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  else if (level <= 1) icon = &battery_android_alert_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  else if (level <= 5) icon = &battery_android_frame_1_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  else if (level <= 20) icon = &battery_android_frame_2_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  else if (level <= 35) icon = &battery_android_frame_3_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  else if (level <= 50) icon = &battery_android_frame_4_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  else if (level <= 65) icon = &battery_android_frame_5_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  else if (level <= 80) icon = &battery_android_frame_6_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  else icon = &battery_android_frame_full_32dp_999999_FILL0_wght400_GRAD0_opsz40;
-  lv_img_set_src(bat_img, icon);
-  lv_obj_set_style_img_recolor(bat_img, lv_color_hex(0xC0C0C0), 0);
-  lv_obj_set_style_img_recolor_opa(bat_img, LV_OPA_COVER, 0);
+  battery_glyph_set(lv_obj_get_child(s_hub_battery_widget, 1), level, charging, ui_pal().text);
   if (s_detail_battery_label && lv_obj_is_valid(s_detail_battery_label)) {
     if (level < 0) lv_label_set_text(s_detail_battery_label, "--%");
     else lv_label_set_text_fmt(s_detail_battery_label, "%d%%", level);
   }
-  if (s_detail_battery_img && lv_obj_is_valid(s_detail_battery_img)) {
-    lv_img_set_src(s_detail_battery_img, icon);
-    lv_obj_set_style_img_recolor(s_detail_battery_img, lv_color_hex(0xC0C0C0), 0);
-    lv_obj_set_style_img_recolor_opa(s_detail_battery_img, LV_OPA_COVER, 0);
-  }
+  battery_glyph_set(s_detail_battery_img, level, charging, ui_pal().text);
 }
 
 static void hub_clock_timer_cb(lv_timer_t* timer) {
@@ -5008,20 +5406,20 @@ static uint32_t student_list_signature(const JsonArray& students) {
 static void show_volume_popup(void) {
   if (s_volume_popup) return;
   s_volume_popup = lv_obj_create(lv_scr_act());
-  lv_obj_set_size(s_volume_popup, 280, 180);
+  lv_obj_set_size(s_volume_popup, 288, 184);
   lv_obj_center(s_volume_popup);
   screensaver_attach_activity(lv_scr_act());
-  lv_obj_set_style_bg_color(s_volume_popup, lv_color_hex(0x1C1C1C), 0);
+  lv_obj_set_style_bg_color(s_volume_popup, lv_color_hex(ui_pal().surface_panel), 0);
   lv_obj_set_style_bg_opa(s_volume_popup, LV_OPA_90, 0);
-  lv_obj_set_style_border_color(s_volume_popup, lv_color_hex(0x404040), 0);
+  lv_obj_set_style_border_color(s_volume_popup, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(s_volume_popup, 1, 0);
-  lv_obj_set_style_radius(s_volume_popup, 12, 0);
+  style_dialog_card(s_volume_popup);
   lv_obj_set_style_pad_all(s_volume_popup, 24, 0);
   lv_obj_set_flex_flow(s_volume_popup, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(s_volume_popup, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   
   lv_obj_t* title = lv_label_create(s_volume_popup);
-  lv_obj_set_style_text_color(title, lv_color_hex(0xFFFFFF), 0);
+  lv_obj_set_style_text_color(title, lv_color_hex(ui_pal().text), 0);
   if (s_global_font) lv_obj_set_style_text_font(title, s_global_font, 0);
   lv_label_set_text(title, u8"음량 조절");
   
@@ -5032,9 +5430,9 @@ static void show_volume_popup(void) {
   lv_obj_add_event_cb(slider, volume_slider_cb, LV_EVENT_VALUE_CHANGED, NULL);
   
   lv_obj_t* close_btn = lv_btn_create(s_volume_popup);
-  lv_obj_set_size(close_btn, 120, 40);
+  lv_obj_set_size(close_btn, 238, 44);
   lv_obj_set_style_radius(close_btn, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_bg_color(close_btn, lv_color_hex(0x323232), 0);
+  lv_obj_set_style_bg_color(close_btn, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(close_btn, 0, 0);
   style_flat_button(close_btn);
   lv_obj_t* cl = lv_label_create(close_btn);
@@ -5075,6 +5473,13 @@ void ui_port_update_students(const JsonArray& students) {
   size_t count = 0;
   for (JsonObject _ : students) { (void)_; ++count; }
   if (s_empty_overlay) lv_obj_add_flag(s_empty_overlay, LV_OBJ_FLAG_HIDDEN);
+  const UiPalette& pal = ui_pal();
+  if (s_list_count_lbl && lv_obj_is_valid(s_list_count_lbl)) {
+    if (count > 0) lv_label_set_text_fmt(s_list_count_lbl, u8"%d명", (int)count);
+    else lv_label_set_text(s_list_count_lbl, "");
+  }
+  lv_obj_scroll_to_y(s_list, 0, LV_ANIM_OFF);
+  lv_obj_update_layout(s_list);  // 아래에서 목록 안쪽 너비를 쓰므로 먼저 배치를 확정한다
   if (count == 0) {
     append_empty_message();
     append_refresh_button();
@@ -5091,22 +5496,20 @@ void ui_port_update_students(const JsonArray& students) {
     const bool pin_set = s["pin_set"] | false;
     int sh = s.containsKey("start_hour") ? (int)s["start_hour"] : -1;
     int sm = s.containsKey("start_minute") ? (int)s["start_minute"] : -1;
+    // 워치 목록 줄: 테두리 없는 둥근 회색 바탕. 왼쪽에 이름(굵게)과 학교·학년, 오른쪽에 수업 시각.
     lv_obj_t* card = lv_obj_create(s_list);
     lv_obj_set_width(card, lv_pct(100));
-    lv_obj_set_height(card, 96);
+    lv_obj_set_height(card, 68);
     lv_obj_set_style_radius(card, 20, 0);
-    lv_obj_set_style_bg_color(card, lv_color_hex(0x1A1A1A), 0);
-    lv_obj_set_style_border_color(card, lv_color_hex(0x2C2C2C), 0);
-    lv_obj_set_style_border_width(card, 1, 0);
-    lv_obj_set_style_pad_all(card, 14, 0);
-    lv_obj_set_style_pad_left(card, 21, 0);
-    lv_obj_t* lbl = lv_label_create(card);
-    lv_obj_set_style_text_color(lbl, lv_color_hex(0xE6E6E6), 0);
-    lv_obj_set_style_text_font(lbl, &kakao_kr_24, 0);
-    lv_label_set_text(lbl, name);
-    lv_label_set_long_mode(lbl, LV_LABEL_LONG_DOT);
-    lv_obj_set_width(lbl, 180);
-    lv_obj_align(lbl, LV_ALIGN_LEFT_MID, 0, -14);
+    lv_obj_set_style_bg_color(card, lv_color_hex(pal.surface_panel), 0);
+    lv_obj_set_style_bg_color(card, lv_color_hex(pal.surface_field), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(card, 0, 0);
+    lv_obj_set_style_pad_all(card, 0, 0);
+    lv_obj_set_style_pad_left(card, 16, 0);
+    lv_obj_set_style_pad_right(card, 16, 0);
+    lv_obj_set_scrollbar_mode(card, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
     String meta;
     if (school && *school) {
       meta += school;
@@ -5115,21 +5518,43 @@ void ui_port_update_students(const JsonArray& students) {
       if (meta.length() > 0) meta += " ";
       meta += String(grade) + u8"학년";
     }
-    if (meta.length() > 0) {
-      lv_obj_t* meta_lbl = lv_label_create(card);
-      lv_obj_set_style_text_color(meta_lbl, lv_color_hex(0xA0A0A0), 0);
-      lv_obj_set_style_text_font(meta_lbl, &kakao_kr_16, 0);
-      lv_label_set_text(meta_lbl, meta.c_str());
-      lv_obj_align(meta_lbl, LV_ALIGN_RIGHT_MID, -6, -14);
-    }
+    // 줄 안쪽 너비 = 목록 안쪽 너비 - 줄 좌우 여백
+    const lv_coord_t inner_w = lv_obj_get_content_width(s_list) - 16 - 16;
+    lv_coord_t time_w = 0;
     if (sh >= 0 && sm >= 0) {
-      char time_buf[32];
-      snprintf(time_buf, sizeof(time_buf), "%d:%02d %s", sh, sm, u8"수업");
+      char time_buf[8];
+      snprintf(time_buf, sizeof(time_buf), "%d:%02d", sh, sm);
+      lv_point_t sz;
+      lv_txt_get_size(&sz, time_buf, &kakao_kr_16, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+      time_w = sz.x;
       lv_obj_t* time_lbl = lv_label_create(card);
-      lv_obj_set_style_text_color(time_lbl, lv_color_hex(0x707070), 0);
+      lv_obj_set_style_text_color(time_lbl, lv_color_hex(pal.text_sub), 0);
       lv_obj_set_style_text_font(time_lbl, &kakao_kr_16, 0);
       lv_label_set_text(time_lbl, time_buf);
-      lv_obj_align(time_lbl, LV_ALIGN_RIGHT_MID, -6, 12);
+      lv_obj_align(time_lbl, LV_ALIGN_RIGHT_MID, 0, 0);
+    }
+    const lv_coord_t text_w = inner_w - time_w - (time_w > 0 ? 12 : 0);
+    const lv_coord_t name_h = lv_font_get_line_height(&kakao_kr_24);
+    const lv_coord_t meta_h = lv_font_get_line_height(&kakao_kr_16);
+    const bool has_meta = meta.length() > 0;
+    // 이름과 아랫줄 사이 3 (학습앱 두 줄 행 간격). 두 줄을 한 묶음으로 세로 가운데에 둔다.
+    const lv_coord_t block_h = has_meta ? (name_h + 3 + meta_h) : name_h;
+    const lv_coord_t top = (68 - block_h) / 2;
+    lv_obj_t* lbl = lv_label_create(card);
+    lv_obj_set_style_text_color(lbl, lv_color_hex(pal.text), 0);
+    lv_obj_set_style_text_font(lbl, &kakao_kr_24, 0);
+    lv_label_set_text(lbl, name);
+    lv_label_set_long_mode(lbl, LV_LABEL_LONG_DOT);
+    lv_obj_set_size(lbl, text_w, name_h);
+    lv_obj_align(lbl, LV_ALIGN_TOP_LEFT, 0, top);
+    if (has_meta) {
+      lv_obj_t* meta_lbl = lv_label_create(card);
+      lv_obj_set_style_text_color(meta_lbl, lv_color_hex(pal.text_sub), 0);
+      lv_obj_set_style_text_font(meta_lbl, &kakao_kr_16, 0);
+      lv_label_set_text(meta_lbl, meta.c_str());
+      lv_label_set_long_mode(meta_lbl, LV_LABEL_LONG_DOT);
+      lv_obj_set_size(meta_lbl, text_w, meta_h);
+      lv_obj_align(meta_lbl, LV_ALIGN_TOP_LEFT, 0, top + name_h + 3);
     }
     if (sid && *sid) {
       StudentBindData* bind_data = (StudentBindData*)malloc(sizeof(StudentBindData));
@@ -5351,21 +5776,23 @@ static void fmt_time_hms_fixed(int secs, char* buf, size_t sz) {
 }
 
 static void apply_detail_play_button_visual(bool playing_now) {
-  const uint32_t play_bg = 0x1B8F50;
-  const uint32_t stop_bg = 0x181818;
-  const uint32_t icon_gray = 0xAEAEAE;
-  const uint32_t bg = playing_now ? stop_bg : play_bg;
+  // 수행 중(멈춤 아이콘) = 회색 캡슐, 멈춤 상태(재생 아이콘) = 초록 캡슐.
+  const UiPalette& pal = ui_pal();
+  const uint32_t bg = playing_now ? pal.surface_field : pal.accent;
+  const uint32_t bg_pressed = playing_now ? pal.border : pal.accent;
+  const uint32_t icon = playing_now ? pal.text : 0xFFFFFF;
 
   if (s_hw_detail_play_btn && lv_obj_is_valid(s_hw_detail_play_btn)) {
-    lv_color_t base = lv_color_hex(bg);
-    lv_obj_set_style_bg_color(s_hw_detail_play_btn, base, LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_color(s_hw_detail_play_btn, lv_color_darken(base, LV_OPA_20), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(s_hw_detail_play_btn, lv_color_hex(bg), LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_color(s_hw_detail_play_btn,
+                              playing_now ? lv_color_hex(bg_pressed) : lv_color_darken(lv_color_hex(bg_pressed), LV_OPA_20),
+                              LV_STATE_PRESSED);
   }
   if (s_hw_detail_play_img && lv_obj_is_valid(s_hw_detail_play_img)) {
     lv_img_set_src(s_hw_detail_play_img, playing_now
       ? &stop_100dp_999999_FILL0_wght400_GRAD0_opsz48
       : &play_arrow_100dp_999999_FILL0_wght400_GRAD0_opsz48);
-    lv_obj_set_style_img_recolor(s_hw_detail_play_img, lv_color_hex(icon_gray), 0);
+    lv_obj_set_style_img_recolor(s_hw_detail_play_img, lv_color_hex(icon), 0);
     lv_obj_set_style_img_recolor_opa(s_hw_detail_play_img, LV_OPA_COVER, 0);
   }
 }
@@ -5400,14 +5827,14 @@ static void create_hw_phase_indicator(lv_obj_t* card, const HwGroupData& g, int 
 
   lv_obj_t* arc = lv_arc_create(card);
   lv_obj_set_size(arc, HW_RING_D, HW_RING_D);
-  lv_obj_align(arc, LV_ALIGN_TOP_RIGHT, 0, 4);
+  lv_obj_align(arc, LV_ALIGN_TOP_RIGHT, 0, 2);
   lv_obj_clear_flag(arc, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_clear_flag(arc, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_add_flag(arc, LV_OBJ_FLAG_EVENT_BUBBLE);
   lv_arc_set_rotation(arc, 270);                 // 0값을 12시 방향으로
   lv_arc_set_bg_angles(arc, 0, 360);             // 배경 링 전체
   lv_obj_set_style_arc_width(arc, 5, LV_PART_MAIN);
-  lv_obj_set_style_arc_color(arc, lv_color_hex(0x2A2A2A), LV_PART_MAIN);
+  lv_obj_set_style_arc_color(arc, lv_color_hex(ui_pal().surface_field), LV_PART_MAIN);
   lv_obj_set_style_arc_width(arc, 5, LV_PART_INDICATOR);
   const int attempt = hw_attempt_index(g);
   uint32_t arc_color = srv_color;
@@ -5430,13 +5857,13 @@ static void create_hw_phase_indicator(lv_obj_t* card, const HwGroupData& g, int 
   lv_obj_set_style_arc_opa(arc, LV_OPA_COVER, LV_PART_INDICATOR);
 
   char center[8] = {0};
-  uint32_t center_color = 0xE6E6E6;
+  uint32_t center_color = ui_pal().text;
   if (unchecked_homework) {
     snprintf(center, sizeof(center), u8"숙제");
-    center_color = 0x8A8A8A;
+    center_color = ui_pal().text_sub;
   } else if (attempt <= 0) {
     snprintf(center, sizeof(center), u8"대기");
-    center_color = 0x8A8A8A;
+    center_color = ui_pal().text_sub;
   } else {
     snprintf(center, sizeof(center), "%d", attempt);
     center_color = arc_color;
@@ -5475,30 +5902,29 @@ static void show_homework_early_popup(int group_idx) {
   if (s_hw_early_popup && lv_obj_is_valid(s_hw_early_popup)) return;
   s_hw_early_group_idx = group_idx;
   s_hw_early_popup = lv_obj_create(lv_layer_top());
-  lv_obj_set_size(s_hw_early_popup, 276, 152);
+  lv_obj_set_size(s_hw_early_popup, 288, 164);
   lv_obj_center(s_hw_early_popup);
-  lv_obj_set_style_bg_color(s_hw_early_popup, lv_color_hex(0x202020), 0);
+  lv_obj_set_style_bg_color(s_hw_early_popup, lv_color_hex(ui_pal().surface_panel), 0);
   lv_obj_set_style_bg_opa(s_hw_early_popup, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_hw_early_popup, 1, 0);
-  lv_obj_set_style_border_color(s_hw_early_popup, lv_color_hex(0x3A3A3A), 0);
-  lv_obj_set_style_radius(s_hw_early_popup, 14, 0);
-  lv_obj_set_style_pad_all(s_hw_early_popup, 12, 0);
+  lv_obj_set_style_border_color(s_hw_early_popup, lv_color_hex(ui_pal().border), 0);
+  style_dialog_card(s_hw_early_popup);
   lv_obj_clear_flag(s_hw_early_popup, LV_OBJ_FLAG_SCROLLABLE);
 
   lv_obj_t* msg = lv_label_create(s_hw_early_popup);
-  lv_obj_set_width(msg, 248);
+  lv_obj_set_width(msg, 252);
   lv_obj_align(msg, LV_ALIGN_TOP_MID, 0, 8);
   lv_obj_set_style_text_align(msg, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_font(msg, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(msg, lv_color_hex(0xD0D0D0), 0);
+  lv_obj_set_style_text_color(msg, lv_color_hex(ui_pal().text), 0);
   lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
   lv_label_set_text(msg, u8"숙제를 미리 하시겠습니까?");
 
   lv_obj_t* cancel_btn = lv_btn_create(s_hw_early_popup);
-  lv_obj_set_size(cancel_btn, 118, 40);
+  lv_obj_set_size(cancel_btn, 124, 44);
   lv_obj_align(cancel_btn, LV_ALIGN_BOTTOM_LEFT, 0, 0);
   lv_obj_set_style_radius(cancel_btn, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_bg_color(cancel_btn, lv_color_hex(0x323232), 0);
+  lv_obj_set_style_bg_color(cancel_btn, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(cancel_btn, 0, 0);
   style_flat_button(cancel_btn);
   lv_obj_t* cancel_lbl = lv_label_create(cancel_btn);
@@ -5511,7 +5937,7 @@ static void show_homework_early_popup(int group_idx) {
   }, LV_EVENT_CLICKED, NULL);
 
   lv_obj_t* go_btn = lv_btn_create(s_hw_early_popup);
-  lv_obj_set_size(go_btn, 118, 40);
+  lv_obj_set_size(go_btn, 124, 44);
   lv_obj_align(go_btn, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
   lv_obj_set_style_radius(go_btn, LV_RADIUS_CIRCLE, 0);
   style_pill_confirm(go_btn);
@@ -5575,24 +6001,23 @@ void show_main_first_popup(int group_idx) {
   s_main_first_group_idx = group_idx;
 
   s_main_first_popup = lv_obj_create(lv_scr_act());
-  lv_obj_set_size(s_main_first_popup, 276, 152);
+  lv_obj_set_size(s_main_first_popup, 288, 164);
   lv_obj_center(s_main_first_popup);
-  lv_obj_set_style_bg_color(s_main_first_popup, lv_color_hex(0x202020), 0);
+  lv_obj_set_style_bg_color(s_main_first_popup, lv_color_hex(ui_pal().surface_panel), 0);
   lv_obj_set_style_bg_opa(s_main_first_popup, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_main_first_popup, 1, 0);
-  lv_obj_set_style_border_color(s_main_first_popup, lv_color_hex(0x3A3A3A), 0);
-  lv_obj_set_style_radius(s_main_first_popup, 14, 0);
-  lv_obj_set_style_pad_all(s_main_first_popup, 12, 0);
+  lv_obj_set_style_border_color(s_main_first_popup, lv_color_hex(ui_pal().border), 0);
+  style_dialog_card(s_main_first_popup);
   lv_obj_set_style_pad_row(s_main_first_popup, 10, 0);
   lv_obj_clear_flag(s_main_first_popup, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_flex_flow(s_main_first_popup, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(s_main_first_popup, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
   lv_obj_t* msg = lv_label_create(s_main_first_popup);
-  lv_obj_set_width(msg, 248);
+  lv_obj_set_width(msg, 252);
   lv_obj_set_style_text_align(msg, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_font(msg, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(msg, lv_color_hex(0xD0D0D0), 0);
+  lv_obj_set_style_text_color(msg, lv_color_hex(ui_pal().text), 0);
   lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
   lv_label_set_text(msg, u8"메인 과제를 먼저 하세요.");
 
@@ -5609,10 +6034,10 @@ void show_main_first_popup(int group_idx) {
   lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
   lv_obj_t* cancel_btn = lv_btn_create(row);
-  lv_obj_set_size(cancel_btn, 118, 40);
+  lv_obj_set_size(cancel_btn, 124, 44);
   lv_obj_set_style_radius(cancel_btn, LV_RADIUS_CIRCLE, 0);
   style_flat_button(cancel_btn);
-  lv_obj_set_style_bg_color(cancel_btn, lv_color_hex(0x323232), 0);
+  lv_obj_set_style_bg_color(cancel_btn, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(cancel_btn, 0, 0);
   lv_obj_t* cancel_lbl = lv_label_create(cancel_btn);
   lv_obj_set_style_text_font(cancel_lbl, &kakao_kr_16, 0);
@@ -5621,9 +6046,9 @@ void show_main_first_popup(int group_idx) {
   lv_obj_add_event_cb(cancel_btn, [](lv_event_t* e){ (void)e; close_main_first_popup(); }, LV_EVENT_CLICKED, NULL);
 
   lv_obj_t* go_btn = lv_btn_create(row);
-  lv_obj_set_size(go_btn, 118, 40);
+  lv_obj_set_size(go_btn, 124, 44);
   lv_obj_set_style_radius(go_btn, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_bg_color(go_btn, lv_color_hex(0x1FA95B), 0);
+  lv_obj_set_style_bg_color(go_btn, lv_color_hex(ui_pal().accent), 0);
   lv_obj_set_style_border_width(go_btn, 0, 0);
   style_flat_button(go_btn);
   lv_obj_t* go_lbl = lv_label_create(go_btn);
@@ -5646,31 +6071,31 @@ void show_homework_check_first_popup(void) {
   if (s_hw_check_popup && lv_obj_is_valid(s_hw_check_popup)) return;
 
   s_hw_check_popup = lv_obj_create(lv_scr_act());
-  lv_obj_set_size(s_hw_check_popup, 276, 152);
+  lv_obj_set_size(s_hw_check_popup, 288, 164);
   lv_obj_center(s_hw_check_popup);
-  lv_obj_set_style_bg_color(s_hw_check_popup, lv_color_hex(0x202020), 0);
+  lv_obj_set_style_bg_color(s_hw_check_popup, lv_color_hex(ui_pal().surface_panel), 0);
   lv_obj_set_style_bg_opa(s_hw_check_popup, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_hw_check_popup, 1, 0);
-  lv_obj_set_style_border_color(s_hw_check_popup, lv_color_hex(0x3A3A3A), 0);
-  lv_obj_set_style_radius(s_hw_check_popup, 14, 0);
-  lv_obj_set_style_pad_all(s_hw_check_popup, 12, 0);
+  lv_obj_set_style_border_color(s_hw_check_popup, lv_color_hex(ui_pal().border), 0);
+  style_dialog_card(s_hw_check_popup);
   lv_obj_set_style_pad_row(s_hw_check_popup, 10, 0);
   lv_obj_clear_flag(s_hw_check_popup, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_flex_flow(s_hw_check_popup, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(s_hw_check_popup, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
   lv_obj_t* msg = lv_label_create(s_hw_check_popup);
-  lv_obj_set_width(msg, 248);
+  lv_obj_set_width(msg, 252);
   lv_obj_set_style_text_align(msg, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_font(msg, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(msg, lv_color_hex(0xD0D0D0), 0);
+  lv_obj_set_style_text_color(msg, lv_color_hex(ui_pal().text), 0);
   lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
   lv_label_set_text(msg, u8"숙제 검사를 먼저 받으세요.");
 
   lv_obj_t* close_btn = lv_btn_create(s_hw_check_popup);
-  lv_obj_set_size(close_btn, 140, 40);
-  lv_obj_set_style_radius(close_btn, 10, 0);
-  lv_obj_set_style_bg_color(close_btn, lv_color_hex(0x323232), 0);
+  lv_obj_set_size(close_btn, 254, 44);
+  lv_obj_set_style_radius(close_btn, LV_RADIUS_CIRCLE, 0);
+  style_flat_button(close_btn);
+  lv_obj_set_style_bg_color(close_btn, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(close_btn, 0, 0);
   lv_obj_t* close_lbl = lv_label_create(close_btn);
   lv_obj_set_style_text_font(close_lbl, &kakao_kr_16, 0);
@@ -5690,15 +6115,18 @@ static lv_obj_t* create_hw_card(lv_obj_t* parent, int group_idx) {
 
   lv_obj_t* card = lv_obj_create(parent);
   lv_obj_set_width(card, lv_pct(100));
-  lv_obj_set_height(card, 101);  // +2pt 추가 (1·2줄 사이 간격 확보)
+  lv_obj_set_height(card, 100);
   lv_obj_set_style_radius(card, 20, 0);
-  lv_obj_set_style_bg_color(card, lv_color_hex(0x1A1A1A), 0);
-  lv_obj_set_style_border_color(card, lv_color_hex(0x2C2C2C), 0);
-  lv_obj_set_style_border_width(card, 1, 0);
-  lv_obj_set_style_pad_top(card, 9, 0);
-  lv_obj_set_style_pad_bottom(card, 7, 0);
-  lv_obj_set_style_pad_left(card, 22, 0);
-  lv_obj_set_style_pad_right(card, 22, 0);
+  const UiPalette& pal = ui_pal();
+  lv_obj_set_style_bg_color(card, lv_color_hex(pal.surface_panel), 0);
+  lv_obj_set_style_bg_color(card, lv_color_hex(pal.surface_field), LV_STATE_PRESSED);
+  lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(card, 0, 0);
+  lv_obj_set_style_shadow_width(card, 0, 0);
+  lv_obj_set_style_pad_top(card, 10, 0);
+  lv_obj_set_style_pad_bottom(card, 8, 0);
+  lv_obj_set_style_pad_left(card, 16, 0);
+  lv_obj_set_style_pad_right(card, 16, 0);
   lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_add_flag(card, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_flag(card, LV_OBJ_FLAG_EVENT_BUBBLE);
@@ -5708,11 +6136,11 @@ static lv_obj_t* create_hw_card(lv_obj_t* parent, int group_idx) {
   // 1열 좌: 내신기출/교재명; 테스트(비내신)는 「테스트」(24pt). 연결 교재 없으면 비어있을 수 있음.
   lv_obj_t* title_lbl = lv_label_create(card);
   lv_obj_set_style_text_font(title_lbl, &kakao_kr_24, 0);
-  lv_obj_set_style_text_color(title_lbl, lv_color_hex(0xE6E6E6), 0);
+  lv_obj_set_style_text_color(title_lbl, lv_color_hex(pal.text), 0);
   lv_label_set_text(title_lbl, (is_test_card && !g.is_naesin) ? u8"테스트" : g.book_name);
   lv_label_set_long_mode(title_lbl, LV_LABEL_LONG_DOT);
-  lv_obj_set_width(title_lbl, 168);
-  lv_obj_align(title_lbl, LV_ALIGN_TOP_LEFT, 0, 3);
+  lv_obj_set_width(title_lbl, 214);
+  lv_obj_align(title_lbl, LV_ALIGN_TOP_LEFT, 0, 2);
   lv_obj_add_flag(title_lbl, LV_OBJ_FLAG_EVENT_BUBBLE);
   create_hw_phase_indicator(card, g, group_idx, srv_color);
 
@@ -5721,11 +6149,8 @@ static lv_obj_t* create_hw_card(lv_obj_t* parent, int group_idx) {
     lv_obj_set_style_outline_color(card, lv_color_hex(srv_color), 0);
     lv_obj_set_style_outline_width(card, 2, 0);
     lv_obj_set_style_outline_pad(card, 1, 0);
-    lv_obj_set_style_shadow_width(card, 10, 0);
-    lv_obj_set_style_shadow_color(card, lv_color_hex(srv_color), 0);
-    lv_obj_set_style_shadow_opa(card, LV_OPA_20, 0);
   } else if (phase == 4) {
-    lv_obj_set_style_bg_color(card, lv_color_hex(0x303030), 0);
+    lv_obj_set_style_bg_color(card, lv_color_hex(pal.surface_field), 0);
     lv_obj_set_style_outline_color(card, lv_color_hex(srv_color), 0);
     lv_obj_set_style_outline_width(card, 2, 0);
     lv_obj_set_style_outline_pad(card, 1, 0);
@@ -5761,19 +6186,19 @@ static lv_obj_t* create_hw_card(lv_obj_t* parent, int group_idx) {
     lv_label_set_text(l2, l2buf);
     lv_label_set_long_mode(l2, LV_LABEL_LONG_DOT);
     lv_obj_set_width(l2, 214);
-    lv_obj_align(l2, LV_ALIGN_TOP_LEFT, 0, 44);
+    lv_obj_align(l2, LV_ALIGN_TOP_LEFT, 0, 40);
     lv_obj_add_flag(l2, LV_OBJ_FLAG_EVENT_BUBBLE);
   } else {
     const char* nm = g.group_title[0] ? g.group_title : page_count_buf;
     if (nm[0]) {
       lv_obj_t* l2 = lv_label_create(card);
       lv_obj_set_style_text_font(l2, &kakao_kr_16, 0);
-      lv_obj_set_style_text_color(l2, lv_color_hex(0x9A9A9A), 0);
+      lv_obj_set_style_text_color(l2, lv_color_hex(pal.text_sub), 0);
       lv_label_set_text(l2, nm);
       lv_label_set_long_mode(l2, LV_LABEL_LONG_DOT);
       // 원형 인디케이터 직전까지 최대한 길게 (줄바꿈 없이 말줄임)
       lv_obj_set_width(l2, 214);
-      lv_obj_align(l2, LV_ALIGN_TOP_LEFT, 0, 44);
+      lv_obj_align(l2, LV_ALIGN_TOP_LEFT, 0, 40);
       lv_obj_add_flag(l2, LV_OBJ_FLAG_EVENT_BUBBLE);
       if (!g.group_title[0]) line2_used_pagecount = true;  // 폴백으로 page_count 사용 → 3열 중복 방지
     }
@@ -5783,12 +6208,13 @@ static lv_obj_t* create_hw_card(lv_obj_t* parent, int group_idx) {
   if (page_count_buf[0] && !line2_used_pagecount) {
     lv_obj_t* l3 = lv_label_create(card);
     lv_obj_set_style_text_font(l3, &kakao_kr_16, 0);
-    lv_obj_set_style_text_color(l3, lv_color_hex(0x707070), 0);
+    lv_obj_set_style_text_color(l3, lv_color_hex(pal.text_sub), 0);
+    lv_obj_set_style_text_opa(l3, LV_OPA_70, 0);
     lv_label_set_text(l3, page_count_buf);
     lv_label_set_long_mode(l3, LV_LABEL_LONG_DOT);
     lv_obj_set_width(l3, 272);
     lv_obj_set_style_text_align(l3, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_align(l3, LV_ALIGN_TOP_RIGHT, 0, 64);
+    lv_obj_align(l3, LV_ALIGN_TOP_RIGHT, 0, 62);
     lv_obj_add_flag(l3, LV_OBJ_FLAG_EVENT_BUBBLE);
   }
 
@@ -6495,7 +6921,7 @@ static void show_homework_child_list_page(int group_idx) {
   s_hw_list_screen = lv_obj_create(s_stage);
   lv_obj_set_size(s_hw_list_screen, ui_w(), ui_h());
   lv_obj_set_pos(s_hw_list_screen, 0, ui_h());
-  lv_obj_set_style_bg_color(s_hw_list_screen, lv_color_hex(0x0B1112), 0);
+  lv_obj_set_style_bg_color(s_hw_list_screen, lv_color_hex(ui_pal().surface_base), 0);
   lv_obj_set_style_bg_opa(s_hw_list_screen, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_hw_list_screen, 0, 0);
   lv_obj_set_style_radius(s_hw_list_screen, 0, 0);
@@ -6503,34 +6929,18 @@ static void show_homework_child_list_page(int group_idx) {
   lv_obj_clear_flag(s_hw_list_screen, LV_OBJ_FLAG_SCROLLABLE);
   screensaver_attach_activity(s_hw_list_screen);
 
-  lv_obj_t* header = lv_obj_create(s_hw_list_screen);
-  lv_obj_set_size(header, ui_col_w(), 46);
-  lv_obj_set_style_bg_opa(header, LV_OPA_TRANSP, 0);
-  lv_obj_set_style_border_width(header, 0, 0);
-  lv_obj_set_style_pad_all(header, 0, 0);
-  lv_obj_clear_flag(header, LV_OBJ_FLAG_SCROLLABLE);
-
-  lv_obj_t* back_btn = lv_btn_create(header);
-  style_back_button(back_btn);
-  lv_obj_set_pos(back_btn, 4, 5);
-  lv_obj_add_event_cb(back_btn, [](lv_event_t* e){ (void)e; close_homework_child_list_page(true); }, LV_EVENT_CLICKED, NULL);
-
-  lv_obj_t* title = lv_label_create(header);
-  lv_obj_set_style_text_font(title, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(title, lv_color_hex(0xE6E6E6), 0);
-  lv_label_set_text(title, u8"상세 과제 리스트");
-  lv_obj_align(title, LV_ALIGN_LEFT_MID, 50, 5);
+  make_page_header(s_hw_list_screen, u8"상세 과제", [](lv_event_t* e){ (void)e; close_homework_child_list_page(true); });
 
   lv_obj_t* list = lv_obj_create(s_hw_list_screen);
-  lv_obj_set_size(list, 304, 188);
-  lv_obj_align(list, LV_ALIGN_TOP_MID, 0, 51);
+  lv_obj_set_size(list, 304, 194);
+  lv_obj_align(list, LV_ALIGN_TOP_MID, 0, 46);
   lv_obj_set_style_bg_opa(list, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(list, 0, 0);
-  lv_obj_set_style_pad_left(list, 2, 0);
-  lv_obj_set_style_pad_right(list, 2, 0);
-  lv_obj_set_style_pad_top(list, 4, 0);
-  lv_obj_set_style_pad_bottom(list, 4, 0);
-  lv_obj_set_style_pad_row(list, 6, 0);
+  lv_obj_set_style_pad_left(list, 0, 0);
+  lv_obj_set_style_pad_right(list, 0, 0);
+  lv_obj_set_style_pad_top(list, 2, 0);
+  lv_obj_set_style_pad_bottom(list, 12, 0);
+  lv_obj_set_style_pad_row(list, 8, 0);
   lv_obj_set_scroll_dir(list, LV_DIR_VER);
   lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
   lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLL_ELASTIC);
@@ -6544,36 +6954,36 @@ static void show_homework_child_list_page(int group_idx) {
   for (uint8_t i = 0; i < g.child_cnt; i++) {
     HwChildEntry& ce = g.children[i];
     lv_obj_t* row = lv_obj_create(list);
-    lv_obj_set_width(row, 300);
+    lv_obj_set_width(row, 304);
     lv_obj_set_style_height(row, 84, 0);
     lv_obj_set_style_min_height(row, 84, 0);
     lv_obj_set_style_max_height(row, 84, 0);
     lv_obj_set_flex_grow(row, 0);
-    lv_obj_set_style_radius(row, 10, 0);
-    lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(row, 1, 0);
-    lv_obj_set_style_border_color(row, lv_color_hex(0x232323), 0);
-    lv_obj_set_style_pad_left(row, 13, 0);
-    lv_obj_set_style_pad_right(row, 13, 0);
-    lv_obj_set_style_pad_top(row, 6, 0);
-    lv_obj_set_style_pad_bottom(row, 6, 0);
+    lv_obj_set_style_radius(row, 16, 0);
+    lv_obj_set_style_bg_color(row, lv_color_hex(ui_pal().surface_panel), 0);
+    lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(row, 0, 0);
+    lv_obj_set_style_pad_left(row, 14, 0);
+    lv_obj_set_style_pad_right(row, 14, 0);
+    lv_obj_set_style_pad_top(row, 8, 0);
+    lv_obj_set_style_pad_bottom(row, 8, 0);
     lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
 
-    const lv_coord_t text_x = 34;
+    const lv_coord_t text_x = 36;
     const lv_coord_t text_w = 240;
     bool checked = get_child_check_cached(ce.item_id);
     lv_obj_t* check_box = lv_btn_create(row);
-    lv_obj_set_size(check_box, 20, 20);
+    lv_obj_set_size(check_box, 24, 24);
     lv_obj_align(check_box, LV_ALIGN_LEFT_MID, 0, 0);
-    lv_obj_set_style_radius(check_box, 4, 0);
+    lv_obj_set_style_radius(check_box, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_border_width(check_box, 2, 0);
     lv_obj_set_style_shadow_width(check_box, 0, 0);
     lv_obj_set_style_pad_all(check_box, 0, 0);
     lv_obj_clear_flag(check_box, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_t* check_mark = lv_label_create(check_box);
     lv_obj_set_style_text_font(check_mark, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_text_color(check_mark, lv_color_hex(0xF0F0F0), 0);
+    lv_obj_set_style_text_color(check_mark, lv_color_hex(0xFFFFFF), 0);
     lv_label_set_text(check_mark, LV_SYMBOL_OK);
     lv_obj_center(check_mark);
     apply_child_check_visual(check_box, check_mark, checked);
@@ -6584,11 +6994,11 @@ static void show_homework_child_list_page(int group_idx) {
 
     lv_obj_t* r1 = lv_label_create(row);
     lv_obj_set_style_text_font(r1, &kakao_kr_16, 0);
-    lv_obj_set_style_text_color(r1, lv_color_hex(0xDCDCDC), 0);
+    lv_obj_set_style_text_color(r1, lv_color_hex(ui_pal().text), 0);
     lv_label_set_long_mode(r1, LV_LABEL_LONG_DOT);
     lv_obj_set_width(r1, text_w);
     lv_label_set_text(r1, ce.title[0] ? ce.title : u8"과제");
-    lv_obj_align(r1, LV_ALIGN_TOP_LEFT, text_x, 2);
+    lv_obj_align(r1, LV_ALIGN_TOP_LEFT, text_x, 0);
     lv_obj_add_flag(r1, LV_OBJ_FLAG_EVENT_BUBBLE);
 
     char page_count[64] = {0};
@@ -6599,7 +7009,7 @@ static void show_homework_child_list_page(int group_idx) {
 
     lv_obj_t* r2 = lv_label_create(row);
     lv_obj_set_style_text_font(r2, &kakao_kr_16, 0);
-    lv_obj_set_style_text_color(r2, lv_color_hex(0xAAAAAA), 0);
+    lv_obj_set_style_text_color(r2, lv_color_hex(ui_pal().text_sub), 0);
     lv_label_set_long_mode(r2, LV_LABEL_LONG_DOT);
     lv_obj_set_width(r2, text_w);
     lv_label_set_text(r2, page_count);
@@ -6608,7 +7018,8 @@ static void show_homework_child_list_page(int group_idx) {
 
     lv_obj_t* r3 = lv_label_create(row);
     lv_obj_set_style_text_font(r3, &kakao_kr_16, 0);
-    lv_obj_set_style_text_color(r3, lv_color_hex(0x8F8F8F), 0);
+    lv_obj_set_style_text_color(r3, lv_color_hex(ui_pal().text_sub), 0);
+    lv_obj_set_style_text_opa(r3, LV_OPA_70, 0);
     lv_obj_set_style_text_align(r3, LV_TEXT_ALIGN_RIGHT, 0);
     lv_label_set_long_mode(r3, LV_LABEL_LONG_DOT);
     lv_obj_set_width(r3, text_w);
@@ -6740,24 +7151,23 @@ static void show_test_end_popup(void) {
 
   s_test_alarm_until_ms = millis() + 15000;
   s_test_end_popup = lv_obj_create(lv_scr_act());
-  lv_obj_set_size(s_test_end_popup, 276, 168);
+  lv_obj_set_size(s_test_end_popup, 288, 180);
   lv_obj_center(s_test_end_popup);
-  lv_obj_set_style_bg_color(s_test_end_popup, lv_color_hex(0x202020), 0);
+  lv_obj_set_style_bg_color(s_test_end_popup, lv_color_hex(ui_pal().surface_panel), 0);
   lv_obj_set_style_bg_opa(s_test_end_popup, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_test_end_popup, 1, 0);
-  lv_obj_set_style_border_color(s_test_end_popup, lv_color_hex(0x3A3A3A), 0);
-  lv_obj_set_style_radius(s_test_end_popup, 14, 0);
-  lv_obj_set_style_pad_all(s_test_end_popup, 12, 0);
+  lv_obj_set_style_border_color(s_test_end_popup, lv_color_hex(ui_pal().border), 0);
+  style_dialog_card(s_test_end_popup);
   lv_obj_set_style_pad_row(s_test_end_popup, 10, 0);
   lv_obj_clear_flag(s_test_end_popup, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_flex_flow(s_test_end_popup, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(s_test_end_popup, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
   lv_obj_t* title = lv_label_create(s_test_end_popup);
-  lv_obj_set_width(title, 248);
+  lv_obj_set_width(title, 252);
   lv_obj_set_style_text_font(title, &kakao_kr_16, 0);
   lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_style_text_color(title, lv_color_hex(0xF2F2F2), 0);
+  lv_obj_set_style_text_color(title, lv_color_hex(ui_pal().text), 0);
   lv_label_set_long_mode(title, LV_LABEL_LONG_WRAP);
   lv_label_set_text(title, u8"시간이 종료되었습니다");
 
@@ -6773,9 +7183,9 @@ static void show_test_end_popup(void) {
   lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
   lv_obj_t* continue_btn = lv_btn_create(row);
-  lv_obj_set_size(continue_btn, 118, 40);
+  lv_obj_set_size(continue_btn, 124, 44);
   lv_obj_set_style_radius(continue_btn, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_bg_color(continue_btn, lv_color_hex(0x323232), 0);
+  lv_obj_set_style_bg_color(continue_btn, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(continue_btn, 0, 0);
   style_flat_button(continue_btn);
   lv_obj_t* continue_lbl = lv_label_create(continue_btn);
@@ -6791,7 +7201,7 @@ static void show_test_end_popup(void) {
   }, LV_EVENT_CLICKED, NULL);
 
   lv_obj_t* submit_btn = lv_btn_create(row);
-  lv_obj_set_size(submit_btn, 118, 40);
+  lv_obj_set_size(submit_btn, 124, 44);
   style_pill_confirm(submit_btn);
   lv_obj_t* submit_lbl = lv_label_create(submit_btn);
   lv_obj_set_style_text_font(submit_lbl, &kakao_kr_16, 0);
@@ -7047,7 +7457,7 @@ static void show_test_perform_screen(int group_idx) {
   lv_obj_set_size(s_test_perform_screen, ui_col_w(), ui_is_round() ? 240 : ui_h());
   if (ui_is_round()) lv_obj_align(s_test_perform_screen, LV_ALIGN_CENTER, 0, 0);
   else lv_obj_set_pos(s_test_perform_screen, 0, 0);
-  lv_obj_set_style_bg_color(s_test_perform_screen, lv_color_hex(0x0B1112), 0);
+  lv_obj_set_style_bg_color(s_test_perform_screen, lv_color_hex(ui_pal().surface_base), 0);
   lv_obj_set_style_bg_opa(s_test_perform_screen, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_test_perform_screen, 0, 0);
   lv_obj_set_style_radius(s_test_perform_screen, 0, 0);
@@ -7058,7 +7468,7 @@ static void show_test_perform_screen(int group_idx) {
   // 뒤로가기(중단 확인) 버튼
   lv_obj_t* back_btn = lv_btn_create(s_test_perform_screen);
   style_back_button(back_btn);
-  lv_obj_set_pos(back_btn, 7, 8);
+  place_back_button(back_btn);
   lv_obj_add_event_cb(back_btn, [](lv_event_t* e){
     (void)e;
     // 수행 중이면 중단 확인 팝업(상세와 동일 흐름), 아니면 그냥 닫기
@@ -7080,7 +7490,7 @@ static void show_test_perform_screen(int group_idx) {
   lv_arc_set_rotation(arc, 270);
   lv_arc_set_bg_angles(arc, 0, 360);
   lv_obj_set_style_arc_width(arc, 14, LV_PART_MAIN);
-  lv_obj_set_style_arc_color(arc, lv_color_hex(0x1F2A24), LV_PART_MAIN);
+  lv_obj_set_style_arc_color(arc, lv_color_hex(ui_pal().surface_field), LV_PART_MAIN);
   lv_obj_set_style_arc_rounded(arc, false, LV_PART_MAIN);
   lv_obj_set_style_arc_width(arc, 14, LV_PART_INDICATOR);
   lv_obj_set_style_arc_color(arc, lv_color_hex(0x33A373), LV_PART_INDICATOR);
@@ -7108,7 +7518,7 @@ static void show_test_perform_screen(int group_idx) {
   const char* title = g.group_title[0] ? g.group_title : (g.book_name[0] ? g.book_name : u8"테스트");
   lv_obj_t* name_lbl = lv_label_create(hit);
   lv_obj_set_style_text_font(name_lbl, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(name_lbl, lv_color_hex(0xB8B8B8), 0);
+  lv_obj_set_style_text_color(name_lbl, lv_color_hex(ui_pal().text_sub), 0);
   lv_obj_set_style_text_align(name_lbl, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_width(name_lbl, 130);
   lv_label_set_long_mode(name_lbl, LV_LABEL_LONG_DOT);
@@ -7198,7 +7608,7 @@ static void show_homework_detail_page(int group_idx) {
     lv_obj_set_style_pad_top(s_hw_detail_screen, ui_pad(), 0);
     lv_obj_set_style_pad_bottom(s_hw_detail_screen, ui_pad() / 2, 0);
   }
-  lv_obj_set_style_bg_color(s_hw_detail_screen, lv_color_hex(0x0B1112), 0);
+  lv_obj_set_style_bg_color(s_hw_detail_screen, lv_color_hex(ui_pal().surface_base), 0);
   lv_obj_set_style_bg_opa(s_hw_detail_screen, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(s_hw_detail_screen, 0, 0);
   lv_obj_set_style_radius(s_hw_detail_screen, 0, 0);
@@ -7211,11 +7621,11 @@ static void show_homework_detail_page(int group_idx) {
   screensaver_attach_activity(s_hw_detail_screen);
 
   lv_obj_t* detail_bar = lv_obj_create(s_hw_detail_screen);
-  lv_obj_set_size(detail_bar, ui_col_w(), 32);
+  lv_obj_set_size(detail_bar, ui_col_w(), kPageHeaderH);
   if (ui_is_round()) lv_obj_align(detail_bar, LV_ALIGN_TOP_MID, 0, ui_pad() / 3);
   else lv_obj_set_pos(detail_bar, 0, 0);
   lv_obj_add_flag(detail_bar, LV_OBJ_FLAG_FLOATING);
-  lv_obj_set_style_bg_color(detail_bar, lv_color_hex(0x0B1112), 0);
+  lv_obj_set_style_bg_color(detail_bar, lv_color_hex(ui_pal().surface_base), 0);
   lv_obj_set_style_bg_opa(detail_bar, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(detail_bar, 0, 0);
   lv_obj_set_style_radius(detail_bar, 0, 0);
@@ -7225,48 +7635,47 @@ static void show_homework_detail_page(int group_idx) {
   lv_obj_set_height(detail_badge, 24);
   lv_obj_set_width(detail_badge, LV_SIZE_CONTENT);
   lv_obj_set_style_radius(detail_badge, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_bg_color(detail_badge, lv_color_hex(0x5C5C5C), 0);
+  lv_obj_set_style_bg_color(detail_badge, lv_color_hex(ui_pal().surface_field), 0);
   lv_obj_set_style_border_width(detail_badge, 0, 0);
   lv_obj_set_style_shadow_width(detail_badge, 0, 0);
-  lv_obj_set_style_pad_hor(detail_badge, 8, 0);
-  lv_obj_set_style_pad_ver(detail_badge, 3, 0);
-  lv_obj_align(detail_badge, LV_ALIGN_TOP_LEFT, 12, 4);
+  lv_obj_set_style_pad_hor(detail_badge, 10, 0);
+  lv_obj_set_style_pad_ver(detail_badge, 0, 0);
+  lv_obj_clear_flag(detail_badge, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_align(detail_badge, LV_ALIGN_LEFT_MID, kBackBtnX + 36 + 8, 0);
   s_detail_status_badge = detail_badge;
   s_detail_status_lbl = lv_label_create(detail_badge);
   lv_obj_set_style_text_font(s_detail_status_lbl, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(s_detail_status_lbl, lv_color_hex(0xF4F4F4), 0);
+  lv_obj_set_style_text_color(s_detail_status_lbl, lv_color_hex(ui_pal().text), 0);
   lv_label_set_text(s_detail_status_lbl, u8"휴식중");
   lv_obj_center(s_detail_status_lbl);
   update_study_badge();
   s_detail_clock_label = lv_label_create(detail_bar);
-  lv_obj_set_style_text_font(s_detail_clock_label, &lv_font_montserrat_14, 0);
-  lv_obj_set_style_text_color(s_detail_clock_label, lv_color_hex(0xE6E6E6), 0);
+  lv_obj_set_style_text_font(s_detail_clock_label, &kakao_kr_16, 0);
+  lv_obj_set_style_text_color(s_detail_clock_label, lv_color_hex(ui_pal().text), 0);
   lv_label_set_text(s_detail_clock_label, "--:--");
   lv_obj_align(s_detail_clock_label, LV_ALIGN_CENTER, 0, 0);
   s_detail_battery_label = lv_label_create(detail_bar);
-  lv_obj_set_style_text_font(s_detail_battery_label, &lv_font_montserrat_14, 0);
-  lv_obj_set_style_text_color(s_detail_battery_label, lv_color_hex(0xC0C0C0), 0);
+  lv_obj_set_style_text_font(s_detail_battery_label, &kakao_kr_16, 0);
+  lv_obj_set_style_text_color(s_detail_battery_label, lv_color_hex(ui_pal().text_sub), 0);
   lv_label_set_text(s_detail_battery_label, "");
-  lv_obj_align(s_detail_battery_label, LV_ALIGN_RIGHT_MID, -36, 0);
-  s_detail_battery_img = lv_img_create(detail_bar);
-  lv_img_set_src(s_detail_battery_img, &battery_android_frame_full_32dp_999999_FILL0_wght400_GRAD0_opsz40);
-  lv_obj_set_style_img_recolor(s_detail_battery_img, lv_color_hex(0xC0C0C0), 0);
-  lv_obj_set_style_img_recolor_opa(s_detail_battery_img, LV_OPA_COVER, 0);
-  lv_obj_align(s_detail_battery_img, LV_ALIGN_RIGHT_MID, -8, 0);
+  lv_obj_align(s_detail_battery_label, LV_ALIGN_RIGHT_MID, -45, 0);
+  s_detail_battery_img = battery_glyph_create(detail_bar, ui_pal().text_sub);
+  lv_obj_align(s_detail_battery_img, LV_ALIGN_RIGHT_MID, -12, 0);
   hub_clock_timer_cb(nullptr);
 
   // -- 뒤로가기 헤더 (36px) --
   lv_obj_t* header = lv_obj_create(s_hw_detail_screen);
-  lv_obj_set_size(header, ui_col_w(), 36);
+  lv_obj_set_size(header, ui_col_w(), kPageHeaderH);
   lv_obj_set_style_bg_opa(header, LV_OPA_TRANSP, 0);
   lv_obj_set_style_border_width(header, 0, 0);
   lv_obj_set_style_pad_all(header, 0, 0);
-  lv_obj_add_flag(header, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
   lv_obj_clear_flag(header, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_clear_flag(header, LV_OBJ_FLAG_CLICKABLE);
 
-  lv_obj_t* back_btn = lv_btn_create(header);
+  // 뒤로가기는 다른 화면과 같은 자리(상단 줄 안 왼쪽)에 둔다.
+  lv_obj_t* back_btn = lv_btn_create(detail_bar);
   style_back_button(back_btn);
-  lv_obj_set_pos(back_btn, 7, 40);
+  place_back_button(back_btn);
   lv_obj_add_event_cb(back_btn, [](lv_event_t* e){
     (void)e;
     if (s_detail_group_idx >= 0 && s_detail_group_idx < s_group_cnt) {
@@ -7282,21 +7691,21 @@ static void show_homework_detail_page(int group_idx) {
   // -- 1열: 교재명+과정 (가운데, 큰 글자) --
   lv_obj_t* row1 = lv_label_create(s_hw_detail_screen);
   lv_obj_set_style_text_font(row1, &kakao_kr_24, 0);
-  lv_obj_set_style_text_color(row1, lv_color_hex(0xF0F0F0), 0);
+  lv_obj_set_style_text_color(row1, lv_color_hex(ui_pal().text), 0);
   lv_obj_set_style_text_align(row1, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_width(row1, 300);
   lv_label_set_long_mode(row1, LV_LABEL_LONG_DOT);
   lv_label_set_text(row1, hw_should_treat_as_test(g) ? u8"테스트" : g.book_name);
-  lv_obj_set_style_pad_top(row1, 12, 0);
+  lv_obj_set_style_pad_top(row1, 4, 0);
   // 뒤로가기(y=40, 36px) 중심과 교재명 중심을 맞춘다. 레이아웃은 그대로라
   // 시간·버튼 Y는 변하지 않고, 아래 두 줄만 같은 만큼 내려간다.
   const lv_coord_t title_drop = 6;
-  lv_obj_set_style_translate_y(row1, (lv_coord_t)(-10 + title_drop), 0);
+  lv_obj_set_style_translate_y(row1, 0, 0);
 
   // -- 2열: 그룹 과제명 (가운데) --
   lv_obj_t* row2 = lv_label_create(s_hw_detail_screen);
   lv_obj_set_style_text_font(row2, &kakao_kr_16, 0);
-  lv_obj_set_style_text_color(row2, lv_color_hex(0xB0B0B0), 0);
+  lv_obj_set_style_text_color(row2, lv_color_hex(ui_pal().text_sub), 0);
   lv_obj_set_style_text_align(row2, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_width(row2, 300);
   lv_label_set_long_mode(row2, LV_LABEL_LONG_DOT);
@@ -7310,7 +7719,7 @@ static void show_homework_detail_page(int group_idx) {
     snprintf(pg_buf, sizeof(pg_buf), "p.%s", g.page_summary);
     lv_obj_t* row3 = lv_label_create(s_hw_detail_screen);
     lv_obj_set_style_text_font(row3, &kakao_kr_16, 0);
-    lv_obj_set_style_text_color(row3, lv_color_hex(0x808080), 0);
+    lv_obj_set_style_text_color(row3, lv_color_hex(ui_pal().text_sub), 0);
     lv_obj_set_style_text_align(row3, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_width(row3, 300);
     lv_label_set_text(row3, pg_buf);
@@ -7425,11 +7834,11 @@ static void show_homework_detail_page(int group_idx) {
   };
 
   // Both blocks are offset +5px rightwards from a fully-symmetric layout.
-  make_time_block(time_row, 0x33A373, side_margin_left, LV_TEXT_ALIGN_LEFT,
+  make_time_block(time_row, ui_pal().accent, side_margin_left, LV_TEXT_ALIGN_LEFT,
                   s_hw_detail_session_slots);
   s_hw_detail_session_lbl = s_hw_detail_session_slots[0]; // back-compat sentinel
 
-  make_time_block(time_row, 0x808080, ui_col_w() - side_margin_right - block_w,
+  make_time_block(time_row, ui_pal().text_sub, ui_col_w() - side_margin_right - block_w,
                   LV_TEXT_ALIGN_RIGHT, s_hw_detail_total_slots);
   s_hw_detail_total_lbl = s_hw_detail_total_slots[0]; // back-compat sentinel
 
@@ -7474,7 +7883,27 @@ static void show_homework_detail_page(int group_idx) {
   };
 
   // L (리스트) 버튼
-  lv_obj_t* list_btn = make_circle_btn(btn_row, &lists_100dp_999999_FILL0_wght400_GRAD0_opsz48, 86, 0xAEAEAE, 16, 13, 0x181818, 60);
+  // 회색 캡슐 + "목록" 글자. 오른쪽 "제출"(x 208~292)과 좌우 대칭(x 8~92).
+  lv_obj_t* list_btn = lv_btn_create(btn_row);
+  lv_obj_set_size(list_btn, 84, 48);
+  lv_obj_set_pos(list_btn, 8, 19);
+  lv_obj_set_style_radius(list_btn, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_bg_color(list_btn, lv_color_hex(ui_pal().surface_field), LV_STATE_DEFAULT);
+  lv_obj_set_style_bg_color(list_btn, lv_color_hex(ui_pal().border), LV_STATE_PRESSED);
+  lv_obj_set_style_bg_opa(list_btn, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(list_btn, 0, 0);
+  lv_obj_set_style_shadow_width(list_btn, 0, 0);
+  lv_obj_set_style_pad_all(list_btn, 0, 0);
+  lv_obj_set_style_translate_y(list_btn, 0, LV_STATE_PRESSED);
+  lv_obj_set_style_transform_width(list_btn, 0, LV_STATE_PRESSED);
+  lv_obj_set_style_transform_height(list_btn, 0, LV_STATE_PRESSED);
+  {
+    lv_obj_t* list_lbl = lv_label_create(list_btn);
+    lv_obj_set_style_text_font(list_lbl, &kakao_kr_24, 0);
+    lv_obj_set_style_text_color(list_lbl, lv_color_hex(ui_pal().text), 0);
+    lv_label_set_text(list_lbl, u8"목록");
+    lv_obj_center(list_lbl);
+  }
   struct ListPageCtx { int group_idx; };
   ListPageCtx* lctx = (ListPageCtx*)malloc(sizeof(ListPageCtx));
   if (lctx) {
@@ -7490,16 +7919,24 @@ static void show_homework_detail_page(int group_idx) {
   }
 
   // 재생/멈춤 버튼
-  lv_obj_t* play_btn = make_circle_btn(
-    btn_row,
-    s_detail_playing ? &stop_100dp_999999_FILL0_wght400_GRAD0_opsz48 : &play_arrow_100dp_999999_FILL0_wght400_GRAD0_opsz48,
-    153,
-    0xAEAEAE,
-    114,
-    7,
-    s_detail_playing ? 0x181818 : 0x1B8F50,
-    72
-  );
+  lv_obj_t* play_btn = lv_btn_create(btn_row);
+  lv_obj_set_size(play_btn, 84, 48);
+  lv_obj_set_pos(play_btn, 108, 19);
+  lv_obj_set_style_radius(play_btn, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_bg_opa(play_btn, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(play_btn, 0, 0);
+  lv_obj_set_style_shadow_width(play_btn, 0, 0);
+  lv_obj_set_style_pad_all(play_btn, 0, 0);
+  lv_obj_set_style_translate_y(play_btn, 0, LV_STATE_PRESSED);
+  lv_obj_set_style_transform_width(play_btn, 0, LV_STATE_PRESSED);
+  lv_obj_set_style_transform_height(play_btn, 0, LV_STATE_PRESSED);
+  {
+    lv_obj_t* play_img = lv_img_create(play_btn);
+    lv_img_set_src(play_img, s_detail_playing ? &stop_100dp_999999_FILL0_wght400_GRAD0_opsz48
+                                              : &play_arrow_100dp_999999_FILL0_wght400_GRAD0_opsz48);
+    lv_img_set_zoom(play_img, 92);
+    lv_obj_center(play_img);
+  }
   s_hw_detail_play_btn = play_btn;
   s_hw_detail_play_img = lv_obj_get_child(play_btn, 0);
   lv_obj_clear_flag(play_btn, LV_OBJ_FLAG_SCROLL_CHAIN);
@@ -7559,7 +7996,27 @@ static void show_homework_detail_page(int group_idx) {
   }
 
   // 완료 버튼
-  lv_obj_t* done_btn = make_circle_btn(btn_row, &check_100dp_999999_FILL0_wght400_GRAD0_opsz48, 110, 0x1B8F50, 224, 13, 0x181818, 60);
+  // 초록 캡슐 + "제출" 글자. 재생 버튼(세로 중심 43)과 같은 높이에 둔다.
+  lv_obj_t* done_btn = lv_btn_create(btn_row);
+  lv_obj_set_size(done_btn, 84, 48);
+  lv_obj_set_pos(done_btn, 208, 19);
+  lv_obj_set_style_radius(done_btn, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_bg_color(done_btn, lv_color_hex(ui_pal().accent), LV_STATE_DEFAULT);
+  lv_obj_set_style_bg_color(done_btn, lv_color_darken(lv_color_hex(ui_pal().accent), LV_OPA_20), LV_STATE_PRESSED);
+  lv_obj_set_style_bg_opa(done_btn, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(done_btn, 0, 0);
+  lv_obj_set_style_shadow_width(done_btn, 0, 0);
+  lv_obj_set_style_pad_all(done_btn, 0, 0);
+  lv_obj_set_style_translate_y(done_btn, 0, LV_STATE_PRESSED);
+  lv_obj_set_style_transform_width(done_btn, 0, LV_STATE_PRESSED);
+  lv_obj_set_style_transform_height(done_btn, 0, LV_STATE_PRESSED);
+  {
+    lv_obj_t* done_lbl = lv_label_create(done_btn);
+    lv_obj_set_style_text_font(done_lbl, &kakao_kr_24, 0);
+    lv_obj_set_style_text_color(done_lbl, lv_color_hex(0xFFFFFF), 0);
+    lv_label_set_text(done_lbl, u8"제출");
+    lv_obj_center(done_lbl);
+  }
   struct DoneCtx { int group_idx; };
   DoneCtx* dctx = (DoneCtx*)malloc(sizeof(DoneCtx));
   if (dctx) {
@@ -7679,6 +8136,10 @@ void ui_port_update_student_info(const JsonObject& info) {
   if (info.containsKey("plan_minutes")) s_plan_minutes = (int)(info["plan_minutes"] | -1);
   if (info.containsKey("remaining_minutes")) s_remaining_minutes = (int)(info["remaining_minutes"] | -1);
   if (info.containsKey("progress_percent")) s_progress_percent = (int)(info["progress_percent"] | 0);
+  // 예전 서버는 이 값들을 보내지 않는다. 그때는 -1(표시 "-")로 둔다.
+  s_today_sec_per_problem = (int)(info["sec_per_problem"] | -1);
+  s_today_accuracy_percent = (int)(info["accuracy_percent"] | -1);
+  s_today_avg_fix_x10 = (int)(info["avg_fix_x10"] | -1);
   refresh_welcome_stats();
 
   if (s_info_panel && lv_obj_is_valid(s_info_panel)) {
@@ -7692,100 +8153,151 @@ void ui_port_update_student_info(const JsonObject& info) {
   }
 }
 
+static char s_settings_version_buf[24] = {0};
+
+// 다크/화이트를 바꾼 즉시 지금 떠 있는 화면들을 새 색으로 다시 만든다.
+// 버튼 자신의 화면을 지우므로 클릭 처리 도중이 아니라 그 직후(lv_async_call)에 실행한다.
+static void ui_theme_apply_async(void* p) {
+  (void)p;
+  ui_apply_lv_theme();
+  const bool settings_open = s_settings_scr && lv_obj_is_valid(s_settings_scr) &&
+                             !lv_obj_has_flag(s_settings_scr, LV_OBJ_FLAG_HIDDEN);
+  if (s_settings_scr && lv_obj_is_valid(s_settings_scr)) lv_obj_del(s_settings_scr);
+  s_settings_scr = nullptr;
+  s_battery_widget = nullptr;
+  s_battery_label = nullptr;
+
+  if (!s_homeworks_mode) {
+    if (s_list && lv_obj_is_valid(s_list)) {
+      build_student_list_ui();
+      fw_publish_list_today();
+    }
+  } else if (s_stage && lv_obj_is_valid(s_stage)) {
+    // 과제 화면 전체(목록·아래 시트·홈·상단)를 새 색으로 다시 만든다.
+    const bool hub_visible = s_entry_hub && lv_obj_is_valid(s_entry_hub) &&
+                             !lv_obj_has_flag(s_entry_hub, LV_OBJ_FLAG_HIDDEN);
+    const uint8_t page = s_hub_page_idx;
+    close_stopwatch_screen(false);
+    close_homework_detail_page();
+    build_homeworks_ui_internal();
+    // 화면을 비우면서 같이 지워진 것들의 주소를 버린다.
+    s_welcome_page = nullptr;
+    s_hub_topbar = nullptr;
+    s_hub_pager = nullptr;
+    s_hub_dot_left = nullptr;
+    s_hub_dot_right = nullptr;
+    if (studentId.length() > 0) fw_publish_list_homeworks(studentId.c_str());
+    if (hub_visible) show_entry_hub_overlay(page);
+  }
+  if (settings_open) ui_port_show_settings(s_settings_version_buf);
+}
+
 void ui_port_show_settings(const char* appVersion) {
   if (g_bottom_sheet_open) toggle_bottom_sheet();
+  if (appVersion && appVersion != s_settings_version_buf) {
+    strncpy(s_settings_version_buf, appVersion, sizeof(s_settings_version_buf) - 1);
+    s_settings_version_buf[sizeof(s_settings_version_buf) - 1] = 0;
+  }
   if (!s_settings_scr) {
+    // 정보 화면과 같은 틀: 머리 44 / 내용 줄(y48, 높이 84) / 아래 캡슐(y188, 높이 44).
+    const UiPalette& pal = ui_pal();
     s_settings_scr = lv_obj_create(lv_scr_act());
     lv_obj_set_size(s_settings_scr, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(s_settings_scr, lv_color_hex(0x0F0F0F), 0);
+    lv_obj_set_style_bg_color(s_settings_scr, lv_color_hex(pal.surface_base), 0);
+    lv_obj_set_style_bg_opa(s_settings_scr, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(s_settings_scr, 0, 0);
+    lv_obj_set_style_radius(s_settings_scr, 0, 0);
     lv_obj_set_style_pad_all(s_settings_scr, 0, 0);
-    
-    // Battery widget container (top-right)
+    lv_obj_clear_flag(s_settings_scr, LV_OBJ_FLAG_SCROLLABLE);
+
+    make_page_header(s_settings_scr, u8"설정", [](lv_event_t* e) {
+      (void)e;
+      if (s_settings_scr) lv_obj_add_flag(s_settings_scr, LV_OBJ_FLAG_HIDDEN);
+    });
+
+    // 배터리 (오른쪽 위). 자식 순서: [0]=글자, [1]=배터리 그림.
     s_battery_widget = lv_obj_create(s_settings_scr);
-    lv_obj_set_size(s_battery_widget, 80, 32);
+    lv_obj_set_size(s_battery_widget, 84, 28);
     lv_obj_set_style_bg_opa(s_battery_widget, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(s_battery_widget, 0, 0);
     lv_obj_set_style_pad_all(s_battery_widget, 0, 0);
+    lv_obj_set_style_pad_column(s_battery_widget, 6, 0);
+    lv_obj_clear_flag(s_battery_widget, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(s_battery_widget, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_flex_flow(s_battery_widget, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(s_battery_widget, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_align(s_battery_widget, LV_ALIGN_TOP_RIGHT, -10, 20);
-    
-    // Battery percentage label (left, small font)
+    lv_obj_align(s_battery_widget, LV_ALIGN_TOP_RIGHT, -12, 8);
     s_battery_label = lv_label_create(s_battery_widget);
-    lv_label_set_text(s_battery_label, "100%");
-    lv_obj_set_style_text_color(s_battery_label, lv_color_hex(0xC0C0C0), 0);
-    lv_obj_set_style_text_font(s_battery_label, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_pad_right(s_battery_label, 2, 0);
-    
-    // Battery icon (right)
-    lv_obj_t* bat_img = lv_img_create(s_battery_widget);
-    lv_img_set_src(bat_img, &battery_android_frame_full_32dp_999999_FILL0_wght400_GRAD0_opsz40);
-    Serial.println("[BAT] created, set initial full icon");
-    // ALPHA_8BIT 소스 → 밝은 회색으로 리컬러하여 채움
-    lv_obj_set_style_img_recolor(bat_img, lv_color_hex(0xC0C0C0), 0);
-    lv_obj_set_style_img_recolor_opa(bat_img, LV_OPA_COVER, 0);
-    
-    // Title
-    lv_obj_t* title = lv_label_create(s_settings_scr);
-    if (s_global_font) lv_obj_set_style_text_font(title, s_global_font, 0);
-    lv_label_set_text(title, u8"설정");
-    lv_obj_set_style_text_color(title, lv_color_white(), 0);
-    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 24);
-    // Version
-    if (appVersion) {
-      lv_obj_t* ver = lv_label_create(s_settings_scr);
-      if (s_global_font) lv_obj_set_style_text_font(ver, s_global_font, 0);
-      lv_label_set_text_fmt(ver, u8"버전: %s", appVersion);
-      lv_obj_set_style_text_color(ver, lv_color_hex(0x999999), 0);
-      lv_obj_align(ver, LV_ALIGN_TOP_MID, 0, 64);
-    }
+    lv_label_set_text(s_battery_label, "");
+    lv_obj_set_style_text_color(s_battery_label, lv_color_hex(pal.text_sub), 0);
+    lv_obj_set_style_text_font(s_battery_label, &kakao_kr_16, 0);
+    battery_glyph_create(s_battery_widget, pal.text_sub);
+
     auto make_settings_tile = [](lv_obj_t* parent, const char* label, const lv_img_dsc_t* icon,
                                  lv_coord_t x, lv_event_cb_t cb) {
+      const UiPalette& p = ui_pal();
       lv_obj_t* btn = lv_btn_create(parent);
-      lv_obj_set_size(btn, 92, 84);
-      lv_obj_align(btn, LV_ALIGN_CENTER, x, 10);
+      lv_obj_set_size(btn, 96, 84);
+      lv_obj_align(btn, LV_ALIGN_TOP_MID, x, kPageHeaderH + 4);
       lv_obj_set_style_radius(btn, 20, 0);
-      lv_obj_set_style_bg_color(btn, lv_color_hex(0x1A1A1A), 0);
-      lv_obj_set_style_border_color(btn, lv_color_hex(0x2C2C2C), 0);
-      lv_obj_set_style_border_width(btn, 1, 0);
+      lv_obj_set_style_bg_color(btn, lv_color_hex(p.surface_panel), 0);
+      lv_obj_set_style_bg_color(btn, lv_color_hex(p.surface_field), LV_STATE_PRESSED);
+      lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
+      lv_obj_set_style_border_width(btn, 0, 0);
+      lv_obj_set_style_pad_all(btn, 0, 0);
       style_flat_button(btn);
       lv_obj_t* img = lv_img_create(btn);
       lv_img_set_src(img, icon);
-      lv_obj_set_style_img_recolor(img, lv_color_hex(0xE6E6E6), 0);
+      lv_obj_set_style_img_recolor(img, lv_color_hex(p.text), 0);
       lv_obj_set_style_img_recolor_opa(img, LV_OPA_COVER, 0);
       lv_img_set_zoom(img, 150);
-      lv_obj_align(img, LV_ALIGN_CENTER, 0, -10);
+      lv_obj_align(img, LV_ALIGN_CENTER, 0, -12);
       lv_obj_t* lbl = lv_label_create(btn);
-      if (s_global_font) lv_obj_set_style_text_font(lbl, s_global_font, 0);
-      lv_obj_set_style_text_color(lbl, lv_color_hex(0xA0A0A0), 0);
+      lv_obj_set_style_text_font(lbl, &kakao_kr_16, 0);
+      lv_obj_set_style_text_color(lbl, lv_color_hex(p.text), 0);
       lv_label_set_text(lbl, label);
-      lv_obj_align(lbl, LV_ALIGN_BOTTOM_MID, 0, -6);
+      lv_obj_align(lbl, LV_ALIGN_BOTTOM_MID, 0, -8);
       lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, NULL);
     };
-    make_settings_tile(s_settings_scr, u8"소리", &volume_mute_64dp_E3E3E3_FILL0_wght400_GRAD0_opsz48, -102,
+    make_settings_tile(s_settings_scr, u8"소리", &volume_mute_64dp_E3E3E3_FILL0_wght400_GRAD0_opsz48, -104,
                        [](lv_event_t* e){ (void)e; show_volume_popup(); });
     make_settings_tile(s_settings_scr, u8"밝기", &light_mode_64dp_E3E3E3_FILL0_wght400_GRAD0_opsz48, 0,
                        [](lv_event_t* e){ (void)e; show_brightness_popup(); });
-    make_settings_tile(s_settings_scr, u8"업데이트", &update_64dp_E3E3E3_FILL0_wght400_GRAD0_opsz48, 102,
+    make_settings_tile(s_settings_scr, u8"업데이트", &update_64dp_E3E3E3_FILL0_wght400_GRAD0_opsz48, 104,
                        [](lv_event_t* e){ (void)e; start_ota_update(); });
-    lv_obj_t* close_btn = lv_btn_create(s_settings_scr);
-    lv_obj_set_size(close_btn, 200, 40);
-    lv_obj_set_style_radius(close_btn, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(close_btn, lv_color_hex(0x323232), 0);
-    lv_obj_set_style_border_width(close_btn, 0, 0);
-    style_flat_button(close_btn);
-    lv_obj_align(close_btn, LV_ALIGN_BOTTOM_MID, 0, -24);
-    lv_obj_t* cl = lv_label_create(close_btn);
-    if (s_global_font) lv_obj_set_style_text_font(cl, s_global_font, 0);
-    lv_label_set_text(cl, u8"닫기");
-    lv_obj_center(cl);
-    lv_obj_add_event_cb(close_btn, [](lv_event_t* e){ (void)e; if (s_settings_scr) lv_obj_add_flag(s_settings_scr, LV_OBJ_FLAG_HIDDEN); }, LV_EVENT_CLICKED, NULL);
+
+    if (s_settings_version_buf[0]) {
+      lv_obj_t* ver = lv_label_create(s_settings_scr);
+      lv_obj_set_style_text_font(ver, &kakao_kr_16, 0);
+      lv_obj_set_style_text_color(ver, lv_color_hex(pal.text_sub), 0);
+      lv_label_set_text_fmt(ver, u8"버전 %s", s_settings_version_buf);
+      lv_obj_align(ver, LV_ALIGN_TOP_MID, 0, 150);
+    }
+
+    // 아래 캡슐: 다크/화이트 전환. 누르는 즉시 이 화면과 아래 화면이 새 색으로 바뀐다.
+    lv_obj_t* mode_btn = lv_btn_create(s_settings_scr);
+    lv_obj_set_size(mode_btn, ui_w() - 16, 44);
+    lv_obj_align(mode_btn, LV_ALIGN_BOTTOM_MID, 0, -8);
+    lv_obj_set_style_radius(mode_btn, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(mode_btn, lv_color_hex(pal.surface_field), 0);
+    lv_obj_set_style_bg_color(mode_btn, lv_color_hex(pal.border), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(mode_btn, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(mode_btn, 0, 0);
+    style_flat_button(mode_btn);
+    lv_obj_t* mode_lbl = lv_label_create(mode_btn);
+    lv_obj_set_style_text_font(mode_lbl, &kakao_kr_16, 0);
+    lv_obj_set_style_text_color(mode_lbl, lv_color_hex(pal.text), 0);
+    lv_label_set_text(mode_lbl, s_ui_light ? u8"화면 모드: 화이트" : u8"화면 모드: 다크");
+    lv_obj_center(mode_lbl);
+    lv_obj_add_event_cb(mode_btn, [](lv_event_t* e) {
+      (void)e;
+      s_ui_light = !s_ui_light;
+      ui_theme_save();
+      lv_async_call(ui_theme_apply_async, NULL);
+    }, LV_EVENT_CLICKED, NULL);
   }
   lv_obj_clear_flag(s_settings_scr, LV_OBJ_FLAG_HIDDEN);
   lv_obj_move_foreground(s_settings_scr);
   screensaver_attach_activity(lv_scr_act());
   update_battery_widget();
 }
-
-

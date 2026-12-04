@@ -10,6 +10,7 @@ import {
   sanitizeGroupsForDevicePayload as sanitizeM5GroupsForDevicePayload
 } from './m5_sync_fingerprint.js';
 import { isM5SyncAckMatch } from './m5_sync_ack.js';
+import { loadM5TodayStats, EMPTY_TODAY_STATS } from './m5_today_stats.js';
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_ANON = process.env.SUPABASE_ANON_KEY;
@@ -549,7 +550,7 @@ async function loadM5WelcomeStats(academy_id, student_id) {
   const day = kst.toISOString().slice(0, 10);
   const start = `${day}T00:00:00+09:00`;
   const end = `${day}T23:59:59+09:00`;
-  const empty = { goal_saved: false, goal_count: 0, homework_due_count: 0, plan_minutes: 0, progress_percent: 0 };
+  const empty = { goal_saved: false, goal_count: 0, homework_due_count: 0, plan_minutes: 0, progress_percent: 0, ...EMPTY_TODAY_STATS };
   try {
     const { data: openRows, error: attErr } = await supa
       .from('attendance_records')
@@ -709,7 +710,16 @@ async function loadM5WelcomeStats(academy_id, student_id) {
       attendance.homework_plan_snapshot_at
       || (Array.isArray(snapshotGroups) && snapshotGroups.length > 0)
     ));
+    // 오늘 등원 후 풀이 지표(문제당 시간·정답률·고친 횟수). 계획 저장 여부와 무관하다.
+    // 오늘 등원한 기록일 때만 계산한다(전날 하원 처리가 안 된 기록이면 비운다).
+    const arrivalDay = attendance && attendance.arrival_time
+      ? new Date(new Date(attendance.arrival_time).getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10)
+      : '';
+    const todayStats = arrivalDay === day
+      ? await loadM5TodayStats(supa, academy_id, student_id, attendance.arrival_time)
+      : { ...EMPTY_TODAY_STATS };
     const stats = {
+      ...todayStats,
       goal_saved: goalSaved,
       goal_count: goal,
       homework_due_count: homeworkCount,
