@@ -39,3 +39,9 @@
 | 2 | `m5-device-002` | COM7 | Uploaded | Same stability patch applied. |
 | 1 | `m5-device-001` | COM3 | Uploaded | Same stability patch applied. |
 | 10 | `m5-device-010` | COM13 | Uploaded | Same stability patch applied. |
+
+## 2026-12-04 KST - 16MB layout + new UI (v1.2.0.0, USB)
+
+| Device | Env | Port | Result | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | `m5-usb-16mb` | COM4 | Uploaded | 18:10 v1.2.0.0 -> v1.2.0.0. Boot confirmed as `m5-device-001`, server connected. |
