@@ -10661,6 +10661,7 @@ class HomeworkQuickAddProxyDialogState
                       child: AdditionTrainingPanel(
                         key: _additionPanelKey,
                         embedded: true,
+                        startAutomatic: true,
                         onClose: () => setState(() => _additionGeneratorOpen = false),
                         onApply: (title, content, count) {
                           unawaited(_publishAndApplyAddition(title, content, count));

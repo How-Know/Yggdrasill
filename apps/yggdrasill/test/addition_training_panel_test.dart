@@ -120,6 +120,7 @@ void main() {
 
     expect(find.textContaining('만든 '), findsOneWidget);
     expect(find.textContaining('+'), findsWidgets);
+    await tester.ensureVisible(find.byKey(const Key('addition-apply')));
     await tester.tap(find.byKey(const Key('addition-apply')));
     await tester.pumpAndSettle();
     expect(applied, contains('"kind":"natural_addition_assessment_v4"'));

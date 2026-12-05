@@ -82,7 +82,7 @@ class _ArithmeticLibraryDialogState extends State<ArithmeticLibraryDialog> {
                   child: IgnorePointer(
                     ignoring: _saving,
                     child: AdditionTrainingPanel(
-                        key: _panel, embedded: true, onClose: close),
+                        key: _panel, embedded: true, startAutomatic: true, onClose: close),
                   ),
                 ),
               ),

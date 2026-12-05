@@ -73,10 +73,12 @@ extension TrainingOperation on ArithmeticOp {
 /// 학습앱이 배정한 덧셈 평가 설정. 이전 v4 과제에는 연산명이 없다.
 class AdditionAssessmentSettings {
   static const kind = 'natural_addition_assessment_v4';
+  static const automaticKind = 'automatic_arithmetic_assessment_v1';
+  static const automaticScope = 'middle_rational_completed_v1';
   static const subtractionKind = 'natural_subtraction_assessment_v1';
   static const subtractionLabel = '자연수 뺄셈';
   static bool supportsKind(Object? value) =>
-      ArithmeticOp.values.any((op) => op.assessmentKind == value);
+      value == automaticKind || ArithmeticOp.values.any((op) => op.assessmentKind == value);
   static const defaultOperationLabel = '자연수 덧셈';
   static const assignmentFields = {
     'kind': kind,
@@ -84,9 +86,10 @@ class AdditionAssessmentSettings {
   };
 
   const AdditionAssessmentSettings._(this.operation, this.operationLabel,
-      this.byTime, this.timeLimitSec, this.questionLimit);
+      this.byTime, this.timeLimitSec, this.questionLimit, this.isAutomatic);
 
   final ArithmeticOp operation;
+  final bool isAutomatic;
   bool get isSubtraction => operation == ArithmeticOp.sub;
   final String operationLabel;
   final bool byTime;
@@ -106,6 +109,7 @@ class AdditionAssessmentSettings {
       plan['stop'] != 'count',
       _positiveInt(plan['timeLimitSec'], 300),
       _positiveInt(plan['questionLimit'], 30),
+      plan['kind'] == automaticKind,
     );
   }
 

@@ -162,6 +162,7 @@ class PencilInputPad extends StatefulWidget {
     this.showModelError = true,
     this.embedded = false,
     this.stylusOnly = false,
+    this.allowDesktopPointer = true,
   });
 
   /// [text]는 채점·저장용 선형 표기, [sourceLatex]는 MyScript가 반환한
@@ -201,6 +202,7 @@ class PencilInputPad extends StatefulWidget {
 
   /// true 면 애플펜슬(스타일러스)만 필기로 받고 손가락 터치는 스크롤에 넘긴다.
   final bool stylusOnly;
+  final bool allowDesktopPointer;
 
   static bool get supported =>
       !kIsWeb && (Platform.isIOS || Platform.isAndroid);
@@ -822,7 +824,7 @@ class PencilInputPadState extends State<PencilInputPad> {
                           // 디버그 입력을 위해 허용한다.
                           final isTouch =
                               event.kind == PointerDeviceKind.touch;
-                          if ((widget.stylusOnly && isTouch) || _stylusSeen) {
+                          if ((widget.stylusOnly && (isTouch || !widget.allowDesktopPointer)) || _stylusSeen) {
                             return;
                           }
                           // 두 손가락 이상: 필기 대신 상위 스와이프에 맡긴다.

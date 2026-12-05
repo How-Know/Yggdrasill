@@ -6,6 +6,7 @@ import '../services/student_api.dart';
 import '../services/textbook_api.dart';
 import '../widgets/student_confirm_sheet.dart';
 import 'addition_assessment_page.dart';
+import 'automatic_training_page.dart';
 import 'textbook_solve_screen.dart';
 
 String _additionStartMessage(HomeworkGroup group) {
@@ -31,12 +32,15 @@ Future<bool> openDigitalHomeworkSolve(
   String? coverRef,
 }) async {
   if (group.additionAssessment != null) {
+    final automatic = group.additionAssessment!.isAutomatic;
     if (!context.mounted) return true;
     final start = await showStudentConfirmSheet(
       context: context,
-      title: '테스트 시작',
-      message: '${_additionStartMessage(group)}\n문항 시간이 끝나면 필기한 답을 확인해요. 시간 초과 3회면 시험이 끝나요.',
-      confirmLabel: '테스트 시작',
+      title: automatic ? '자동 연산 훈련' : '테스트 시작',
+      message: automatic
+          ? '오늘 훈련 시간은 ${group.additionAssessment!.limitLabel}이에요. 지난 기록에서 이어지고, 목표 시간을 넘겨도 답을 마칠 수 있어요.'
+          : '${_additionStartMessage(group)}\n문항 시간이 끝나면 필기한 답을 확인해요. 시간 초과 3회면 시험이 끝나요.',
+      confirmLabel: automatic ? '훈련 열기' : '테스트 시작',
       cancelLabel: '취소',
       confirmIcon: Icons.timer_outlined,
     );
@@ -54,7 +58,9 @@ Future<bool> openDigitalHomeworkSolve(
     }
     if (!context.mounted) return true;
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => AdditionAssessmentPage(group: group, targetGrade: targetGrade)),
+      MaterialPageRoute(builder: (_) => automatic
+          ? AutomaticTrainingPage(itemId: group.children.firstOrNull?.itemId ?? '', targetGrade: targetGrade)
+          : AdditionAssessmentPage(group: group, targetGrade: targetGrade)),
     );
     await HomeworkSession.instance.refresh();
     return true;

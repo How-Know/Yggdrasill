@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'student_score_card_surface.dart';
+
 /// 내 정보 상단 점수 요약 카드 (총점 / 출석 점수 등).
 /// 과제 메뉴 [StudentProgressSummaryCard] 와 같은 탭→펼침 크로마.
 class StudentAttendanceScoreCard extends StatelessWidget {
@@ -49,12 +51,10 @@ class StudentAttendanceScoreCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final surface =
-        isDark ? theme.colorScheme.surfaceContainerHigh : Colors.white;
+
     final text = theme.colorScheme.onSurface;
     final subText = theme.colorScheme.onSurface.withValues(alpha: 0.55);
-    final track =
-        isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFE5E5EA);
+    final track = StudentScoreCardSurface.trackColor(theme);
     final fill =
         isDark ? Colors.white.withValues(alpha: 0.78) : const Color(0xFF3A3A3C);
 
@@ -204,47 +204,27 @@ class StudentAttendanceScoreCard extends StatelessWidget {
       ),
     );
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: surface,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: isDark
-            ? null
-            : const [
-                BoxShadow(
-                  color: Color(0x14000000),
-                  blurRadius: 18,
-                  offset: Offset(0, 6),
-                ),
-              ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(22),
-        clipBehavior: Clip.antiAlias,
-        child:
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (onTap == null)
-            content
-          else
-            Semantics(
-              expanded: expanded,
-              child: InkWell(
-                  onTap: onTap,
-                  borderRadius: BorderRadius.circular(22),
-                  child: content),
-            ),
-          if (expanded != null)
-            AnimatedSize(
-              alignment: Alignment.topCenter,
-              curve: Curves.easeInOutCubic,
-              duration: const Duration(milliseconds: 280),
-              child: expanded! && detail != null
-                  ? detail!
-                  : const SizedBox.shrink(),
-            ),
-        ]),
-      ),
+    return StudentScoreCardSurface(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (onTap == null)
+          content
+        else
+          Semantics(
+            expanded: expanded,
+            child: InkWell(
+                onTap: onTap,
+                borderRadius: StudentScoreCardSurface.radius,
+                child: content),
+          ),
+        if (expanded != null)
+          AnimatedSize(
+            alignment: Alignment.topCenter,
+            curve: Curves.easeInOutCubic,
+            duration: const Duration(milliseconds: 280),
+            child:
+                expanded! && detail != null ? detail! : const SizedBox.shrink(),
+          ),
+      ]),
     );
   }
 }

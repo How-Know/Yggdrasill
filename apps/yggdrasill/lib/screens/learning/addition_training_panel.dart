@@ -17,11 +17,12 @@ class AdditionApplyPayload {
 }
 
 class AdditionTrainingPanel extends StatefulWidget {
-  const AdditionTrainingPanel({super.key, required this.onClose, this.onApply, this.embedded = false});
+  const AdditionTrainingPanel({super.key, required this.onClose, this.onApply, this.embedded = false, this.startAutomatic = false});
 
   final VoidCallback onClose;
   final void Function(String title, String content, int count)? onApply;
   final bool embedded;
+  final bool startAutomatic;
 
   @override
   State<AdditionTrainingPanel> createState() => AdditionTrainingPanelState();
@@ -40,6 +41,7 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
   RationalFormat _rationalFormat = RationalFormat.fractions;
   RationalCourse _rationalCourse = RationalCourse.middle;
   bool _adaptive = true;
+  late bool _automatic = widget.startAutomatic;
   ArithmeticOp _op = ArithmeticOp.add;
   String get _operation => _op.naturalLabel;
   String get _regroupLabel => _op.filterLabel;
@@ -96,6 +98,19 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
   AdditionApplyPayload? takeApplyPayload() => _testPayload();
 
   AdditionApplyPayload? _testPayload() {
+    if (_automatic) {
+      return AdditionApplyPayload(
+        title: '자동 연산 훈련 $_minutes분',
+        content: jsonEncode({
+          'kind': AdditionAssessmentSettings.automaticKind,
+          'scope': AdditionAssessmentSettings.automaticScope,
+          'operationLabel': '자동 연산 훈련',
+          'stop': 'time',
+          'timeLimitSec': _minutes * 60,
+        }),
+        count: 0,
+      );
+    }
     final scope = _scope;
     final operation = _operation;
     if (_op != ArithmeticOp.add && (_byTime || _adaptive)) {
@@ -168,6 +183,27 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Wrap(spacing: 8, children: [
+          _choice('자동 훈련', _automatic, () => setState(() => _automatic = true)),
+          _choice('유형 지정', !_automatic, () => setState(() => _automatic = false)),
+        ]),
+        const SizedBox(height: 12),
+        if (_automatic) ...[
+          _label('중1-1 유리수 사칙연산을 배운 학생용'),
+          const SizedBox(height: 6),
+          const Text('학생별 풀이 기록에서 이어집니다. 처음 받는 학생은 진단부터 시작해요.',
+              style: TextStyle(color: kDlgTextSub)),
+          const SizedBox(height: 14),
+          Wrap(spacing: 8, children: [
+            for (final minutes in [3, 5, 10, 15])
+              _choice('$minutes분', _minutes == minutes, () => setState(() => _minutes = minutes)),
+          ]),
+          if (widget.onApply != null)
+            TextButton(onPressed: () {
+              final payload = takeApplyPayload()!;
+              widget.onApply!(payload.title, payload.content, payload.count);
+            }, child: const Text('초안에 넣기')),
+        ] else ...[
         if (!widget.embedded)
           Row(
             children: [
@@ -489,6 +525,7 @@ class AdditionTrainingPanelState extends State<AdditionTrainingPanel> {
                     },
             ),
           ],
+        ],
         ],
       ],
     );

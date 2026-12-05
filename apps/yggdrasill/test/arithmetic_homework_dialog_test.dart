@@ -100,6 +100,7 @@ void main() {
     }
 
     await tap('연산 과제 만들기');
+    await tap('유형 지정');
     for (final operation in ArithmeticOp.values) {
       expect(find.text(operation.naturalLabel), findsOneWidget);
     }
@@ -163,6 +164,7 @@ void main() {
     expect(find.text('트레이닝', findRichText: true), findsNothing);
     await tap('연산');
     await tap('트레이닝');
+    await tap('유형 지정');
     for (final op in ArithmeticOp.values) {
       expect(find.text(op.naturalLabel), findsOneWidget);
     }
@@ -170,6 +172,7 @@ void main() {
     expect(find.text('유리수 나눗셈'), findsNothing);
     await tap('연산');
     await tap('트레이닝');
+    await tap('유형 지정');
     await tap('유리수 나눗셈');
     await tap('초등');
     await tap('과제 내기');

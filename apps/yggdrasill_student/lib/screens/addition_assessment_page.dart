@@ -10,9 +10,12 @@ import '../services/handwriting_candidates.dart';
 import '../services/student_api.dart';
 import '../services/textbook_api.dart';
 import '../widgets/addition_combo_indicator.dart';
-import '../widgets/math_latex_view.dart';
+import '../widgets/arithmetic_test_header.dart';
+import '../widgets/arithmetic_verdict.dart';
+import '../services/arithmetic_followup_store.dart';
 import '../widgets/pencil_input_pad.dart';
 import '../widgets/student_back_button.dart';
+import '../widgets/student_score_card_surface.dart';
 import 'textbook_solve_screen.dart';
 
 const additionAssessmentKind = AdditionAssessmentSettings.kind;
@@ -79,11 +82,37 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
           .toRadixString(16)
           .padLeft(8, '0')).join();
   bool _saving = false;
+  final _papers = ArithmeticFollowupStore();
+  int _assigned = 0, _verdictStep = 0, _paperDelta = 0;
+  String? _verdict;
+  Map _paperState = {};
+  String get _itemId => widget.group.children.firstOrNull?.itemId ?? '';
+  Future<void> Function()? _retryPaper;
+  Future<bool>? _paperLoad;
+
+  void _setPaperState(Map state, {bool submission = false}) {
+    final total = state['total'] as int? ?? 0;
+    if (submission) _paperDelta = math.max(0, total - _assigned);
+    _paperState = state;
+    _assigned = total;
+  }
+
+  Future<bool> _loadPapers() async {
+    if (_itemId.isEmpty) return true;
+    try {
+      final result = await _papers.load(_itemId, _runId);
+      if (mounted) _setPaperState(result);
+      return true;
+    } catch (_) {
+      // A submission retries loading the outstanding work before recording a new answer.
+      return false;
+    }
+  }
   TrainingItem? _current;
   String _skill = '';
   int _correct = 0;
   int _graded = 0;
-  int _skipped = 0;
+
   bool _comboChallenge = false;
   int _streak = 0;
   int _bestStreak = 0;
@@ -170,6 +199,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _paperLoad = _loadPapers();
     _countdown = AnimationController(
         vsync: this, animationBehavior: AnimationBehavior.preserve);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -196,7 +226,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
       _countdown.stop();
       _itemClock.stop();
     } else if (!_done && _byTime && _stopNow) {
-      unawaited(_submit(skip: false));
+      unawaited(_submit());
     } else {
       _startItemClock();
     }
@@ -206,7 +236,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
     if (!_itemVisible ||
         !_foreground ||
         _done ||
-        _submitting ||
+        _submitting || _retryPaper != null ||
         _itemClock.isRunning) {
       return;
     }
@@ -214,7 +244,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
     if (_byTime) {
       _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) {
         if (_session.elapsedMilliseconds >= _timeLimitMs) {
-          unawaited(_submit(skip: false));
+          unawaited(_submit());
         } else {
           setState(() {});
         }
@@ -223,7 +253,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
     _itemClock.start();
     final elapsedMs = _itemClock.elapsedMilliseconds;
     _itemDeadline = Timer(Duration(milliseconds: _cutoffMs - elapsedMs), () {
-      unawaited(_submit(skip: false, deadline: true));
+      unawaited(_submit(deadline: true));
     });
     _countdown.forward(from: (elapsedMs / _cutoffMs).clamp(0.0, 1.0));
   }
@@ -366,7 +396,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
       _timeouts++;
     }
     if (outcome == 'unreadable') _unreadable++;
-    if (outcome == 'timeout' || outcome == 'wrong' || outcome == 'skip') {
+    if (outcome == 'timeout' || outcome == 'wrong') {
       _reviewItems.add({
         'position': _position,
         'expression': item.expr,
@@ -391,12 +421,10 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
             ? '시간 초과'
             : outcome == 'unreadable'
                 ? '인식 미확인'
-                : '건너뜀',
+                : '미응답',
       };
     }
-    if (correct == null) {
-      if (outcome == 'skip') _skipped += 1;
-    } else {
+    if (correct != null) {
       _graded += 1;
       if (correct) _correct += 1;
       if (_calculation case final SkillCalculation product) {
@@ -430,8 +458,8 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
     }
   }
 
-  Future<void> _submit({required bool skip, bool deadline = false}) async {
-    if (_done || _current == null || _submitting) return;
+  Future<void> _submit({bool deadline = false}) async {
+    if (_done || _current == null || _submitting || _retryPaper!=null) return;
     if (!_itemVisible || !_foreground) return;
     final wallMs = _itemClock.elapsedMilliseconds;
     final expired = deadline || wallMs >= _cutoffMs;
@@ -443,7 +471,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
     }
     setState(() => _submitting = true);
     try {
-      if (!skip && (!expired || inkMs != null)) {
+      if (!expired || inkMs != null) {
         if (inkMs != null) {
           await Future.wait([
             if (_pencilKey.currentState case final pad?) pad.flushRecognition(),
@@ -473,7 +501,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
           (expired ||
               _countdown.isCompleted ||
               _itemClock.elapsedMilliseconds >= _cutoffMs);
-      final correct = skip || _answerMissing
+      final correct = _answerMissing
           ? null
           : _calculation is ProductCalculation
               ? (_calculation as ProductCalculation)
@@ -485,19 +513,86 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
                   : _answer.toString() == _calculation!.answer.toString();
       final outcome = late
           ? 'timeout'
-          : skip
-              ? 'skip'
-              : correct == null
-                  ? 'unreadable'
-                  : correct
-                      ? 'correct'
-                      : 'wrong';
-      _record(correct, outcome, inkMs ?? (late ? _cutoffMs : wallMs));
-      if (_lives == 0) {
-        _finish('out_of_lives');
-      } else {
-        _showNext();
+          : correct == null ? 'unreadable' : correct ? 'correct' : 'wrong';
+      final elapsed = inkMs ?? (late ? _cutoffMs : wallMs);
+      final calc = _calculation!;
+      final op = _settings.operation;
+      final type = autoTrainingType(op, calc);
+      final observed = switch (correct) {
+        true => 'correct',
+        false => 'wrong',
+        null when outcome == 'timeout' && _inkStep != _position => 'unknown',
+        _ => 'unreadable',
+      };
+      final event = <String, dynamic>{
+        'typeKey': type,
+        'op': op.name,
+        'expression': calc.display,
+        'presented': _current!.expr,
+        'outcome': observed,
+        'independent': true,
+        'timeValid': correct != null && inkMs != null,
+        'inputMs': inkMs,
+        'targetMs': _cutoffMs,
+      };
+      final needsPaper = observed == 'wrong' || observed == 'unknown' ||
+          (observed == 'correct' && inkMs != null && inkMs > _cutoffMs);
+      final bank = needsPaper && _itemId.isNotEmpty
+          ? arithmeticWorksheetBank(op, calc, _seed + _position)
+          : null;
+      _itemClock.stop();
+      _countdown.stop();
+      _itemDeadline?.cancel();
+      _session.stop();
+      Future<void> commit() async {
+        if (_itemId.isNotEmpty) {
+          if (await _paperLoad == false) {
+            _paperLoad = _loadPapers();
+            if (await _paperLoad == false) throw StateError('과제 연결 대기');
+          }
+          final review = (_paperState['reviews'] as List? ?? [])
+              .whereType<Map>().where((r) => r['typeKey'] == type).firstOrNull;
+          if (review != null) {
+            event['reviewId'] = review['id'];
+            event['reviewStage'] = review['stage'];
+          }
+          final receipt = await _papers.submit(_itemId, _runId, _position, event, bank);
+          _setPaperState(receipt, submission: true);
+        }
+        if (!mounted) return;
+        _retryPaper = null;
+        _verdictStep++;
+        _verdict = switch (observed) {
+          'correct' => '정답', 'wrong' => '오답', 'unknown' => '미응답', _ => '인식 미확인',
+        };
+        _record(correct, outcome, elapsed);
+        if (_lives == 0) {
+          _finish('out_of_lives');
+        } else {
+          _showNext();
+        }
       }
+      try {
+        await commit();
+      } catch (_) {
+        if (mounted) _retryPaper = commit;
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _submitting = false);
+        _startItemClock();
+      }
+    }
+  }
+
+  Future<void> _retrySubmission() async {
+    final retry = _retryPaper;
+    if (retry == null || _submitting) return;
+    setState(() => _submitting = true);
+    try {
+      await retry();
+    } catch (_) {
+      // The same item and step remain available for another idempotent retry.
     } finally {
       if (mounted) {
         setState(() => _submitting = false);
@@ -539,7 +634,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
       'status': _status,
       'answered': _graded,
       'correct': _correct,
-      'skipped': _skipped,
+      'skipped': 0,
       'activeMs': _session.elapsedMilliseconds,
       'mode': _adaptive ? 'adaptive' : 'fixed',
       'cutoffVersion': _settings.operation.cutoffVersion,
@@ -662,7 +757,11 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    if (_done) return _result(theme);
+    final verdict = ArithmeticVerdict(
+      step: _verdictStep, label: _verdict, total: _assigned,
+      delta: _paperDelta, finished: _done,
+    );
+    if (_done) return Stack(fit: StackFit.expand, children: [_result(theme), verdict]);
     final item = _current;
     final timeLeft = _byTime
         ? _clock(_timeLimitMs - _session.elapsedMilliseconds, roundUp: true)
@@ -688,51 +787,10 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
                     }
                     final blank =
                         _firstInkMs == null && _remainderInkMs == null;
-                    unawaited(_submit(skip: blank));
+                    if(!blank && _retryPaper==null) unawaited(_submit());
                   },
                   child: Stack(
                     children: [
-                      Positioned(
-                        top: top + 76,
-                        left: 24,
-                        right: 24,
-                        child: Column(children: [
-                          Text('제 $step문제',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: const Color(0xFF17201F),
-                                fontWeight: FontWeight.w700,
-                              )),
-                          const SizedBox(height: 12),
-                          FractionallySizedBox(
-                            widthFactor: .72,
-                            child: Center(
-                                child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 360),
-                              child: AnimatedBuilder(
-                                animation: _countdown,
-                                builder: (context, _) =>
-                                    LinearProgressIndicator(
-                                  value: 1 - _countdown.value,
-                                  minHeight: 8,
-                                  borderRadius: BorderRadius.circular(999),
-                                  stopIndicatorRadius: 0,
-                                  trackGap: 0,
-                                  color: _countdown.value < .75
-                                      ? YggGlassTokens.confirmActionColor
-                                      : Colors.orange.shade700,
-                                  backgroundColor: const Color(0xFFF0F3F2),
-                                  semanticsLabel: '문항 남은 시간',
-                                ),
-                              ),
-                            )),
-                          ),
-                          const SizedBox(height: 24),
-                          MathLatexView(
-                            latex: arithmeticLatex(item.expr),
-                            fontSize: 40,
-                          ),
-                        ]),
-                      ),
                       if (_needsRemainder)
                         Positioned.fill(
                             top: top + 206,
@@ -783,62 +841,17 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
                                   _answer..clear()..write(value?.toString() ?? '');
                                 });
                               },
-                              onSubmitted: (_) => _submit(skip: false),
+                              onSubmitted: (_) => _submit(),
                             ),
                           )),
                         )
                       else
                         Positioned.fill(child: _inkPad(step)),
-                      Positioned(
-                        top: top + 8,
-                        left: MediaQuery.paddingOf(context).left + 20,
-                        right: MediaQuery.paddingOf(context).right + 20,
-                        child: Row(
-                          children: [
-                            StudentBackButton(
-                              onPressed: () => Navigator.of(context).maybePop(),
-                            ),
-                            const Spacer(),
-                            if (_byTime)
-                              const Icon(Icons.timer_outlined,
-                                  size: 16, color: Color(0xFF60706D)),
-                            if (_byTime) const SizedBox(width: 4),
-                            Text(timeLeft ?? '$step/$_questionLimit',
-                                semanticsLabel: timeLeft == null
-                                    ? null
-                                    : '전체 남은 시간 $timeLeft',
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures()
-                                  ],
-                                  color: const Color(0xFF17201F),
-                                  fontWeight: FontWeight.w700,
-                                )),
-                          ],
-                        ),
-                      ),
-                      Positioned(
-                        top: top + 76,
-                        right: MediaQuery.paddingOf(context).right + 20,
-                        child: IgnorePointer(
-                            child: Semantics(
-                          label: '남은 생명력 $_lives / 3',
-                          child:
-                              Column(mainAxisSize: MainAxisSize.min, children: [
-                            for (var i = 0; i < 3; i++) ...[
-                              if (i > 0) const SizedBox(height: 2),
-                              Icon(
-                                  i < _lives
-                                      ? Icons.favorite_rounded
-                                      : Icons.favorite_border_rounded,
-                                  size: 16,
-                                  color: i < _lives
-                                      ? YggGlassTokens.confirmActionColor
-                                      : Colors.black26),
-                            ],
-                          ]),
-                        )),
-                      ),
+                      Positioned.fill(child: ArithmeticTestHeader(
+                        step: step, expression: item.expr, elapsed: _countdown,
+                        lives: _lives, timeLeft: timeLeft, counter: '$step/$_questionLimit',
+                        onBack: () => Navigator.of(context).maybePop(),
+                      )),
                       Positioned(
                         left: MediaQuery.paddingOf(context).left + 8,
                         right: MediaQuery.paddingOf(context).right + 8,
@@ -888,12 +901,20 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
                             TextbookSolveFabBar(
                               pendingCount: _lastInkMs == null ? 0 : 1,
                               grading: _submitting,
-                              onGrade: () => unawaited(_submit(skip: false)),
+                              onGrade: () => unawaited(_submit()),
                               gradeLabel: '제출',
                             ),
                           ],
                         ),
                       ),
+                      Positioned.fill(child: verdict),
+                      if (_retryPaper != null) ...[
+                        const Positioned.fill(child: ModalBarrier(dismissible: false)),
+                        Center(child: FilledButton(
+                          onPressed: _submitting ? null : _retrySubmission,
+                          child: const Text('풀이·숙제 다시 저장'),
+                        )),
+                      ],
                     ],
                   ),
                 ),
@@ -912,21 +933,22 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
     const accent = YggGlassTokens.confirmActionColor;
     final text = theme.textTheme;
     return Scaffold(
+      backgroundColor: context.yggSurfaceBase,
       body: SafeArea(
           child: Column(children: [
         Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
             child: Align(
                 alignment: Alignment.centerLeft,
                 child: StudentBackButton(
                     onPressed: () => Navigator.of(context).maybePop()))),
         Expanded(
             child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
                 children: [
               Center(
                   child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 600),
+                      constraints: const BoxConstraints(maxWidth: 640),
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -944,7 +966,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
                                 style: text.headlineMedium
                                     ?.copyWith(fontWeight: FontWeight.w700)),
                             const SizedBox(height: 24),
-                            YggGroupedCard(
+                            StudentScoreCardSurface(
                                 padding: const EdgeInsets.all(24),
                                 child: Column(
                                     crossAxisAlignment:
@@ -968,7 +990,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
                                       const Divider(height: 1),
                                       const SizedBox(height: 16),
                                       Text(
-                                          '채점 $_graded문항  ·  정답 $_correct문항  ·  건너뜀 $_skipped문항',
+                                          '채점 $_graded문항  ·  정답 $_correct문항',
                                           style: text.bodyMedium),
                                       if (_unreadable > 0)
                                         Text('필기 인식 미확인 $_unreadable문항',
@@ -984,7 +1006,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
                                     ? '재연습 기록'
                                     : '다시 풀어볼 문제',
                                 centerLabel: false,
-                                child: YggGroupedCard(
+                                child: StudentScoreCardSurface(
                                   padding: const EdgeInsets.all(20),
                                   child: Column(
                                       crossAxisAlignment:
@@ -1015,7 +1037,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
                                                     '무응답 · 시간 초과',
                                                   'timeout' => '시간 초과',
                                                   'wrong' => '오답',
-                                                  _ => '건너뜀',
+                                                  _ => '미응답',
                                                 },
                                                 style: text.bodyMedium),
                                           ]),
@@ -1026,7 +1048,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
                             YggLabeledCardSection(
                                 label: '유형별 분석',
                                 centerLabel: false,
-                                child: YggGroupedCard(
+                                child: StudentScoreCardSurface(
                                   padding: const EdgeInsets.all(20),
                                   child: Column(
                                       crossAxisAlignment:
@@ -1114,7 +1136,7 @@ class _AdditionAssessmentPageState extends State<AdditionAssessmentPage>
                     )),
             ],
           ),
-          if (_graded + _skipped > 0)
+          if (_itemOutcomes.isNotEmpty)
             Text('마지막 제출 · $_comboFeedback', style: theme.textTheme.bodySmall),
         ],
       ),

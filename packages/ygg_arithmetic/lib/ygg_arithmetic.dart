@@ -1,5 +1,7 @@
 library;
 
+export 'src/automatic_training.dart';
+
 export 'src/calibration.dart';
 export 'src/catalog.dart';
 export 'src/classifier.dart';

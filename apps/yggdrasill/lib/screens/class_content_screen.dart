@@ -22188,6 +22188,14 @@ Widget _buildHomeworkChipVisual(
         const SizedBox(height: 6),
       ],
     ],
+    if (additionFacts?.lateCorrectCount != null) ...[
+      const SizedBox(height: expandLineGap),
+      expandPairRow('목표 시간 넘긴 정답', '${additionFacts!.lateCorrectCount}문항'),
+    ],
+    if (additionFacts?.unknownCount != null) ...[
+      const SizedBox(height: expandLineGap),
+      expandPairRow('모르겠어요', '${additionFacts!.unknownCount}문항'),
+    ],
     if (additionFacts?.timeoutCount != null) ...[
       const SizedBox(height: expandLineGap),
       expandPairRow('시간 초과', '${additionFacts!.timeoutCount}회'),

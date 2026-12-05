@@ -23,6 +23,8 @@ class AdditionCardFacts {
     required this.headline,
     required this.amountLabel,
     this.scoreLabel,
+    this.lateCorrectCount,
+    this.unknownCount,
     this.timeoutCount,
     this.reviewPoints,
   });
@@ -37,6 +39,8 @@ class AdditionCardFacts {
   final String? scoreLabel;
 
   /// 펼친 뒤. 모든 저장 결과에 값이 있을 때만.
+  final int? lateCorrectCount;
+  final int? unknownCount;
   final int? timeoutCount;
   final int? reviewPoints;
 }
@@ -101,6 +105,7 @@ AdditionCardFacts? additionCardFacts(Iterable<AdditionCardSource> sources) {
   var timeouts = 0;
   var hasReview = true;
   var hasTimeouts = true;
+  var autoRuns = 0, late = 0, unknown = 0;
   for (final plan in plans) {
     final result = plan['result'];
     if (result is! Map ||
@@ -109,6 +114,11 @@ AdditionCardFacts? additionCardFacts(Iterable<AdditionCardSource> sources) {
       continue;
     }
     saved++;
+    if (result['mode'] == 'automatic') {
+      autoRuns++;
+      late += (result['lateCorrect'] as int?) ?? 0;
+      unknown += (result['skipped'] as int?) ?? 0;
+    }
     answered += result['answered'] as int;
     correct += result['correct'] as int;
     if (result['reviewPoints'] case final int value) {
@@ -129,6 +139,8 @@ AdditionCardFacts? additionCardFacts(Iterable<AdditionCardSource> sources) {
     scoreLabel: saved == 0
         ? null
         : (answered == 0 ? '채점 0문항' : '정답 $correct/$answered'),
+    lateCorrectCount: autoRuns == saved && late > 0 ? late : null,
+    unknownCount: autoRuns == saved && unknown > 0 ? unknown : null,
     timeoutCount: saved > 0 && hasTimeouts ? timeouts : null,
     reviewPoints: saved > 0 && hasReview ? points : null,
   );
@@ -183,6 +195,8 @@ String? additionGroupResultSummary(Iterable<String?> contents) {
   if (facts == null || facts.scoreLabel == null) return null;
   return [
     facts.scoreLabel,
+    if (facts.lateCorrectCount != null) '목표 시간 넘긴 정답 ${facts.lateCorrectCount}',
+    if (facts.unknownCount != null) '모르겠어요 ${facts.unknownCount}',
     if (facts.timeoutCount != null) '시간 초과 ${facts.timeoutCount}회',
     if (facts.reviewPoints != null) '재연습 ${facts.reviewPoints}점',
   ].join(' · ');
@@ -207,7 +221,9 @@ class AdditionAssessmentReportPage extends StatelessWidget {
       appBar: AppBar(
           backgroundColor: kDlgBg,
           foregroundColor: kDlgText,
-          title: const Text('연산 테스트 결과')),
+          title: Text(plan['kind'] == AdditionAssessmentSettings.automaticKind
+              ? '자동 연산 훈련 기록'
+              : '연산 테스트 결과')),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
@@ -237,9 +253,13 @@ class AdditionAssessmentReportPage extends StatelessWidget {
                   _ => '건너뜀',
                 }}',
             ]),
-          _block('잘하는 부분', result?['strengths']),
-          _block('추가 연습이 필요한 부분', result?['practice']),
-          _block('아직 충분히 확인하지 못한 부분', result?['unmeasured']),
+          if (result?['mode'] == 'automatic')
+            Text('목표 시간을 넘겨 맞힌 문제 ${result?['lateCorrect'] ?? 0}개'),
+          if (plan['kind'] != AdditionAssessmentSettings.automaticKind) ...[
+            _block('잘하는 부분', result?['strengths']),
+            _block('추가 연습이 필요한 부분', result?['practice']),
+            _block('아직 충분히 확인하지 못한 부분', result?['unmeasured']),
+          ],
         ],
       ),
     );

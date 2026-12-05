@@ -1,5 +1,7 @@
 # 연산 모델
 
+시간만 지정하는 개인별 자동 훈련, 공통·단원별 연산력, 정확도·속도 합산과 단계별 구현 범위는 [개인별 연산 자동 훈련과 연산력 측정 계획](ADAPTIVE_TRAINING_AND_SCORE_PLAN.md)에 정리했다.
+
 두 항 정수 덧셈의 출제 유형, 부호 판단 시간과 4등급 과락선은 [정수 덧셈 v0.1](INTEGER_ADDITION_MODEL.md)에 정리했다.
 
 두 항 정수 뺄셈의 자동 출제 범위와 부호 조합별 과락선은 [정수 뺄셈 v0.1](INTEGER_SUBTRACTION_MODEL.md)에 정리했다.
