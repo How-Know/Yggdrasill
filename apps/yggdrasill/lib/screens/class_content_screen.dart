@@ -15992,10 +15992,9 @@ List<Widget> _buildHomeworkChipsOnceForStudent(
         (sum, child) => sum + math.max(0, child.count ?? 0),
       ),
     );
-    final additionResult = additionGroupResultSummary(children.map((child) => child.content));
-    final double chipH = (groupExpanded
+    final double chipH = groupExpanded
         ? _homeworkGroupExpandedHeightForChildCount(children.length)
-        : _homeworkChipCollapsedHeight) + (additionResult == null ? 0 : 46);
+        : _homeworkChipCollapsedHeight;
     final groupFlowId = (group.flowId ?? summary.flowId ?? '').trim();
     final groupFlowName = flowNames[groupFlowId] ?? '';
     final int groupAssignmentCount = children.fold<int>(
@@ -16494,7 +16493,6 @@ List<Widget> _buildHomeworkChipsOnceForStudent(
                 (child) => goalSnapshotItemIds.contains(child.id),
               ),
           groupChildren: children,
-          additionResult: additionResult,
           isPendingConfirm: groupPendingSelected,
           isCompleteCheckbox: groupPendingComplete,
           onGroupChildPageTap: (child) {
@@ -21467,7 +21465,6 @@ Widget _buildHomeworkChipVisual(
   bool isExpanded = false,
   bool showAdditionalPrefix = false,
   List<HomeworkItem> groupChildren = const <HomeworkItem>[],
-  String? additionResult,
   HomeworkAssignmentCycleMeta? cycleMeta,
   bool isPendingConfirm = false,
   bool isCompleteCheckbox = false,
@@ -21541,8 +21538,19 @@ Widget _buildHomeworkChipVisual(
       (visualPhase == 1 && !isPausedWaiting) ? 0 : cycleProgressMs;
   final String startedAtText =
       hw.firstStartedAt == null ? '-' : _formatShortTime(hw.firstStartedAt!);
-  final String rawTypeText =
-      (hw.type ?? '').trim().isEmpty ? '-' : (hw.type ?? '').trim();
+  final additionSources =
+      groupChildren.isNotEmpty ? groupChildren : <HomeworkItem>[hw];
+  final additionFacts = additionCardFacts([
+    for (final item in additionSources)
+      AdditionCardSource(
+        content: item.content,
+        count: item.count,
+        timeLimitMinutes: item.timeLimitMinutes,
+      ),
+  ]);
+  final String rawTypeText = additionFacts != null
+      ? '연산 테스트'
+      : ((hw.type ?? '').trim().isEmpty ? '-' : (hw.type ?? '').trim());
 
   // 접힌 카드 3번째 줄 왼쪽은 수행일이 아니라 과제를 내준 날(생성일)이다.
   final String startDateText = homeworkCreatedDateLabel(hw.createdAt);
@@ -21754,7 +21762,7 @@ Widget _buildHomeworkChipVisual(
       children: [
         Expanded(
           child: Text(
-            line2Left,
+            additionFacts?.headline ?? line2Left,
             style: titleStyle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -21793,10 +21801,10 @@ Widget _buildHomeworkChipVisual(
               ),
             ),
           ),
-          if (firstScoreLabel.isNotEmpty) ...[
+          if ((additionFacts?.scoreLabel ?? firstScoreLabel).isNotEmpty) ...[
             const SizedBox(width: 8),
             Text(
-              firstScoreLabel,
+              additionFacts?.scoreLabel ?? firstScoreLabel,
               style: metaStyle,
               maxLines: 1,
             ),
@@ -21817,9 +21825,13 @@ Widget _buildHomeworkChipVisual(
           style: secondaryRowStyle,
         ),
         const Spacer(),
-        Text(line4PageText, style: secondaryRowStyle),
-        const SizedBox(width: 8),
-        Text(collapsedCountText, style: secondaryRowStyle),
+        if (additionFacts != null)
+          Text(additionFacts.amountLabel, style: secondaryRowStyle)
+        else ...[
+          Text(line4PageText, style: secondaryRowStyle),
+          const SizedBox(width: 8),
+          Text(collapsedCountText, style: secondaryRowStyle),
+        ],
       ],
     ),
   );
@@ -21883,7 +21895,7 @@ Widget _buildHomeworkChipVisual(
   Widget collapsedRow5 = ConstrainedBox(
     constraints: BoxConstraints(maxWidth: maxRowW),
     child: _HomeworkProgressIndicatorRow(
-      enabled: effectiveProgress.enabled,
+      enabled: additionFacts == null && effectiveProgress.enabled,
       advance: effectiveProgress.advanceRate,
       completion: effectiveProgress.completionRate,
       textStyle: secondaryRowStyle,
@@ -21969,8 +21981,14 @@ Widget _buildHomeworkChipVisual(
                     ? () => onGroupChildPageTap?.call(child)
                     : null,
                 child: Text(
-                  // 2번째 줄: 페이지 → 문항수, 오른쪽 끝에 붙임
-                  groupChildPageCountLabel(child),
+                  // 2번째 줄: 페이지 → 문항수, 오른쪽 끝에 붙임.
+                  // 연산 테스트는 쪽 번호 없이 문항·정답만 둔다.
+                  additionChildTrailing(AdditionCardSource(
+                        content: child.content,
+                        count: child.count,
+                        timeLimitMinutes: child.timeLimitMinutes,
+                      )) ??
+                      groupChildPageCountLabel(child),
                   style: pageCountStyle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -22170,6 +22188,14 @@ Widget _buildHomeworkChipVisual(
         const SizedBox(height: 6),
       ],
     ],
+    if (additionFacts?.timeoutCount != null) ...[
+      const SizedBox(height: expandLineGap),
+      expandPairRow('시간 초과', '${additionFacts!.timeoutCount}회'),
+    ],
+    if (additionFacts?.reviewPoints != null) ...[
+      const SizedBox(height: expandLineGap),
+      expandPairRow('재연습', '${additionFacts!.reviewPoints}점'),
+    ],
   ];
 
   final BorderRadius chipRadius = attachRightExtension
@@ -22196,11 +22222,6 @@ Widget _buildHomeworkChipVisual(
         row2,
         const SizedBox(height: 7),
         collapsedRow3,
-        if (additionResult != null) ...[
-          const SizedBox(height: 8),
-          Text('연산 평가', style: secondaryRowStyle.copyWith(fontWeight: FontWeight.w700)),
-          Text(additionResult, style: secondaryRowStyle),
-        ],
       ],
     ),
     collapsedBody: Column(

@@ -5,8 +5,95 @@ import 'package:ygg_arithmetic/ygg_arithmetic.dart' show AdditionAssessmentSetti
 
 import '../../widgets/dialog_tokens.dart';
 
-/// 각 덧셈 하위 과제에 저장된 마지막 응시를 한 번씩 집계한다.
-String? additionGroupResultSummary(Iterable<String?> contents) {
+/// 홈 그룹 카드가 연산 테스트를 기존 5줄에 넣기 위한 값.
+class AdditionCardSource {
+  const AdditionCardSource({
+    this.content,
+    this.count,
+    this.timeLimitMinutes,
+  });
+
+  final String? content;
+  final int? count;
+  final int? timeLimitMinutes;
+}
+
+class AdditionCardFacts {
+  const AdditionCardFacts({
+    required this.headline,
+    required this.amountLabel,
+    this.scoreLabel,
+    this.timeoutCount,
+    this.reviewPoints,
+  });
+
+  /// 1행. `연산 · 자연수 덧셈`.
+  final String headline;
+
+  /// 3행 오른쪽. `10분 · 20문항`.
+  final String amountLabel;
+
+  /// 2행 오른쪽. 저장된 응시가 있을 때만.
+  final String? scoreLabel;
+
+  /// 펼친 뒤. 모든 저장 결과에 값이 있을 때만.
+  final int? timeoutCount;
+  final int? reviewPoints;
+}
+
+/// 하위 과제가 모두 연산 테스트일 때만 카드 전체를 그 형식으로 본다.
+AdditionCardFacts? additionCardFacts(Iterable<AdditionCardSource> sources) {
+  final items = sources.toList(growable: false);
+  if (items.isEmpty) return null;
+  final plans = <Map>[];
+  for (final item in items) {
+    final plan = _additionPlan(item.content);
+    if (plan == null) return null;
+    plans.add(plan);
+  }
+
+  final labels = <String>[];
+  for (final plan in plans) {
+    final label = AdditionAssessmentSettings.fromPlan(plan).operationLabel;
+    if (!labels.contains(label)) labels.add(label);
+  }
+  final headline = labels.length == 1
+      ? '연산 · ${labels.first}'
+      : '연산 · ${labels.first} 외 ${labels.length - 1}';
+
+  var questions = 0;
+  var sawQuestions = false;
+  int? minutes;
+  var mixedMinutes = false;
+  for (var i = 0; i < items.length; i++) {
+    final item = items[i];
+    final settings = AdditionAssessmentSettings.fromPlan(plans[i]);
+    final count = item.count;
+    if (count != null && count > 0) {
+      questions += count;
+      sawQuestions = true;
+    } else if (!settings.byTime) {
+      questions += settings.questionLimit;
+      sawQuestions = true;
+    }
+    final planMinutes =
+        settings.byTime ? (settings.timeLimitSec / 60).ceil() : null;
+    final itemMinutes = item.timeLimitMinutes;
+    final resolvedMinutes =
+        (itemMinutes != null && itemMinutes > 0) ? itemMinutes : planMinutes;
+    if (resolvedMinutes != null && resolvedMinutes > 0) {
+      if (minutes == null) {
+        minutes = resolvedMinutes;
+      } else if (minutes != resolvedMinutes) {
+        mixedMinutes = true;
+      }
+    }
+  }
+  final amountParts = <String>[
+    if (minutes != null && !mixedMinutes) '$minutes분',
+    if (sawQuestions && questions > 0) '$questions문항',
+  ];
+
   var answered = 0;
   var correct = 0;
   var saved = 0;
@@ -14,19 +101,7 @@ String? additionGroupResultSummary(Iterable<String?> contents) {
   var timeouts = 0;
   var hasReview = true;
   var hasTimeouts = true;
-  for (final content in contents) {
-    if (content == null) {
-      continue;
-    }
-    final Object? plan;
-    try {
-      plan = jsonDecode(content);
-    } on FormatException {
-      continue;
-    }
-    if (plan is! Map || !AdditionAssessmentSettings.supportsKind(plan['kind'])) {
-      continue;
-    }
+  for (final plan in plans) {
     final result = plan['result'];
     if (result is! Map ||
         result['answered'] is! int ||
@@ -47,11 +122,69 @@ String? additionGroupResultSummary(Iterable<String?> contents) {
       hasTimeouts = false;
     }
   }
-  if (saved == 0) return null;
+
+  return AdditionCardFacts(
+    headline: headline,
+    amountLabel: amountParts.isEmpty ? '-' : amountParts.join(' · '),
+    scoreLabel: saved == 0
+        ? null
+        : (answered == 0 ? '채점 0문항' : '정답 $correct/$answered'),
+    timeoutCount: saved > 0 && hasTimeouts ? timeouts : null,
+    reviewPoints: saved > 0 && hasReview ? points : null,
+  );
+}
+
+/// 펼친 하위 줄의 쪽·문항 자리. 연산 테스트가 아니면 null.
+String? additionChildTrailing(AdditionCardSource source) {
+  final plan = _additionPlan(source.content);
+  if (plan == null) return null;
+  final settings = AdditionAssessmentSettings.fromPlan(plan);
+  final bits = <String>[];
+  final count = source.count;
+  if (count != null && count > 0) {
+    bits.add('$count문항');
+  } else if (!settings.byTime) {
+    bits.add('${settings.questionLimit}문항');
+  } else if ((source.timeLimitMinutes ?? 0) > 0) {
+    bits.add('${source.timeLimitMinutes}분');
+  } else if (settings.byTime) {
+    bits.add(settings.limitLabel);
+  }
+  final result = plan['result'];
+  if (result is Map && result['answered'] is int && result['correct'] is int) {
+    final answered = result['answered'] as int;
+    final correct = result['correct'] as int;
+    bits.add(answered == 0 ? '채점 0문항' : '정답 $correct/$answered');
+  }
+  if (bits.isEmpty) return '-';
+  return bits.join(' · ');
+}
+
+Map? _additionPlan(String? content) {
+  if (content == null) return null;
+  final Object? plan;
+  try {
+    plan = jsonDecode(content);
+  } on FormatException {
+    return null;
+  }
+  if (plan is! Map || !AdditionAssessmentSettings.supportsKind(plan['kind'])) {
+    return null;
+  }
+  return plan;
+}
+
+/// 각 덧셈 하위 과제에 저장된 마지막 응시를 한 번씩 집계한다.
+String? additionGroupResultSummary(Iterable<String?> contents) {
+  final facts = additionCardFacts([
+    for (final content in contents)
+      if (_additionPlan(content) != null) AdditionCardSource(content: content),
+  ]);
+  if (facts == null || facts.scoreLabel == null) return null;
   return [
-    answered == 0 ? '채점 0문항' : '정답 $correct/$answered',
-    if (hasTimeouts) '시간 초과 $timeouts회',
-    if (hasReview) '재연습 $points점',
+    facts.scoreLabel,
+    if (facts.timeoutCount != null) '시간 초과 ${facts.timeoutCount}회',
+    if (facts.reviewPoints != null) '재연습 ${facts.reviewPoints}점',
   ].join(' · ');
 }
 

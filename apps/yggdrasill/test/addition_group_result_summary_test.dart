@@ -34,4 +34,35 @@ void main() {
         ]),
         '정답 1/1');
   });
+
+  test('연산 테스트 카드는 기존 줄 자리에 종류·정답·문항을 나눈다', () {
+    final content = jsonEncode({
+      'kind': 'natural_addition_assessment_v4',
+      'operationLabel': '자연수 덧셈',
+      'stop': 'time',
+      'timeLimitSec': 600,
+      'result': {'answered': 12, 'correct': 9, 'timeouts': 2, 'reviewPoints': 4},
+    });
+    final facts = additionCardFacts([
+      AdditionCardSource(content: content, count: 0, timeLimitMinutes: 10),
+    ]);
+    expect(facts?.headline, '연산 · 자연수 덧셈');
+    expect(facts?.amountLabel, '10분');
+    expect(facts?.scoreLabel, '정답 9/12');
+    expect(facts?.timeoutCount, 2);
+    expect(facts?.reviewPoints, 4);
+    expect(
+      additionChildTrailing(
+        AdditionCardSource(content: content, count: 20, timeLimitMinutes: 10),
+      ),
+      '20문항 · 정답 9/12',
+    );
+    expect(
+      additionCardFacts(const [
+        AdditionCardSource(content: '일반 과제'),
+        AdditionCardSource(content: null),
+      ]),
+      isNull,
+    );
+  });
 }
