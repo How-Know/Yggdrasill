@@ -1,0 +1,24 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2021-07-common-20-1",
+  "kind": "plane",
+  "tags": ["triangle-in-circle", "triangle-inner-lines"],
+  "params": {"ox": 38.0216, "oy": 33.5732, "u": 3.6496},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 75.06, "height": 67.1, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "A", "type": "point", "at": [-9, 0], "label": {"dir": "W", "dist": 0.8}},
+    {"id": "B", "type": "point", "at": [9, 0], "label": {"dir": "E", "dist": 0.8}},
+    {"id": "k", "type": "circle", "diameter": ["A", "B"]},
+    {"id": "kb", "type": "circle", "center": "B", "radius": "12*sqrt(2)", "draw": false},
+    {"id": "C", "type": "intersect", "of": ["k", "kb"], "near": [-7, 5.6], "label": {"dir": 140, "dist": 0.8}},
+    {"id": "D", "type": "divide", "of": ["A", "B"], "ratio": [5, 4], "label": {"dir": "S", "dist": 1.0}},
+    {"type": "segment", "from": "A", "to": "B", "line": "thin"},
+    {"type": "segment", "from": "A", "to": "C", "line": "thin"},
+    {"type": "segment", "from": "C", "to": "B", "line": "thin"},
+    {"type": "segment", "from": "C", "to": "D", "line": "thin"}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"A": [-0.931, 0.339], "B": [0.508, 0.339], "C": [-0.423, 0.254], "D": [0.169, 0.0]}
+}

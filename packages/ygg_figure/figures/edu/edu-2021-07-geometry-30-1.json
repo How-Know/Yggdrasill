@@ -1,0 +1,24 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2021-07-geometry-30-1",
+  "kind": "plane",
+  "tags": ["polygon-and-circle"],
+  "params": {"ox": 3.4134, "oy": 52.877, "u": 12.0458},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 93.98, "height": 57.57, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "O", "type": "point", "at": [0, 0], "label": {"dir": 215, "dist": 0.8}},
+    {"id": "A", "type": "point", "at": ["2+2*sqrt(3)", 0], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "B", "type": "point", "at": ["2+2*sqrt(3)", 4], "label": {"dir": "N", "dist": 1.0}},
+    {"id": "oc", "type": "ray", "from": "O", "through": ["cos(pi/3)", "sin(pi/3)"], "draw": false},
+    {"id": "bc", "type": "parallel", "through": "B", "to": ["O", "A"], "draw": false},
+    {"id": "C", "type": "intersect", "of": ["oc", "bc"], "label": {"dir": 110, "dist": 1.0}},
+    {"type": "polygon", "points": ["O", "A", "B", "C"]},
+    {"id": "k", "type": "circle", "diameter": ["A", "B"]},
+    {"type": "right_angle", "at": "A", "from": "O", "to": "B", "size": 2.0},
+    {"type": "right_angle", "at": "B", "from": "C", "to": "A", "size": 2.2}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"O": [0.508, 0.423], "A": [0.169, -0.169], "B": [0.339, 0.339], "C": [0.085, 0.0]}
+}

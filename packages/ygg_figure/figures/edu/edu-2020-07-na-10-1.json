@@ -1,0 +1,27 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2020-07-na-10-1",
+  "kind": "graph",
+  "tags": ["exp-log-curve", "curve-and-line", "triangle-on-graph"],
+  "params": {"ox": 4.1345, "oy": 40.3873, "u": 15.3543, "a": 0.25},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 89.07, "height": 71.33, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-3.6/u", "76.0/u"], "y": ["-29.6/u", "37.7/u"], "labels": {"origin": {"offset": [-2.0, -2.8]}}},
+    {"id": "g1", "type": "function", "expr": "ln(x)/ln(2)", "domain": [0.291, 4.806], "samples": 600},
+    {"id": "g2", "type": "function", "expr": "ln(x)/ln(a)", "domain": [0.0455, 4.806], "samples": 600},
+    {"id": "A", "type": "point", "at": [1, 0], "label": {"dir": "S", "dist": 1.6}},
+    {"id": "B", "type": "point", "at": [4, "ln(4)/ln(2)"], "label": {"dir": "SE", "dist": 1.2}},
+    {"id": "C", "type": "point", "at": [4, "ln(4)/ln(a)"], "label": {"dir": "NE", "dist": 1.2}},
+    {"type": "fill", "path": ["A", "B", "C"]},
+    {"id": "v", "type": "segment", "from": [4, 2.38], "to": [4, -1.77], "line": "thin"},
+    {"type": "segment", "from": "A", "to": "B", "line": "thin"},
+    {"type": "segment", "from": "A", "to": "C", "line": "thin"},
+    {"id": "l1", "type": "label", "at": [4.806, "ln(4.806)/ln(2)"], "text": "y=\\log_{2}x", "offset": [2.0, 3.0]},
+    {"id": "l2", "type": "label", "at": [4.806, "ln(4.806)/ln(a)"], "text": "y=\\log_{a}x", "offset": [2.0, -4.2]},
+    {"id": "lv", "type": "label", "at": [4, -1.77], "text": "x=4", "dir": "S", "dist": 2.2}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [-0.169, 0.085], "ax:y": [-0.085, -0.169], "ax:origin": [0.085, 0.339], "A": [0.169, 0.508], "B": [0.254, 0.085], "C": [0.085, 0.339], "l2": [-0.677, 0.0], "lv": [0.254, 1.863]}
+}

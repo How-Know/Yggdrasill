@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2022-07-common-10-1",
+  "kind": "graph",
+  "tags": ["trig-curve", "curve-and-line"],
+  "params": {"ox": 11.409, "oy": 20.68, "u": 12.446},
+  "fit": [],
+  "canvas": {"width": 101.3, "height": 41.4, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-10.8/u", "78.3/u"], "y": ["-20.1/u", "19.9/u"], "labels": {"origin": {"offset": [-2.4, -2.8]}}},
+    {"type": "polyline", "points": [[0, 1], [5, 1], [5, 0]], "line": "dashed"},
+    {"type": "segment", "from": [0, -1], "to": [3, -1], "line": "dashed"},
+    {"id": "f", "type": "function", "expr": "sin(pi*x/2)", "domain": [0, 5]},
+    {"id": "k", "type": "segment", "from": ["-10.8/u", "sin(pi/8)"], "to": ["78.3/u", "sin(pi/8)"]},
+    {"id": "A", "type": "point", "at": [0.25, "sin(pi/8)"], "label": {"dir": "NW", "dist": 1.0}},
+    {"id": "B", "type": "point", "at": [1.75, "sin(pi/8)"], "label": {"dir": "NE", "dist": 1.0}},
+    {"id": "C", "type": "point", "at": [4.25, "sin(pi/8)"], "label": {"dir": "NW", "dist": 1.0}},
+    {"id": "t5", "type": "label", "at": [5, 0], "text": "5", "dir": "S", "dist": 1.4},
+    {"id": "y1", "type": "label", "at": [0, 1], "text": "1", "dir": "W", "dist": 1.2},
+    {"id": "ym1", "type": "label", "at": [0, -1], "text": "-1", "dir": "W", "dist": 1.2},
+    {"id": "lf", "type": "label", "at": [5.94, 1.02], "text": "y=\\sin\\dfrac{\\pi}{2}x", "offset": [0, 0]},
+    {"id": "lk", "type": "label", "at": [6.8, 0.37], "text": "y=k", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "snap_skip": ["A", "lf"],
+  "label_nudge": {"ax:x": [0.423, -0.847], "ax:y": [-0.084, -0.339], "ax:origin": [0.338, -0.339], "A": [1.05, 1.25], "B": [0.085, 0.762], "C": [0.762, 0.762], "t5": [0.423, -0.085], "y1": [0.254, -0.084], "ym1": [0.424, 0.339], "lk": [0.17, 0.593], "lf": [0.9, 0.0]}
+}

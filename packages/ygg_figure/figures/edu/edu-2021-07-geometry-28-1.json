@@ -1,0 +1,30 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2021-07-geometry-28-1",
+  "kind": "graph",
+  "tags": ["parabola", "curve-and-line", "conic-focus-triangle"],
+  "params": {"ox": 15.719, "oy": 46.37, "u": 8.4386},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 73.91, "height": 90.13, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-15.16/u", "57.53/u"], "y": ["-42.45/u", "42.66/u"], "labels": {"origin": {"offset": [-2.7, -3.0]}}},
+    {"id": "pb", "type": "parametric", "var": "s", "t": [-5.093, 4.931], "x": "s^2/4", "y": "s"},
+    {"id": "F", "type": "point", "at": [1, 0], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "l1", "type": "perpendicular", "through": "F", "to": [[0, 0], [1, 0]], "draw": false},
+    {"id": "A", "type": "intersect", "of": ["l1", "pb"], "near": [1, 2], "label": {"dir": "NW", "dist": 0.8}},
+    {"id": "B", "type": "intersect", "of": ["l1", "pb"], "near": [1, -2], "label": {"dir": 40, "dist": 0.8}},
+    {"id": "l2", "type": "line", "through": ["F", [3, "sqrt(5)"]], "draw": false},
+    {"id": "C", "type": "intersect", "of": ["l2", "pb"], "near": [5, 4.5], "label": {"dir": 130, "dist": 0.8}},
+    {"id": "D", "type": "intersect", "of": ["l2", "pb"], "near": [0.2, -0.9], "label": {"dir": 353, "dist": 1.2}},
+    {"type": "segment", "from": "B", "to": "A", "extend": [25.6, 24.17], "line": "thin"},
+    {"type": "segment", "from": "F", "to": "C", "extend": [34.69, 5.55], "line": "thin"},
+    {"type": "segment", "from": "A", "to": "C", "line": "thin"},
+    {"type": "segment", "from": "D", "to": "B", "line": "thin"},
+    {"id": "t1", "type": "label", "at": ["(24.9-ox)/u", "(oy-3.62)/u"], "text": "l_{1}", "offset": [0, 0]},
+    {"id": "t2", "type": "label", "at": ["(62.89-ox)/u", "(oy-3.19)/u"], "text": "l_{2}", "offset": [0, 0]},
+    {"id": "tp", "type": "label", "at": ["(61.95-ox)/u", "(oy-79.2)/u"], "text": "y^{2}=4x", "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"ax:x": [-0.677, -0.085], "ax:y": [-0.085, -0.508], "ax:origin": [0.169, 0.085], "F": [0.508, -0.847], "A": [-0.169, 0.339], "B": [0.169, 0.254], "C": [0.0, -0.169], "D": [0.508, 0.0], "t1": [0.085, 0.423], "t2": [0.085, 0.423], "tp": [-0.085, 0.169]}
+}

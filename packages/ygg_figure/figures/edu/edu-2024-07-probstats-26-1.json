@@ -1,0 +1,45 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2024-07-probstats-26-1",
+  "kind": "illustration",
+  "tags": ["open-box", "ball", "basket"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 102.76, "height": 54.63, "origin": [0, 54.63], "unit": 1},
+  "parts": {
+    "box": {
+      "note": "숫자가 적힌 뚜껑 없는 긴 상자(앞면이 정사각형에 가깝고 오른쪽 위로 물러나는 평행 투영). 원점은 앞면 왼쪽 아래. 여러 개를 겹쳐 놓을 때는 뒤(왼쪽) 상자부터 그리고 L 을 4씩 키워, 앞 상자의 흰 면이 뒤 상자의 선을 가리게 한다. 쓸 때 with: {n: 숫자, L: 층}.",
+      "defaults": {"w": 11.007, "h": 10.973, "dx": 12.349, "dy": 16.434, "lw": 0.28, "L": 2, "pt": 12.4},
+      "objects": [
+        {"id": "opening", "type": "polygon", "points": [[0, "h"], ["w", "h"], ["w+dx", "h+dy"], ["dx", "h+dy"]], "fill": "white", "line": "none", "fill_layer": "L"},
+        {"id": "corner", "type": "segment", "from": ["dx", "dy"], "to": ["dx", "h+dy"], "line": "main", "width": "lw", "layer": "L+1"},
+        {"id": "floor_left", "type": "segment", "from": ["dx", "dy"], "to": [0, 0], "line": "main", "width": "lw", "layer": "L+1"},
+        {"id": "floor_back", "type": "segment", "from": ["dx", "dy"], "to": ["w+dx", "dy"], "line": "main", "width": "lw", "layer": "L+1"},
+        {"id": "side", "type": "polygon", "points": [["w", 0], ["w+dx", "dy"], ["w+dx", "h+dy"], ["w", "h"]], "fill": "white", "fill_layer": "L+2", "line": "main", "width": "lw", "layer": "L+3"},
+        {"id": "front", "type": "polygon", "points": [[0, 0], ["w", 0], ["w", "h"], [0, "h"]], "fill": "white", "fill_layer": "L+2", "line": "main", "width": "lw", "layer": "L+3"},
+        {"id": "rim_left", "type": "segment", "from": [0, "h"], "to": ["dx", "h+dy"], "line": "main", "width": "lw", "layer": "L+3"},
+        {"id": "rim_back", "type": "segment", "from": ["dx", "h+dy"], "to": ["w+dx", "h+dy"], "line": "main", "width": "lw", "layer": "L+3"},
+        {"id": "number", "type": "label", "at": ["w/2", "h/2"], "text": "#{n}", "size": "pt", "offset": [0, 0], "attach": true}
+      ]
+    }
+  },
+  "objects": [
+    {"id": "box1", "type": "use", "part": "box", "at": [0.478, 26.399], "with": {"n": 1, "L": 2}},
+    {"id": "box2", "type": "use", "part": "box", "at": [13.475, 26.399], "with": {"n": 2, "L": 6}},
+    {"id": "box3", "type": "use", "part": "box", "at": [26.484, 26.399], "with": {"n": 3, "L": 10}},
+    {"id": "box4", "type": "use", "part": "box", "at": [39.48, 26.399], "with": {"n": 4, "L": 14}},
+    {"id": "box5", "type": "use", "part": "box", "at": [52.498, 26.399], "with": {"n": 5, "L": 18}},
+    {"id": "box6", "type": "use", "part": "box", "at": [65.511, 26.399], "with": {"n": 6, "L": 22}},
+    {"id": "box7", "type": "use", "part": "box", "at": [78.503, 26.399], "with": {"n": 7, "L": 26}},
+    {"id": "basket_back", "type": "use", "part": "edu07b_basket_back", "at": [29.21, 0]},
+    {"id": "ball1", "type": "circle", "center": [36.83, 13.154], "radius": 3.493, "fill": "white", "fill_layer": 2, "line": "main", "width": 0.17, "layer": 3},
+    {"id": "ball3", "type": "circle", "center": [48.278, 13.145], "radius": 3.493, "fill": "white", "fill_layer": 4, "line": "main", "width": 0.17, "layer": 5},
+    {"id": "ball5", "type": "circle", "center": [59.36, 13.141], "radius": 3.493, "fill": "white", "fill_layer": 6, "line": "main", "width": 0.17, "layer": 7},
+    {"id": "ball2", "type": "circle", "center": [43.045, 13.186], "radius": 3.493, "fill": "white", "fill_layer": 8, "line": "main", "width": 0.17, "layer": 9},
+    {"id": "ball4", "type": "circle", "center": [53.529, 11.831], "radius": 3.493, "fill": "white", "fill_layer": 10, "line": "main", "width": 0.17, "layer": 11},
+    {"id": "ball6", "type": "circle", "center": [65.704, 12.262], "radius": 3.493, "fill": "white", "fill_layer": 12, "line": "main", "width": 0.17, "layer": 13},
+    {"id": "basket_front", "type": "use", "part": "edu07b_basket_front", "at": [29.21, 0]}
+  ],
+  "size": {"variant": "large"},
+  "snap_skip": ["box1/number", "box2/number", "box3/number", "box4/number", "box5/number", "box6/number", "box7/number"]
+}

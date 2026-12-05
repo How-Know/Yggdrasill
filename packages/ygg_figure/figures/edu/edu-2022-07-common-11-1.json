@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2022-07-common-11-1",
+  "kind": "graph",
+  "tags": ["exp-log-curve", "curve-and-line", "triangle-on-graph"],
+  "params": {"ox": 7.4899, "oy": 47.3969, "u": 6.4722, "c": 0.8922},
+  "fit": ["ox", "oy", "u", "c"],
+  "canvas": {"width": 91.86, "height": 54.36, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "f", "type": "function", "expr": "ln(2*x)/ln(2)", "domain": [0.2, 9.545], "range": ["-6.37/u", 10], "samples": 900},
+    {"id": "g", "type": "function", "expr": "ln(4*x)/ln(2)", "domain": [0.1, 9.545], "range": ["-6.37/u", 10], "samples": 900},
+    {"id": "l", "type": "segment", "from": ["-6.88/u", "c-3.44/u"], "to": [9.545, "9.545/2+c"]},
+    {"id": "A", "type": "intersect", "of": ["f", "l"], "near": [4.6, 3.2], "label": {"dir": "NW", "dist": 1.0}},
+    {"id": "B", "type": "intersect", "of": ["g", "l"], "near": [8.3, 5.0], "label": {"dir": "NW", "dist": 1.0}},
+    {"id": "C", "type": "foot", "from": "A", "to": [[0, 0], [1, 0]], "label": {"dir": "S", "dist": 1.6}},
+    {"type": "fill", "path": ["A", "C", "B"]},
+    {"id": "ax", "type": "axes", "x": ["-6.88/u", "64.37/u"], "y": ["-6.37/u", "46.63/u"], "labels": {"origin": {"offset": [-2.6, -2.8]}}},
+    {"type": "right_angle", "at": "C", "from": [0, 0], "to": "A", "size": 2.0},
+    {"type": "polyline", "points": ["A", "C", "B"]},
+    {"id": "ll", "type": "label", "at": [9.935, 5.883], "text": "l", "offset": [0, 0]},
+    {"id": "lg", "type": "label", "at": [11.4, 5.21], "text": "y=\\log_{2}4x", "offset": [0, 0]},
+    {"id": "lf", "type": "label", "at": [11.4, 4.22], "text": "y=\\log_{2}2x", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"A": [1.185, 0.931], "B": [1.101, 1.016], "C": [0.254, -0.254], "ax:x": [0.085, -0.762], "ax:y": [-0.339, -0.254], "ax:origin": [0.085, -0.423], "ll": [0.085, 0.423], "lg": [0.0, 0.339], "lf": [0.0, 0.339]},
+  "snap_skip": ["lg", "lf"]
+}

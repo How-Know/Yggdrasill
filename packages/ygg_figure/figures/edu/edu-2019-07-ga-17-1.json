@@ -1,0 +1,35 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2019-07-ga-17-1",
+  "kind": "plane",
+  "tags": ["theta-limit", "semicircle"],
+  "params": {"ox": 44.1985, "oy": 42.956, "u": 42.1016, "t": 46.5461},
+  "fit": ["ox", "oy", "u", "t"],
+  "canvas": {"width": 88.06, "height": 48.11, "origin": ["ox", "oy"], "unit": "u"},
+  "parts": {
+    "tick": [
+      {"type": "segment", "from": ["-0.27/u", "-0.9/u"], "to": ["-0.27/u", "0.9/u"], "line": "thin"},
+      {"type": "segment", "from": ["0.27/u", "-0.9/u"], "to": ["0.27/u", "0.9/u"], "line": "thin"}
+    ]
+  },
+  "objects": [
+    {"id": "O", "type": "point", "at": [0, 0]},
+    {"id": "A", "type": "point", "at": [-1, 0], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "B", "type": "point", "at": [1, 0], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "Q", "type": "polar", "center": "O", "radius": 1, "angle": "t", "label": {"dir": "N", "dist": 1.2}},
+    {"id": "M", "type": "foot", "from": "Q", "to": ["A", "B"]},
+    {"id": "P", "type": "reflect", "of": "B", "across": "M", "label": {"dir": "S", "dist": 1.2}},
+    {"type": "fill", "path": ["Q", "P", "B"], "shade": "dark"},
+    {"id": "k", "type": "arc", "center": "O", "radius": 1, "angles": [0, 180]},
+    {"type": "segment", "from": "A", "to": "B"},
+    {"type": "polyline", "points": ["P", "Q", "B"]},
+    {"id": "k1", "type": "midpoint", "of": ["Q", "P"]},
+    {"id": "k2", "type": "midpoint", "of": ["Q", "B"]},
+    {"id": "t1", "type": "use", "part": "tick", "at": "k1", "rotate": "atan2(Q.y-P.y,Q.x-P.x)*180/pi"},
+    {"id": "t2", "type": "use", "part": "tick", "at": "k2", "rotate": "atan2(Q.y-B.y,Q.x-B.x)*180/pi"},
+    {"id": "aq", "type": "angle", "at": "Q", "from": "P", "to": "B", "radius": 3.8, "label": {"text": "\\theta", "dist": 6.3}}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"A": [0.18, -0.24], "B": [-0.06, -0.359], "Q": [0.06, 0.0], "P": [-0.12, -0.24], "aq": [-0.18, 0.06]}
+}

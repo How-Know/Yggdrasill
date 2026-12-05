@@ -8,6 +8,10 @@
 //
 //   dart run tool/reference/extract_originals.dart [--pdf-dir <폴더>]
 //   dart run tool/reference/extract_originals.dart --kice-month 9 --rows reference/work/kice_rows_09.json
+//   dart run tool/reference/extract_originals.dart --edu-month 7 --labels-from-page
+//
+// --labels-from-page: 글자(점 이름, 축 이름)를 그림 이미지에 넣지 않고 그 위에 글로 따로 얹은 문제지에 쓴다.
+// 그림 자리 안에 따로 얹은 글자가 있으면, 이미지 대신 쪽을 600dpi 로 찍어 글자까지 담는다.
 //
 // pdftocairo, pdftoppm(TeX Live 또는 poppler)이 PATH 에 있어야 한다.
 import 'dart:convert';
@@ -50,6 +54,7 @@ Future<void> main(List<String> args) async {
     stderr.writeln('문항 목록이 없습니다: ${rowsFile.path}');
     exit(2);
   }
+  final labelsFromPage = args.contains('--labels-from-page');
   final pdfDir = _argValue(args, '--pdf-dir') ??
       Platform.environment['MOCK_EXAM_DIR'] ??
       p.join(Platform.environment['USERPROFILE'] ?? '', 'Dropbox', '- 모의고사');
@@ -69,7 +74,7 @@ Future<void> main(List<String> args) async {
   final imagesDir = Directory(p.join(root, 'reference', 'images'))..createSync(recursive: true);
   final workDir = Directory(p.join(root, 'reference', 'work', 'pages'))..createSync(recursive: true);
 
-  final pageCache = <String, ({List<_Placed> images, double width, double height})>{};
+  final pageCache = <String, ({List<_Placed> images, List<math.Point<double>> glyphs, double width, double height})>{};
   final itemIdToEntryIds = <String, Map<int, String>>{};
   final seenIds = <String>{};
   final entries = <Map<String, dynamic>>[];
@@ -117,6 +122,7 @@ Future<void> main(List<String> args) async {
       _Rect rect;
       String source;
       double pxPerPt;
+      var withText = false;
       if (matched.isNotEmpty) {
         final merged = _compose(matched);
         rect = merged.rect;
@@ -129,6 +135,41 @@ Future<void> main(List<String> args) async {
           pxPerPt = merged.pxPerPt;
         }
         source = 'pdf_image';
+        // 글자를 그림 위에 글로 따로 얹은 쪽: 이미지에는 선만 있다. 그림 자리(이미지 자리와 문제은행이 자른 자리를
+        // 합친 곳) 안에 글자가 있으면 그 자리를 찍고, 잉크가 있는 범위로 좁혀 글자까지 담는다.
+        final around = _union(rect, box);
+        if (labelsFromPage && pageInfo.glyphs.any((g) => _contains(around, g))) {
+          // 자리 가장자리에 걸친 글자는 끝까지 따라가 담는다(한도 reach).
+          const reach = 12.0;
+          final wx = math.max(0.0, around.x - reach);
+          final wy = math.max(0.0, around.y - reach);
+          final wideRect = _Rect(
+            wx,
+            wy,
+            math.min(pageInfo.width, around.right + reach) - wx,
+            math.min(pageInfo.height, around.bottom + reach) - wy,
+          );
+          final wide = await _renderCrop(pdfPath, page, wideRect, workDir);
+          final ink = _inkBounds(
+            wide,
+            left: ((around.x - wx) * _refPxPerPt).round(),
+            top: ((around.y - wy) * _refPxPerPt).round(),
+            right: ((around.right - wx) * _refPxPerPt).round() - 1,
+            bottom: ((around.bottom - wy) * _refPxPerPt).round() - 1,
+          );
+          if (ink != null) {
+            const margin = 1.5;
+            final x0 = math.max(0.0, wx + ink.x / _refPxPerPt - margin);
+            final y0 = math.max(0.0, wy + ink.y / _refPxPerPt - margin);
+            final x1 = math.min(pageInfo.width, wx + ink.right / _refPxPerPt + margin);
+            final y1 = math.min(pageInfo.height, wy + ink.bottom / _refPxPerPt + margin);
+            rect = _Rect(x0, y0, x1 - x0, y1 - y0);
+            out = await _renderCrop(pdfPath, page, rect, workDir);
+            pxPerPt = _refPxPerPt;
+            source = 'page_render';
+            withText = true;
+          }
+        }
       } else {
         // 그림이 이미지가 아니라 선으로 그려진 쪽이면 600dpi 로 찍어 자른다. 자리는 AI 가 잡은
         // 것이라 원본 이미지만큼 정확하지 않다.
@@ -157,11 +198,13 @@ Future<void> main(List<String> args) async {
         'figure_order': order,
         'item_id': row['item_id'],
         'same_as_item_id': row['same_as_item_id'],
+        '_on_own_page': page == (row['raw_page'] as num?)?.toInt(),
         'pb_question_id': row['pb_question_id'],
         'pdf': fileName,
         'page': page,
         'source': source,
         'pieces': matched.length,
+        if (withText) 'with_page_text': true,
         'rect_pt': [_r2(rect.x), _r2(rect.y), _r2(rect.w), _r2(rect.h)],
         // 문제지는 A3 크기(너비 842pt)가 기준이다. A4 로 줄여 저장된 PDF 는 그 비율만큼 키워 적는다.
         if (pageScale != 1) 'page_scale': _r2(pageScale * 1000) / 1000,
@@ -184,7 +227,19 @@ Future<void> main(List<String> args) async {
   }
   // 짝 가운데 그림이 찍힌 쪽을 기준으로 삼는다.
   final byId = {for (final e in entries) e['id'] as String: e};
+  // 그림 자리는 한쪽 문제지 기준인데 다른 쪽 문제지의 같은 자리에 엉뚱한 것(표, 다른 문항)이 찍힌 경우:
+  // 그림 쪽 번호가 문항 쪽 번호와 다른 쪽을 빈 것으로 본다.
   for (final e in entries) {
+    final twin = byId[e['same_as']];
+    if (twin == null || e['source'] == 'empty' || twin['source'] == 'empty') continue;
+    if (e['_on_own_page'] == twin['_on_own_page']) continue;
+    final wrong = e['_on_own_page'] == true ? twin : e;
+    wrong['source'] = 'empty';
+    final file = File(p.join(imagesDir.path, '${wrong['id']}.png'));
+    if (file.existsSync()) file.deleteSync();
+  }
+  for (final e in entries) {
+    e.remove('_on_own_page');
     final twin = byId[e['same_as']];
     if (twin != null && twin['source'] == 'empty' && e['source'] != 'empty') {
       twin['same_as'] = e['id'];
@@ -257,6 +312,68 @@ String? _layoutPosition(dynamic layout, int order) {
 
 double _r2(double v) => (v * 100).round() / 100;
 
+_Rect _union(_Rect a, _Rect b) {
+  final x0 = math.min(a.x, b.x);
+  final y0 = math.min(a.y, b.y);
+  return _Rect(x0, y0, math.max(a.right, b.right) - x0, math.max(a.bottom, b.bottom) - y0);
+}
+
+bool _contains(_Rect r, math.Point<double> q) => q.x >= r.x && q.x <= r.right && q.y >= r.y && q.y <= r.bottom;
+
+/// [left]~[right], [top]~[bottom] 안에서 잉크(흰 종이가 아닌 점)가 있는 범위(픽셀). 없으면 null.
+/// 그 범위의 가장자리에 걸친 잉크(자리 밖으로 삐져나온 글자)는 빈 줄이 나올 때까지 그림 밖으로 따라간다.
+_Rect? _inkBounds(img.Image image, {required int left, required int top, required int right, required int bottom}) {
+  bool dark(int x, int y) => image.getPixel(x, y).r < 230;
+  final sx0 = left.clamp(0, image.width - 1), sx1 = right.clamp(0, image.width - 1);
+  final sy0 = top.clamp(0, image.height - 1), sy1 = bottom.clamp(0, image.height - 1);
+  var x0 = sx1 + 1, y0 = sy1 + 1, x1 = -1, y1 = -1;
+  for (var y = sy0; y <= sy1; y++) {
+    for (var x = sx0; x <= sx1; x++) {
+      if (!dark(x, y)) continue;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+  }
+  if (x1 < 0) return null;
+  bool rowInk(int y) {
+    for (var x = x0; x <= x1; x++) {
+      if (dark(x, y)) return true;
+    }
+    return false;
+  }
+
+  bool colInk(int x) {
+    for (var y = y0; y <= y1; y++) {
+      if (dark(x, y)) return true;
+    }
+    return false;
+  }
+
+  var grew = true;
+  while (grew) {
+    grew = false;
+    while (y0 > 0 && rowInk(y0 - 1)) {
+      y0--;
+      grew = true;
+    }
+    while (y1 < image.height - 1 && rowInk(y1 + 1)) {
+      y1++;
+      grew = true;
+    }
+    while (x0 > 0 && colInk(x0 - 1)) {
+      x0--;
+      grew = true;
+    }
+    while (x1 < image.width - 1 && colInk(x1 + 1)) {
+      x1++;
+      grew = true;
+    }
+  }
+  return _Rect(x0.toDouble(), y0.toDouble(), (x1 - x0 + 1).toDouble(), (y1 - y0 + 1).toDouble());
+}
+
 /// 이미지 넓이 가운데 그림 자리 안에 들어온 몫. 자리는 AI 가 잡은 값이라 조금 넓혀서 본다.
 double _overlapShare(_Placed im, _Rect box) {
   const pad = 12.0;
@@ -313,9 +430,10 @@ img.Image _gray(img.Image src) {
 
 final _imageDef = RegExp(r'<image id="([^"]+)"(?: x="[^"]*" y="[^"]*")? width="(\d+)" height="(\d+)" xlink:href="data:image/(\w+);base64,([^"]+)"');
 final _imageUse = RegExp(r'<use xlink:href="#([^"]+)" transform="matrix\(([^)]+)\)"');
+final _glyphUse = RegExp(r'<use xlink:href="#glyph[^"]*" x="([\d.\-]+)" y="([\d.\-]+)"/>');
 final _svgSize = RegExp(r'<svg[^>]*width="([\d.]+)(?:pt)?" height="([\d.]+)(?:pt)?"');
 
-Future<({List<_Placed> images, double width, double height})> _readPage(
+Future<({List<_Placed> images, List<math.Point<double>> glyphs, double width, double height})> _readPage(
   String pdfPath,
   int page,
   Directory workDir,
@@ -346,7 +464,11 @@ Future<({List<_Placed> images, double width, double height})> _readPage(
     if (t.length != 6 || t[1].abs() > 1e-6 || t[2].abs() > 1e-6) continue;
     placed.add(_Placed(m.group(1)!, image, t[4], t[5], image.width * t[0], image.height * t[3]));
   }
-  return (images: placed, width: width, height: height);
+  // 글로 얹은 글자 하나하나의 자리(pt).
+  final glyphs = [
+    for (final m in _glyphUse.allMatches(text)) math.Point(double.parse(m.group(1)!), double.parse(m.group(2)!)),
+  ];
+  return (images: placed, glyphs: glyphs, width: width, height: height);
 }
 
 Future<img.Image> _renderCrop(String pdfPath, int page, _Rect box, Directory workDir) async {

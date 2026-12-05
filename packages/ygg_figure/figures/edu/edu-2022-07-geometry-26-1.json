@@ -1,0 +1,31 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2022-07-geometry-26-1",
+  "kind": "graph",
+  "tags": ["hyperbola", "conic-with-foci", "tangent-line"],
+  "params": {"ox": 38.21, "oy": 50.65, "u": 5.804},
+  "fit": [],
+  "canvas": {"width": 88.35, "height": 65.24, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-37.66/u", "39.1/u"], "y": ["-13.99/u", "49.93/u"], "labels": {"origin": {"offset": [-2.4, -2.8]}}},
+    {"id": "hr", "type": "parametric", "var": "s", "t": [-2.4, 8.31], "x": "2*sqrt(1+s^2/12)", "y": "s"},
+    {"id": "hl", "type": "parametric", "var": "s", "t": [-2.4, 8.31], "x": "-2*sqrt(1+s^2/12)", "y": "s"},
+    {"id": "F", "type": "point", "at": [4, 0], "label": {"dir": "S", "dist": 1.6}},
+    {"id": "F'", "type": "point", "at": [-4, 0], "label": {"dir": "S", "dist": 1.6}},
+    {"id": "P", "type": "on", "of": "hr", "t": "sqrt(15)", "label": {"dir": "E", "dist": 1.6}},
+    {"id": "tl", "type": "tangent", "at": "P", "to": "hr", "draw": false},
+    {"id": "ytop", "type": "line", "through": [[0, 8.31], [1, 8.31]], "draw": false},
+    {"id": "ybot", "type": "line", "through": [[0, -2.4], [1, -2.4]], "draw": false},
+    {"id": "T1", "type": "intersect", "of": ["tl", "ytop"]},
+    {"id": "T0", "type": "intersect", "of": ["tl", "ybot"]},
+    {"id": "t", "type": "segment", "from": "T0", "to": "T1"},
+    {"type": "polyline", "points": ["P", "F'", "F"]},
+    {"type": "dot", "at": "F", "kind": "filled"},
+    {"id": "l43", "type": "label", "at": [1.09, 0.777], "text": "\\dfrac{4}{3}", "offset": [0, 0]},
+    {"id": "leq", "type": "label", "at": [6.765, 6.39], "text": "\\dfrac{x^2}{4}-\\dfrac{y^2}{k}=1", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "snap_skip": ["P"],
+  "label_nudge": {"P": [0.17, -0.55], "ax:x": [0.085, -0.762], "ax:y": [-0.254, -0.254], "ax:origin": [0.0, -0.677], "F": [0.169, -0.677], "F'": [0.0, -0.254], "l43": [0.0, 0.762], "leq": [0.423, 0.423]}
+}

@@ -1,0 +1,22 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2022-07-common-14-1",
+  "kind": "plane",
+  "tags": ["semicircle", "quadrilateral-in-circle"],
+  "params": {"ox": 39.42, "oy": 37.4346, "u": 4.9968, "td": 110.666},
+  "fit": ["ox", "oy", "u", "td"],
+  "canvas": {"width": 79.33, "height": 39.62, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "O", "type": "point", "at": [0, 0]},
+    {"id": "A", "type": "point", "at": [-7, 0], "label": {"dir": "SW", "dist": 0.8}},
+    {"id": "B", "type": "point", "at": [7, 0], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "semi", "type": "arc", "center": "O", "radius": 7, "angles": [0, 180]},
+    {"id": "kb", "type": "circle", "center": "B", "radius": 6, "draw": false},
+    {"id": "C", "type": "intersect", "of": ["semi", "kb"], "near": [4.4, 5.4], "label": {"dir": "NE", "dist": 0.8}},
+    {"id": "D", "type": "polar", "center": "O", "radius": 7, "angle": "td", "label": {"dir": "NW", "dist": 0.8}},
+    {"type": "polygon", "points": ["A", "B", "C", "D"]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"A": [-0.508, 2.117], "B": [1.439, 1.863], "C": [0.508, 0.0], "D": [0.508, 0.762]}
+}

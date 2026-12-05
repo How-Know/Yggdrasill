@@ -1,0 +1,25 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2024-07-probstats-28-1",
+  "kind": "illustration",
+  "tags": ["pouch", "ball"],
+  "library": ["csat-illust"],
+  "params": {"px": -0.6092, "py": -0.4079, "sx": 0.97, "sy": 0.8357},
+  "fit": ["px", "py", "sx", "sy"],
+  "canvas": {"width": 41.02, "height": 37.03, "origin": [0, 37.03], "unit": 1},
+  "objects": [
+    {"id": "pouch", "type": "use", "part": "edu07a_pouch_rope_fine", "at": ["px", "py"], "stretch": ["sx", "sy"]},
+    {"id": "ball1", "type": "use", "part": "edu07a_ball_glow", "at": [10.372, 16.9], "with": {"n": 1}},
+    {"id": "ball2", "type": "use", "part": "edu07a_ball_glow", "at": [17.145, 16.9], "with": {"n": 2}},
+    {"id": "ball3", "type": "use", "part": "edu07a_ball_glow", "at": [23.876, 16.9], "with": {"n": 3}},
+    {"id": "ball4", "type": "use", "part": "edu07a_ball_glow", "at": [30.734, 16.9], "with": {"n": 4}},
+    {"id": "ball5", "type": "use", "part": "edu07a_ball_glow", "at": [6.943, 10.106], "with": {"n": 5}},
+    {"id": "ball6", "type": "use", "part": "edu07a_ball_glow", "at": [13.716, 10.106], "words": {"n": "\\underline{6}"}},
+    {"id": "ball7", "type": "use", "part": "edu07a_ball_glow", "at": [20.511, 10.106], "with": {"n": 7}},
+    {"id": "ball8", "type": "use", "part": "edu07a_ball_glow", "at": [27.22, 10.106], "with": {"n": 8}},
+    {"id": "ball9", "type": "use", "part": "edu07a_ball_glow", "at": [34.078, 10.106], "words": {"n": "\\underline{9}"}}
+  ],
+  "size": {"variant": "small"},
+  "label_nudge": {"ball1/number": [0.085, 0.085], "ball2/number": [0.085, 0.169], "ball3/number": [0.085, 0.085], "ball4/number": [-0.085, 0.169], "ball6/number": [0.0, -0.254], "ball7/number": [0.169, 0.085], "ball8/number": [0.085, 0.085], "ball9/number": [0.085, -0.169]}
+}

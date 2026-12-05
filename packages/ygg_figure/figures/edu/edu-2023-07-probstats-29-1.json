@@ -1,0 +1,24 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2023-07-probstats-29-1",
+  "kind": "graph",
+  "tags": ["pdf-graph", "polyline-graph"],
+  "params": {"ox": 8.2538, "oy": 22.6315, "u": 19.9394},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 98.89, "height": 31.16, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-7.75/u", "89.7/u"], "y": ["-7.9/u", "21.9/u"], "labels": {"origin": {"offset": [-2.2, -3.2]}}},
+    {"type": "polyline", "points": [[0, 0.5], [3, 0.5], [3, 0]], "line": "dashed"},
+    {"type": "segment", "from": [1, 0.5], "to": [1, 0], "line": "dashed"},
+    {"id": "f", "type": "polyline", "points": [[0, 0], [1, 0.5], [2, 0], [3, 0.5], [4, 0]]},
+    {"id": "t1", "type": "label", "at": [1, 0], "text": "1", "dir": "S", "dist": 1.6},
+    {"id": "t2", "type": "label", "at": [2, 0], "text": "2", "dir": "S", "dist": 1.6},
+    {"id": "t3", "type": "label", "at": [3, 0], "text": "3", "dir": "S", "dist": 1.6},
+    {"id": "t4", "type": "label", "at": [4, 0], "text": "4", "dir": "S", "dist": 1.6},
+    {"id": "yh", "type": "label", "at": [0, 0.5], "text": "\\dfrac{1}{2}", "dir": "W", "dist": 1.0},
+    {"id": "lf", "type": "label", "at": [3.66, 0.56], "text": "y=f(x)", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [0.339, -0.847], "ax:y": [-0.254, -0.254], "ax:origin": [0.169, 0.169], "t1": [0.254, -0.085], "t2": [0.339, 0.0], "t3": [0.169, 0.0], "t4": [0.169, 0.085], "yh": [0.0, 0.085], "lf": [0.339, 0.508]}
+}

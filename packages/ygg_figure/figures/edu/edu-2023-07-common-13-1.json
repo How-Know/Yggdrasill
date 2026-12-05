@@ -1,0 +1,25 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2023-07-common-13-1",
+  "kind": "plane",
+  "tags": ["quadrilateral-inner-lines"],
+  "params": {"ox": 4.0886, "oy": 31.254, "u": 4.921},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 92.03, "height": 34.46, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "B", "type": "point", "at": [0, 0], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "C", "type": "point", "at": ["10*sqrt(2)", 0], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "A", "type": "point", "at": ["2*sqrt(2)", "4*sqrt(2)"], "label": {"dir": "NW", "dist": 0.8}},
+    {"id": "D", "type": "translate", "of": "A", "by": ["B", "C"], "label": {"dir": "NE", "dist": 0.8}},
+    {"id": "E", "type": "foot", "from": "A", "to": ["B", "D"], "label": {"dir": "S", "dist": 1.6}},
+    {"id": "F", "type": "intersect", "of": [["C", "E"], ["A", "B"]], "label": {"dir": "W", "dist": 1.2}},
+    {"type": "polygon", "points": ["A", "B", "C", "D"]},
+    {"type": "segment", "from": "B", "to": "D"},
+    {"type": "segment", "from": "A", "to": "E"},
+    {"type": "segment", "from": "C", "to": "F"},
+    {"type": "right_angle", "at": "E", "from": "A", "to": "D", "size": 2.6}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"B": [0.085, -0.508], "C": [0.847, 0.847], "A": [-0.677, -0.593], "D": [0.762, -0.762], "E": [0.169, -0.508], "F": [0.677, 1.27]}
+}

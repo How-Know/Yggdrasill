@@ -1,0 +1,38 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2021-07-calculus-26-4",
+  "kind": "plane",
+  "tags": ["series-repeat"],
+  "params": {"ox": 18.945, "oy": 53.965, "u": 12.48},
+  "fit": ["ox", "oy"],
+  "canvas": {"width": 74.08, "height": 66.04, "origin": ["ox", "oy"], "unit": "u"},
+  "parts": {
+    "stage": [
+      {"id": "O", "type": "point", "at": [0, 0]},
+      {"id": "A#{k}", "type": "point", "at": [4, 0], "label": {"dir": "SE", "dist": 0.8}},
+      {"id": "B#{k}", "type": "point", "at": [4, 4], "label": {"dir": 15, "dist": 0.8}},
+      {"id": "C#{k}", "type": "point", "at": [0, 4], "label": {"dir": 170, "dist": 1.0}},
+      {"id": "D#{k}", "type": "divide", "of": ["O", "B#{k}"], "ratio": [3, 1], "label": {"dir": 110, "dist": 1.2}},
+      {"type": "fill", "path": ["A#{k}", "B#{k}", "C#{k}", "D#{k}"]},
+      {"type": "polyline", "points": ["A#{k}", "B#{k}", "C#{k}"], "line": "thin"},
+      {"type": "polyline", "points": ["C#{k}", "D#{k}", "A#{k}"], "line": "thin"}
+    ],
+    "panel": [
+      {"id": "s", "type": "use", "part": "stage", "count": "#{n}", "step": {"scale": "3/(2*sqrt(5))"}, "override": {"A2": {"label": {"dir": 280, "dist": 1.2}}, "B2": {"label": {"dir": 290, "dist": 3.4}}, "C2": {"label": {"dir": 200, "dist": 1.0}}, "D2": {"label": {"dir": 257, "dist": 3.8}}}},
+      {"id": "O", "type": "point", "at": [0, 0], "label": {"dir": "SW", "dist": 0.8}},
+      {"type": "polygon", "points": [[0, 0], [4, 0], [4, 4], [0, 4]]},
+      {"type": "segment", "from": [0, 0], "to": [4, 4], "line": "thin"},
+      {"id": "R", "type": "label", "at": ["(2.75-ox)/u", "(oy-29.2)/u"], "text": "R_{#{n}}", "offset": [0, 0]}
+    ]
+  },
+  "objects": [
+    {"id": "p", "type": "use", "part": "panel", "with": {"n": 2}},
+    {"id": "T", "type": "foot", "from": [0, 0], "to": [[4, 0], [3, 3]]},
+    {"id": "k", "type": "arc", "center": [0, 0], "through": "T", "angles": [0, 90], "line": "thin"},
+    {"id": "v1", "type": "label", "at": ["(2.75-ox)/u", "(oy-63.7)/u"], "text": "\\vdots", "offset": [0, 0]},
+    {"id": "v2", "type": "label", "at": ["(44.87-ox)/u", "(oy-63.7)/u"], "text": "\\vdots", "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"p/s.1/A1": [0.254, -0.593], "p/s.1/B1": [0.0, 0.677], "p/s.1/C1": [0.254, 1.016], "p/s.1/D1": [0.0, 0.762], "p/s.2/A2": [0.084, 0.0], "p/s.2/B2": [0.338, -0.847], "p/s.2/C2": [0.254, 0.0], "p/s.2/D2": [0.0, -0.424], "p/O": [0.254, -0.508], "p/R": [0.254, -0.169], "v1": [0.085, -0.254], "v2": [0.085, -0.254]}
+}

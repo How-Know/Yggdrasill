@@ -1,0 +1,22 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2019-07-ga-14-1",
+  "kind": "graph",
+  "tags": ["area-between", "single-function", "rational-curve"],
+  "params": {"ox": 18.6086, "oy": 22.1847, "u": 13.1681},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 91.78, "height": 48.64, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "f", "type": "function", "expr": "(2*x-2)/(x^2-2*x+2)", "domain": [-1.2, 5.24]},
+    {"type": "fill", "path": [[0, -1], {"curve": "f", "to": [3, 0.8]}, [3, 0], [0, 0]], "shade": "dark"},
+    {"id": "ax", "type": "axes", "x": ["-18.1/u", "72.2/u"], "y": ["-25.7/u", "21.3/u"], "labels": {"origin": {"offset": [-2.4, -2.6]}}},
+    {"id": "v3", "type": "segment", "from": [3, 1.48], "to": [3, -1.78], "line": "thin"},
+    {"id": "lf", "type": "label", "at": [4.575, 0.9], "text": "y=f(x)", "offset": [0, 0]},
+    {"id": "l3", "type": "label", "at": [3.447, -1.58], "text": "x=3", "offset": [0, 0]},
+    {"id": "la", "type": "label", "at": [0.342, -0.425], "text": "A", "offset": [0, 0]},
+    {"id": "lb", "type": "label", "at": [1.986, 0.475], "text": "B", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [-0.18, -0.659], "ax:y": [-0.24, -0.18], "ax:origin": [0.24, -0.06], "lf": [0.3, 0.18], "l3": [0.12, 0.3], "la": [0.3, -0.12], "lb": [0.18, -0.06]}
+}

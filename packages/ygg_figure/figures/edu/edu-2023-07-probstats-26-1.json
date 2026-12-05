@@ -1,0 +1,26 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2023-07-probstats-26-1",
+  "kind": "illustration",
+  "tags": ["pouch", "ball"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 92.41, "height": 51.39, "origin": [0, 51.39], "unit": 1},
+  "objects": [
+    {"id": "pouchA", "type": "use", "part": "edu07a_pouch_rope", "at": [0.042, 5.882]},
+    {"id": "pouchB", "type": "use", "part": "edu07a_pouch_rope", "at": [48.768, 5.882], "stretch": [1.004, 1]},
+    {"id": "a_white1", "type": "circle", "center": [21.738, 25.609], "radius": 3.97, "width": 0.205, "fill": "white"},
+    {"id": "a_black1", "type": "circle", "center": [13.06, 15.576], "radius": 4.03, "line": "none", "fill": 0},
+    {"id": "a_black2", "type": "circle", "center": [30.078, 15.576], "radius": 4.03, "line": "none", "fill": 0},
+    {"id": "b_white1", "type": "circle", "center": [60.558, 25.609], "radius": 3.97, "width": 0.205, "fill": "white"},
+    {"id": "b_white2", "type": "circle", "center": [70.549, 25.609], "radius": 3.97, "width": 0.205, "fill": "white"},
+    {"id": "b_white3", "type": "circle", "center": [80.709, 25.524], "radius": 3.97, "width": 0.205, "fill": "white"},
+    {"id": "b_black1", "type": "circle", "center": [60.6, 15.491], "radius": 4.03, "line": "none", "fill": 0},
+    {"id": "b_black2", "type": "circle", "center": [70.675, 15.491], "radius": 4.03, "line": "none", "fill": 0},
+    {"id": "b_black3", "type": "circle", "center": [80.751, 15.491], "radius": 4.03, "line": "none", "fill": 0},
+    {"id": "nameA", "type": "label", "at": [22.077, 2.05], "text": "\\mathrm{A}", "size": 12.8, "offset": [0, 0]},
+    {"id": "nameB", "type": "label", "at": [70.76, 2.03], "text": "\\mathrm{B}", "size": 12.8, "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"nameA": [0.0, 0.085], "nameB": [0.085, 0.0]}
+}

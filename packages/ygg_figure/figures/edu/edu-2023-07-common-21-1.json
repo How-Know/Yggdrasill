@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2023-07-common-21-1",
+  "kind": "graph",
+  "tags": ["exp-log-curve", "curve-and-line", "triangle-on-graph"],
+  "params": {"ox": 29.2268, "oy": 77.7379, "u": 3.0241},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 71.37, "height": 86.32, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-19.56/u", "41.4/u"], "y": ["-7.9/u", "77.2/u"], "labels": {"origin": {"offset": [2.7, -3.4]}}},
+    {"id": "g", "type": "function", "expr": "2^(x-3)+10", "domain": [-6.46, 6.853], "samples": 900},
+    {"id": "l", "type": "line", "through": [[0, 0], [1, 3]], "draw": false},
+    {"id": "A", "type": "intersect", "of": ["g", "l"], "near": [4, 12], "label": {"dir": "E", "dist": 1.6}},
+    {"id": "B", "type": "intersect", "of": ["g", "l"], "near": [6, 18], "label": {"dir": "NE", "dist": 1.6}},
+    {"id": "pb", "type": "perpendicular", "through": "B", "to": "l", "draw": false},
+    {"id": "C", "type": "intersect", "of": ["pb", [[0, 0], [0, 1]]], "label": {"dir": "NE", "dist": 1.6}},
+    {"id": "D", "type": "intersect", "of": [["C", "A"], [[0, 0], [1, 0]]], "label": {"dir": "SW", "dist": 1.2}},
+    {"id": "l3", "type": "segment", "from": [0, 0], "to": "B", "extend": [7.7, 20.57]},
+    {"id": "lcd", "type": "segment", "from": "C", "to": "D", "extend": [14.96, 8.18]},
+    {"id": "lcb", "type": "segment", "from": "C", "to": "B", "extend": [20.96, 15.92]},
+    {"type": "right_angle", "at": "B", "from": "C", "to": "A", "size": 2.0},
+    {"id": "l3x", "type": "label", "at": [10.63, 23.05], "text": "y=3x", "offset": [0, 0]},
+    {"id": "lg", "type": "label", "at": [-5.7, 11.3], "text": "y=2^{x-m}+n", "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"ax:x": [0.085, -1.101], "ax:y": [-0.169, -0.423], "ax:origin": [0.085, 0.0], "A": [0.593, 0.085], "B": [1.439, -0.339], "C": [0.339, -0.169], "D": [1.016, -1.524], "l3x": [0.085, 0.085], "lg": [-0.169, 0.254]}
+}

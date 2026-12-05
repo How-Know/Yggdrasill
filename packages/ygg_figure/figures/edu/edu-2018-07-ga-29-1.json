@@ -1,0 +1,27 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2018-07-ga-29-1",
+  "kind": "plane",
+  "tags": ["two-circles", "circle-and-chords"],
+  "params": {"ox": 30.4922, "oy": 30.4642, "u": 7.9713},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 88.14, "height": 61.09, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "O", "type": "point", "at": [0, 0], "dot": "filled", "label": {"dir": "NW", "dist": 1.0}},
+    {"id": "A", "type": "point", "at": ["2*sqrt(11)", 0], "dot": "filled", "label": {"dir": "E", "dist": 1.4}},
+    {"id": "c1", "type": "circle", "center": "O", "radius": "sqrt(5)"},
+    {"id": "c2", "type": "circle", "center": "O", "radius": "sqrt(14)"},
+    {"id": "ka", "type": "circle", "center": "A", "radius": "3*sqrt(2)", "draw": false},
+    {"id": "R", "type": "intersect", "of": ["c2", "ka"], "near": [3, 2.2], "dot": "filled", "label": {"dir": "N", "dist": 1.6}},
+    {"id": "lr", "type": "perpendicular", "to": ["A", "R"], "through": "R", "draw": false},
+    {"id": "Q", "type": "intersect", "of": ["c1", "lr"], "near": [2.1, 0.7], "dot": "filled", "label": {"dir": "NE", "dist": 1.0}},
+    {"id": "P", "type": "intersect", "of": ["c1", "lr"], "near": [0.3, -2.2], "dot": "filled", "label": {"dir": "S", "dist": 1.8}},
+    {"type": "segment", "from": "P", "to": "Q"},
+    {"type": "segment", "from": "R", "to": "A"},
+    {"id": "lc2", "type": "label", "at": [-3.02, 2.95], "text": "C_2", "offset": [0, 0]},
+    {"id": "lc1", "type": "label", "at": [-1.956, 1.845], "text": "C_1", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"O": [0.254, 0.339], "A": [0.085, -0.254], "R": [1.27, 0.085], "Q": [-0.423, 0.254], "P": [-0.847, -0.085], "lc2": [0.169, 0.0], "lc1": [0.254, 0.0]}
+}

@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2026-07-geometry-29-1",
+  "kind": "graph",
+  "tags": ["two-conics", "parabola", "hyperbola", "conic-with-foci", "conic-focus-triangle"],
+  "params": {"ox": 51.31, "oy": 69.82, "u": 5.566, "v": 0.847, "p": 6},
+  "fit": [],
+  "canvas": {"width": 102.02, "height": 98.73, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-50.4/u", "49.6/u"], "y": ["-23.7/u", "68.9/u"], "labels": {"origin": {"offset": [-2.2, -3.4]}}},
+    {"id": "d", "type": "segment", "from": ["-p", "67.0/u"], "to": ["-p", "-23.7/u"]},
+    {"id": "par", "type": "parametric", "var": "s", "t": ["-23.7/(u*v)", "2*sqrt(6)*p/3"], "x": "s^2/(4*p)", "y": "v*s"},
+    {"id": "hr", "type": "parametric", "var": "s", "t": ["-23.7/(u*v)", "67.0/(u*v)"], "x": "-p/2+(p/6)*sqrt(1+s^2/(2*p^2/9))", "y": "v*s"},
+    {"id": "hl", "type": "parametric", "var": "s", "t": ["-23.7/(u*v)", "67.0/(u*v)"], "x": "-p/2-(p/6)*sqrt(1+s^2/(2*p^2/9))", "y": "v*s"},
+    {"id": "F", "type": "point", "at": ["p", 0], "label": {"dir": "S", "dist": 1.6}},
+    {"id": "F'", "type": "point", "at": ["-p", 0], "label": {"dir": "SE", "dist": 1.2}},
+    {"id": "P", "type": "on", "of": "par", "t": "2*sqrt(6)*p/3", "label": {"dir": "NW", "dist": 1.0}},
+    {"id": "R", "type": "midpoint", "of": ["P", "F'"], "label": {"dir": "NW", "dist": 1.0}},
+    {"id": "Q", "type": "intersect", "of": ["hl", ["F'", "P"]], "near": [-4.2, 1.5], "label": {"offset": [1.8, 5.2]}},
+    {"id": "E", "type": "intersect", "of": [["F'", "P"], [[0, "67.0/u"], [1, "67.0/u"]]]},
+    {"type": "segment", "from": "F'", "to": "E"},
+    {"type": "segment", "from": "P", "to": "F"},
+    {"id": "ld", "type": "label", "at": ["-p", "-23.7/u"], "text": "x=-p", "dir": "S", "dist": 2.6}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [0.3, -1.558], "ax:y": [-0.419, -0.18], "ax:origin": [0.06, 0.0], "F": [0.779, -0.419], "F'": [1.378, -0.899], "P": [1.198, 0.599], "R": [-0.359, -0.419], "ld": [-1.977, 0.899], "Q": [0.06, -0.3]}
+}

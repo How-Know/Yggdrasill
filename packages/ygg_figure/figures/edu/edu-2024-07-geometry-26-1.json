@@ -1,0 +1,24 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2024-07-geometry-26-1",
+  "kind": "graph",
+  "tags": ["parabola", "curve-and-line"],
+  "params": {"ox": 10.1389, "oy": 44.3243, "u": 2.9876},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 67.94, "height": 62.44, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "pb", "type": "parametric", "var": "s", "t": [-5.74, 12.32], "x": "s^2/8", "y": "s"},
+    {"id": "F", "type": "point", "at": [2, 0], "dot": "filled", "label": {"dir": "SE", "dist": 1.0}},
+    {"id": "l", "type": "segment", "from": [-2, 14.52], "to": [-2, -5.67]},
+    {"id": "P", "type": "on", "of": "pb", "t": "8*sqrt(2)", "label": {"dir": "N", "dist": 1.0}},
+    {"id": "H", "type": "foot", "from": "P", "to": "l", "label": {"dir": "W", "dist": 1.0}},
+    {"id": "A", "type": "intersect", "of": ["pb", ["H", "F"]], "near": [1, 2.8], "label": {"dir": "W", "dist": 1.2}},
+    {"type": "segment", "from": "H", "to": "P", "line": "thin"},
+    {"type": "segment", "from": "H", "to": "F", "line": "thin"},
+    {"type": "right_angle", "at": "H", "from": "P", "to": [-2, 14], "size": 2.0},
+    {"id": "ll", "type": "label", "at": [-2.75, -5.27], "text": "l", "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"F": [1.27, 0.931], "H": [0.169, -0.085], "P": [1.185, 0.169], "A": [0.254, 0.762], "ll": [0.169, 0.254]}
+}

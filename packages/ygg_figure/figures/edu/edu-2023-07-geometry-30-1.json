@@ -1,0 +1,30 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2023-07-geometry-30-1",
+  "kind": "solid",
+  "tags": ["sphere", "sphere-and-plane"],
+  "params": {"ox": 35.6893, "oy": 35.7134, "s": 8.7463, "phi": 30.0865, "psi": 30.7135, "kz": 0.8951},
+  "fit": ["ox", "oy", "s", "phi", "psi", "kz"],
+  "canvas": {"width": 71.29, "height": 71.33, "origin": ["ox", "oy"], "unit": 1},
+  "projection": {"x": ["s*cos(rad(psi))", "s*sin(rad(psi))*sin(rad(phi))"], "y": ["-s*sin(rad(psi))", "s*cos(rad(psi))*sin(rad(phi))"], "z": [0, "s*kz"]},
+  "objects": [
+    {"id": "O", "type": "point", "at": [0, 0, 0], "label": {"dir": "S", "dist": 1.6}},
+    {"id": "S", "type": "circle", "center": "O", "radius": "4*s"},
+    {"id": "eqf", "type": "parametric", "var": "t", "t": ["pi", "2pi"], "x": "4cos(t-rad(psi))", "y": "4sin(t-rad(psi))", "z": "0", "line": "thin"},
+    {"id": "eqb", "type": "parametric", "var": "t", "t": [0, "pi"], "x": "4cos(t-rad(psi))", "y": "4sin(t-rad(psi))", "z": "0", "line": "dashed"},
+    {"id": "A", "type": "point", "at": [-4, 0, 0], "label": {"dir": "S", "dist": 1.6}},
+    {"id": "B", "type": "point", "at": [4, 0, 0], "label": {"dir": "NE", "dist": 0.8}},
+    {"id": "C", "type": "point", "at": [3, "sqrt(7)", 0], "label": {"dir": "N", "dist": 1.2}},
+    {"id": "H", "type": "point", "at": ["-7/4", "3*sqrt(7)/4", 0], "label": {"dir": "E", "dist": 1.6}},
+    {"id": "D", "type": "point", "at": ["-7/4", "3*sqrt(7)/4", 3], "label": {"dir": "NW", "dist": 0.8}},
+    {"type": "segment", "from": "A", "to": "B"},
+    {"type": "polyline", "points": ["O", "C", "B"]},
+    {"type": "polyline", "points": ["O", "D", "A"]},
+    {"type": "segment", "from": "D", "to": "H"},
+    {"id": "Hl", "type": "translate", "of": "H", "by": [-5, 0]},
+    {"type": "right_angle", "at": "H", "from": "D", "to": "Hl", "size": 1.75}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"O": [0.847, -0.254], "A": [0.085, 0.0], "B": [-0.677, 0.762], "C": [0.254, 0.0], "H": [0.254, 1.27], "D": [1.016, 0.677]}
+}

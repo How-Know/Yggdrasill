@@ -1,0 +1,24 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2024-07-calculus-26-1",
+  "kind": "plane",
+  "tags": ["triangle-inner-lines"],
+  "params": {"ox": 3.4239, "oy": 66.6016, "u": 61.9054},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 69.72, "height": 72.05, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "A", "type": "point", "at": [0, 0], "label": {"dir": "SW", "dist": 0.8}},
+    {"id": "B", "type": "point", "at": [1, 0], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "C", "type": "point", "at": [1, 1], "label": {"dir": "N", "dist": 1.0}},
+    {"id": "D", "type": "point", "at": ["1/3", 0], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "E", "type": "point", "at": [1, "1/6"], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "F", "type": "intersect", "of": [["A", "E"], ["C", "D"]], "label": {"dir": "NW", "dist": 0.8}},
+    {"type": "polygon", "points": ["A", "B", "C"]},
+    {"type": "segment", "from": "C", "to": "D"},
+    {"type": "segment", "from": "A", "to": "E"},
+    {"type": "right_angle", "at": "B", "from": "A", "to": "C", "size": 2.5}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"A": [0.508, -0.339], "B": [0.339, -0.847], "C": [0.169, 0.254], "D": [0.847, -0.931], "E": [0.423, 0.593], "F": [1.016, 0.593]}
+}

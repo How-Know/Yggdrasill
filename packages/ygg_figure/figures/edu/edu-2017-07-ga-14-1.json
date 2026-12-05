@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2017-07-ga-14-1",
+  "kind": "solid",
+  "tags": ["pyramid"],
+  "params": {"ox": 49.27, "oy": 49.87, "exx": 12.727, "exy": -3.268, "eyx": 9.603, "eyy": 6.225, "ezx": -0.985, "ezy": 13.078},
+  "fit": ["ox", "oy", "exx", "exy", "eyx", "eyy", "ezx", "ezy"],
+  "canvas": {"width": 97.96, "height": 74.42, "origin": ["ox", "oy"], "unit": 1},
+  "projection": {"x": ["exx", "exy"], "y": ["eyx", "eyy"], "z": ["ezx", "ezy"]},
+  "objects": [
+    {"id": "A", "type": "point", "at": [-2, -2, 0], "label": {"dir": "SW", "dist": 0.8}},
+    {"id": "B", "type": "point", "at": [2, -2, 0], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "C", "type": "point", "at": [2, 2, 0], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "D", "type": "point", "at": [-2, 2, 0], "label": {"dir": "S", "dist": 1.6}},
+    {"id": "O", "type": "point", "at": [0, 0, "2*sqrt(3)"], "label": {"dir": "N", "dist": 0.8}},
+    {"id": "P", "type": "midpoint", "of": ["O", "A"], "label": {"dir": "NW", "dist": 0.8}},
+    {"id": "Q", "type": "midpoint", "of": ["A", "B"], "label": {"dir": "S", "dist": 1.2}},
+    {"type": "fill", "path": ["O", "P", "Q"], "shade": "dark"},
+    {"type": "segment", "from": "O", "to": "D", "line": "main_dashed"},
+    {"type": "polyline", "points": ["A", "D", "C"], "line": "main_dashed"},
+    {"type": "polyline", "points": ["P", "Q", "O"], "line": "thin"},
+    {"type": "polyline", "points": ["O", "A", "B", "C", "O", "B"]}
+  ],
+  "size": {"variant": "large"},
+  "snap_skip": ["B", "D", "Q"],
+  "label_nudge": {"A": [-0.762, 2.455], "B": [-0.11, 0.04], "C": [-0.085, -1.101], "D": [0.63, -0.33], "O": [0.169, 0.339], "P": [1.101, 1.693], "Q": [-0.13, -0.37]}
+}

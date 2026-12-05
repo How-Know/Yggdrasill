@@ -1,0 +1,23 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2026-07-probstats-25-1",
+  "kind": "illustration",
+  "tags": ["pouch", "number-card"],
+  "library": ["csat-illust"],
+  "params": {"px": 4.1074, "py": 2.5522, "sx": 1.1828, "sy": 1.2769},
+  "fit": ["px", "py", "sx", "sy"],
+  "canvas": {"width": 59.88, "height": 61.52, "origin": [0, 61.52], "unit": 1},
+  "objects": [
+    {"id": "pouch", "type": "use", "part": "edu07a_pouch_rope_fine", "at": ["px", "py"], "stretch": ["sx", "sy"]},
+    {"id": "card1", "type": "use", "part": "edu07a_card_slim_frame", "at": [18.932, 29.061], "with": {"n": 1}},
+    {"id": "card2", "type": "use", "part": "edu07a_card_slim_frame", "at": [30.19, 29.149], "with": {"n": 2}},
+    {"id": "card3", "type": "use", "part": "edu07a_card_slim_frame", "at": [41.37, 29.146], "with": {"n": 3}},
+    {"id": "card4", "type": "use", "part": "edu07a_card_slim_frame", "at": [14.241, 15.986], "with": {"n": 4}},
+    {"id": "card5", "type": "use", "part": "edu07a_card_slim_frame", "at": [24.856, 16.073], "with": {"n": 5}},
+    {"id": "card6", "type": "use", "part": "edu07a_card_slim_frame", "at": [35.358, 16.156], "with": {"n": 6}},
+    {"id": "card7", "type": "use", "part": "edu07a_card_slim_frame", "at": [46.026, 16.06], "with": {"n": 7}}
+  ],
+  "size": {"variant": "small"},
+  "label_nudge": {"card1/number": [0.169, 0.085], "card2/number": [0.084, 0.085], "card3/number": [0.0, -0.085], "card4/number": [0.085, 0.0], "card5/number": [0.0, 0.085], "card7/number": [0.17, 0.0]}
+}

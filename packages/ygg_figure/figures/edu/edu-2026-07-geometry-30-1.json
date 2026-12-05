@@ -1,0 +1,32 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2026-07-geometry-30-1",
+  "kind": "solid",
+  "tags": ["sphere", "pyramid"],
+  "params": {"ox": 35.9224, "oy": 38.0795, "s": 3.1287, "phi": 22.9888, "th": -21.1445, "rho": 0.8018},
+  "fit": ["ox", "oy", "s", "phi", "th", "rho"],
+  "canvas": {"width": 71.77, "height": 74.1, "origin": ["ox", "oy"], "unit": 1},
+  "projection": {"x": ["s*cos(rad(rho))", "s*sin(rad(rho))"], "y": ["-s*sin(rad(phi))*sin(rad(rho))", "s*sin(rad(phi))*cos(rad(rho))"], "z": ["-s*cos(rad(phi))*sin(rad(rho))", "s*cos(rad(phi))*cos(rad(rho))"]},
+  "objects": [
+    {"id": "O", "type": "point", "at": [0, 0, 0]},
+    {"id": "S", "type": "circle", "center": "O", "radius": "5*sqrt(5)*s", "line": "thin"},
+    {"id": "eqf", "type": "parametric", "var": "t", "t": ["pi", "2*pi"], "x": "5*sqrt(5)*cos(t)", "y": "5*sqrt(5)*sin(t)", "z": "0", "line": "thin"},
+    {"id": "eqb", "type": "parametric", "var": "t", "t": [0, "pi"], "x": "5*sqrt(5)*cos(t)", "y": "5*sqrt(5)*sin(t)", "z": "0", "line": "dashed"},
+    {"id": "A", "type": "point", "at": ["-5*sqrt(5)*cos(rad(th))", "-5*sqrt(5)*sin(rad(th))", 0], "label": {"dir": "S", "dist": 2.4}},
+    {"id": "B", "type": "point", "at": ["5*sqrt(5)*cos(rad(th))", "5*sqrt(5)*sin(rad(th))", 0], "label": {"dir": "S", "dist": 2.2}},
+    {"id": "C", "type": "point", "at": ["3*sqrt(5)*cos(rad(th))-4*sqrt(5)*sin(rad(th))", "3*sqrt(5)*sin(rad(th))+4*sqrt(5)*cos(rad(th))", 0], "label": {"dir": "NE", "dist": 1.0}},
+    {"id": "D", "type": "point", "at": ["-3*sqrt(5)*cos(rad(th))-4*sqrt(5)*sin(rad(th))", "-3*sqrt(5)*sin(rad(th))+4*sqrt(5)*cos(rad(th))", 0], "label": {"dir": "NW", "dist": 1.0}},
+    {"id": "H", "type": "midpoint", "of": ["B", "D"]},
+    {"id": "P", "type": "point", "at": ["H.x", "H.y", 10], "label": {"dir": "N", "dist": 1.4}},
+    {"type": "polygon", "points": ["A", "B", "C", "D"]},
+    {"type": "segment", "from": "P", "to": "A"},
+    {"type": "segment", "from": "P", "to": "B"},
+    {"type": "segment", "from": "P", "to": "C"},
+    {"type": "segment", "from": "P", "to": "D"},
+    {"id": "lS", "type": "label", "at": [-25.1, 27.9], "text": "S", "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"A": [0.419, 0.3], "B": [-0.72, 0.0], "C": [-0.24, -0.719], "D": [0.6, 0.12], "P": [0.899, 0.18]},
+  "snap_skip": ["B", "D"]
+}

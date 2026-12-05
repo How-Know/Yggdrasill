@@ -1,0 +1,19 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2023-07-geometry-29-1",
+  "kind": "plane",
+  "tags": ["circle-and-chords"],
+  "params": {"ox": 30.4535, "oy": 26.6749, "u": 8.6819},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 60.79, "height": 53.42, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "A", "type": "point", "at": [-3, 0], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "B", "type": "point", "at": [3, 0], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "M", "type": "midpoint", "of": ["A", "B"]},
+    {"id": "k", "type": "circle", "center": "M", "through": "A"},
+    {"type": "segment", "from": "A", "to": "B"}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"A": [0.0, 0.085], "B": [0.339, -0.085]}
+}

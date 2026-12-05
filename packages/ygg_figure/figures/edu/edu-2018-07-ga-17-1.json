@@ -1,0 +1,21 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2018-07-ga-17-1",
+  "kind": "solid",
+  "tags": ["tetrahedron"],
+  "params": {"ox": 50.2771, "oy": 5.188, "exx": -7.3351, "exy": -7.1312, "eyx": -4.9336, "eyy": 3.6509, "ezx": 5.2186, "ezy": -6.5783},
+  "fit": ["ox", "oy", "exx", "exy", "eyx", "eyy", "ezx", "ezy"],
+  "canvas": {"width": 70.53, "height": 51.31, "origin": ["ox", "oy"], "unit": 1},
+  "projection": {"x": ["exx", "exy"], "y": ["eyx", "eyy"], "z": ["ezx", "ezy"]},
+  "objects": [
+    {"id": "O", "type": "point", "at": [0, 0, 0], "label": {"dir": "N", "dist": 1.2}},
+    {"id": "A", "type": "point", "at": ["3*sqrt(2)", 3, 0], "label": {"dir": "W", "dist": 1.2}},
+    {"id": "B", "type": "point", "at": ["3*sqrt(2)", -3, 0], "label": {"dir": "S", "dist": 1.4}},
+    {"id": "C", "type": "point", "at": [0, 0, 3], "label": {"dir": "E", "dist": 1.2}},
+    {"type": "segment", "from": "A", "to": "C", "line": "dashed"},
+    {"type": "polyline", "points": ["O", "A", "B", "C", "O", "B"]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"O": [0.085, 0.508], "A": [0.254, -0.339], "B": [-0.339, -0.254], "C": [0.339, 0.085]}
+}

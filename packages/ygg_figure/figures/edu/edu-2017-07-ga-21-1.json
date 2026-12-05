@@ -1,0 +1,29 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2017-07-ga-21-1",
+  "kind": "plane",
+  "tags": ["theta-limit", "circle-and-chords", "triangle-inner-lines"],
+  "params": {"ox": 3.7445, "oy": 42.3704, "u": 39.6935, "th": 0.3857},
+  "fit": ["ox", "oy", "u", "th"],
+  "canvas": {"width": 86.87, "height": 62.15, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "A", "type": "point", "at": [0, 0], "label": {"dir": "SW", "dist": 0.8}},
+    {"id": "B", "type": "point", "at": [2, 0], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "ra", "type": "line", "through": ["A", ["cos(th)", "sin(th)"]], "draw": false},
+    {"id": "rb", "type": "line", "through": ["B", ["2-cos(2*th)", "sin(2*th)"]], "draw": false},
+    {"id": "C", "type": "intersect", "of": ["ra", "rb"], "label": {"dir": "NE", "dist": 0.8}},
+    {"id": "k", "type": "circle", "diameter": ["A", "C"]},
+    {"id": "ab", "type": "line", "through": ["A", "B"], "draw": false},
+    {"id": "P", "type": "intersect", "of": ["k", "ab"], "near": "B", "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "pl", "type": "parallel", "through": "P", "to": ["B", "C"], "draw": false},
+    {"id": "Q", "type": "intersect", "of": ["pl", "ra"], "label": {"dir": "NW", "dist": 0.8}},
+    {"type": "polygon", "points": ["A", "B", "C"]},
+    {"type": "segment", "from": "P", "to": "Q"},
+    {"id": "at", "type": "angle", "at": "A", "from": "B", "to": "C", "radius": 6.5, "label": {"text": "\\theta", "dist": 12.0}},
+    {"id": "bt", "type": "angle", "at": "B", "from": "C", "to": "A", "radius": 4.6, "label": {"text": "2\\theta", "dist": 8.6}},
+    {"id": "len", "type": "dimension", "from": "B", "to": "A", "bulge": 7.8, "label": "2"}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"A": [0.169, 0.847], "B": [0.254, 0.085], "C": [0.169, 0.423], "P": [0.0, -0.847], "Q": [0.254, 0.762], "at": [0.339, 0.339], "bt": [-0.339, -0.677], "len": [0.677, 0.0]}
+}

@@ -1,0 +1,26 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2020-07-na-15-1",
+  "kind": "plane",
+  "tags": ["two-polygons"],
+  "params": {"ox": 31.7525, "oy": 34.9539, "u": 9.2726},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 86.44, "height": 59.73, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "C", "type": "point", "at": [0, 0], "label": {"dir": "S", "dist": 1.6}},
+    {"id": "B", "type": "point", "at": [-3, 0], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "A", "type": "point", "at": [-3, 3], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "D", "type": "point", "at": [0, 3], "label": {"dir": "N", "dist": 1.2}},
+    {"id": "G", "type": "polar", "center": "C", "radius": 4, "angle": "90-deg(asin(sqrt(11)/6))", "label": {"dir": "N", "dist": 1.0}},
+    {"id": "E", "type": "polar", "center": "C", "radius": 4, "angle": "-deg(asin(sqrt(11)/6))", "label": {"dir": "S", "dist": 1.2}},
+    {"id": "F", "type": "translate", "of": "G", "by": ["C", "E"], "label": {"dir": "E", "dist": 1.0}},
+    {"type": "polygon", "points": ["A", "B", "C", "D"]},
+    {"type": "polygon", "points": ["C", "E", "F", "G"]},
+    {"type": "segment", "from": "D", "to": "G"},
+    {"type": "segment", "from": "B", "to": "E"},
+    {"id": "th", "type": "angle", "at": "C", "from": "G", "to": "D", "radius": 4.4, "line": "thin", "label": {"text": "\\theta", "dist": 6.6}}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"C": [-0.762, 0.169], "B": [0.593, 0.0], "A": [0.423, 1.185], "D": [0.169, -0.169], "G": [0.762, -0.423], "E": [0.254, 0.169], "F": [-0.677, -0.169], "th": [0.085, 0.339]}
+}

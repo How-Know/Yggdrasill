@@ -1,0 +1,20 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2026-07-geometry-28-1",
+  "kind": "plane",
+  "tags": ["plain-polygon"],
+  "params": {"ox": 3.8518, "oy": 56.8556, "u": 8.7742},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 78.3, "height": 60.69, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "B", "type": "point", "at": [0, 0], "label": {"dir": "SW", "dist": 0.8}},
+    {"id": "C", "type": "point", "at": [8, 0], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "A", "type": "point", "at": [0, 6], "label": {"dir": "NW", "dist": 0.8}},
+    {"id": "D", "type": "point", "at": [8, 6], "label": {"dir": "NE", "dist": 0.8}},
+    {"type": "polygon", "points": ["A", "B", "C", "D"]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"B": [-0.06, 0.359], "C": [0.24, 0.479], "A": [-0.06, 0.24], "D": [0.479, 0.0]},
+  "snap_skip": ["A"]
+}

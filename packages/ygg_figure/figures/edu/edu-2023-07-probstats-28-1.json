@@ -1,0 +1,19 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2023-07-probstats-28-1",
+  "kind": "illustration",
+  "tags": ["pouch", "ball"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 43.52, "height": 45.51, "origin": [0, 45.51], "unit": 1},
+  "objects": [
+    {"id": "pouch", "type": "use", "part": "edu07a_pouch_rope"},
+    {"id": "ball1", "type": "use", "part": "ball_plain", "at": [15.409, 21.253], "scale": 1.046, "with": {"n": 1, "pt": 12.5}},
+    {"id": "ball2", "type": "use", "part": "ball_plain", "at": [28.998, 19.898], "scale": 1.046, "with": {"n": 2, "pt": 12.5}},
+    {"id": "ball3", "type": "use", "part": "ball_plain", "at": [8.89, 10.67], "scale": 1.046, "with": {"n": 3, "pt": 12.5}},
+    {"id": "ball4", "type": "use", "part": "ball_plain", "at": [21.399, 11.093], "scale": 1.046, "with": {"n": 4, "pt": 12.5}},
+    {"id": "ball5", "type": "use", "part": "ball_plain", "at": [33.147, 10.331], "scale": 1.046, "with": {"n": 5, "pt": 12.5}}
+  ],
+  "size": {"variant": "small"},
+  "label_nudge": {"ball1/number": [0.254, -0.254], "ball2/number": [0.339, -0.254], "ball3/number": [0.254, -0.339], "ball4/number": [0.085, -0.339], "ball5/number": [0.254, -0.423]}
+}
