@@ -59,6 +59,8 @@
 - `tangent-line` 곡선과 접선 (3)
 - `sequence-on-curve` 곡선 위 점의 나열(수열) (2)
 - `triangle-on-graph` 그래프 위의 점이 만드는 삼각형 (2)
+- `quadrilateral-on-graph` 그래프 위의 점이 만드는 사각형 (7월 교육청)
+- `two-curves` 두 곡선의 교점 (7월 교육청)
 - `circle-on-curve` 곡선 위의 점을 중심으로 하는 원 (1)
 
 **이차곡선**
@@ -83,6 +85,9 @@
 - `circle-in-triangle` 삼각형 안의 원(내접원) (1)
 - `series-branch` 단계마다 개수가 늘어나는 급수 반복 도형 (1)
 - `triangle-inner-lines` 삼각형과 안쪽 선분(수선·내분점) (1)
+- `quadrilateral-inner-lines` 사각형과 안쪽 선분(대각선·수선), `two-polygons` 두 다각형(꼭짓점·변을 공유),
+  `polygon-and-circle` 다각형과 한 변을 지름으로 하는 원 (7월 교육청)
+- `n-division-limit` n등분으로 정해지는 도형(극한) (7월 교육청)
 
 **입체 그래프**
 - `cross-section-volume` 밑면 곡선 위에 세운 단면 입체 (7)
@@ -96,6 +101,7 @@
 - `pyramid` 각뿔 (10월 교육청)
 - `sphere` 구 (5)
 - `sphere-and-plane` 구와 평면(단면 원) (2)
+- `sphere-and-line` 구와 직선 (7월 교육청)
 - `line-and-plane` 직선과 평면 (2)
 - `circle-on-plane` 평면 위의 원(비스듬히 본 원) (2)
 - `prism` 각기둥, `cube` 정육면체·직육면체, `cylinder` 원기둥 (각 1)
@@ -109,6 +115,7 @@
 
 - `folding-chair` 등받이 번호가 보이는 접이식 의자. `round-table`과 함께 원형으로 놓인 좌석을 찾을 수 있다(6월 평가원).
 - `menu-board` 메뉴판, `vase` 꽃병, `picture-map` 그림 지도(길·구역), `island-bridge` 다리로 이어진 섬 (10월 교육청)
+- `backpack` 가방, `swimming-pool` 수영장 레인, `basket` 바구니 (7월 교육청)
 
 ## 곡선 종류 태그 (`tags`, 묶음 `curve`)
 

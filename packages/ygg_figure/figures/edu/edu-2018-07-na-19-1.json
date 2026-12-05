@@ -1,0 +1,73 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2018-07-na-19-1",
+  "kind": "plane",
+  "tags": ["series-repeat", "semicircle", "triangle-inner-lines"],
+  "params": {"ox": 26.225, "oy": 42.79, "u": 11.4, "gx": 56.17, "dx": 1.385, "gy": 65.355, "s2": 1.0025, "s3": 1.0018},
+  "fit": [],
+  "canvas": {"width": 108.5, "height": 126.36, "origin": ["ox", "oy"], "unit": "u"},
+  "parts": {
+    "stage": [
+      {"id": "a", "type": "point", "at": [0, "2*sqrt(3)"]},
+      {"id": "b", "type": "point", "at": [-2, 0]},
+      {"id": "c", "type": "point", "at": [2, 0]},
+      {"id": "a2", "type": "midpoint", "of": ["b", "c"]},
+      {"id": "b2", "type": "midpoint", "of": ["c", "a"]},
+      {"id": "c2", "type": "midpoint", "of": ["a", "b"]},
+      {"id": "kc", "type": "circle", "diameter": ["c", "c2"], "draw": false},
+      {"id": "kb", "type": "circle", "diameter": ["b", "b2"], "draw": false},
+      {"id": "p", "type": "intersect", "of": ["kc", ["b2", "a2"]], "near": [-0.4, -0.6]},
+      {"id": "q", "type": "intersect", "of": ["kb", ["c2", "a2"]], "near": [0.4, -0.6]},
+      {"type": "fill", "path": ["c2", "a2", "p", {"arc": "kc", "to": "c2", "dir": "cw"}]},
+      {"type": "fill", "path": ["b2", "a2", "q", {"arc": "kb", "to": "b2", "dir": "ccw"}]},
+      {"type": "arc", "diameter": ["c", "c2"], "from": "c", "to": "c2", "dir": "cw", "line": "thin"},
+      {"type": "arc", "diameter": ["b", "b2"], "from": "b", "to": "b2", "dir": "ccw", "line": "thin"},
+      {"type": "polygon", "points": ["a", "b", "c"], "line": "thin"},
+      {"type": "segment", "from": "b", "to": "b2", "line": "thin"},
+      {"type": "segment", "from": "c", "to": "c2", "line": "thin"},
+      {"type": "segment", "from": "b2", "to": "p", "line": "thin"},
+      {"type": "segment", "from": "c2", "to": "q", "line": "thin"}
+    ],
+    "panel": [
+      {"id": "s", "type": "use", "part": "stage", "count": "#{n}", "step": {"scale": 0.5, "rotate": 180, "about": [0, "2*sqrt(3)/3"]}},
+      {"type": "polygon", "points": [[0, "2*sqrt(3)"], [-2, 0], [2, 0]]}
+    ],
+    "names": [
+      {"id": "A1", "type": "label", "at": [0, "2*sqrt(3)"], "text": "\\mathrm{A}_1", "dir": "N", "dist": 1.0},
+      {"id": "B1", "type": "label", "at": [-2, 0], "text": "\\mathrm{B}_1", "dir": "SW", "dist": 0.8},
+      {"id": "C1", "type": "label", "at": [2, 0], "text": "\\mathrm{C}_1", "dir": "SE", "dist": 0.8},
+      {"id": "A2", "type": "label", "at": [0, 0], "text": "\\mathrm{A}_2", "dir": "S", "dist": 2.4},
+      {"id": "B2", "type": "label", "at": [1, "sqrt(3)"], "text": "\\mathrm{B}_2", "dir": "E", "dist": 0.8},
+      {"id": "C2", "type": "label", "at": [-1, "sqrt(3)"], "text": "\\mathrm{C}_2", "dir": "W", "dist": 0.8},
+      {"id": "P1", "type": "label", "at": ["-(sqrt(3)-1)/2", "-(3-sqrt(3))/2"], "text": "\\mathrm{P}_1", "dir": "SW", "dist": 0.6},
+      {"id": "Q1", "type": "label", "at": ["(sqrt(3)-1)/2", "-(3-sqrt(3))/2"], "text": "\\mathrm{Q}_1", "dir": "SE", "dist": 0.6}
+    ],
+    "more": [
+      {"id": "Q2", "type": "label", "at": [-0.259, 2.445], "text": "\\mathrm{Q}_2", "offset": [0, 0]},
+      {"id": "P2", "type": "label", "at": [0.307, 2.445], "text": "\\mathrm{P}_2", "offset": [0, 0]},
+      {"id": "A3", "type": "label", "at": [-0.334, 1.523], "text": "\\mathrm{A}_3", "offset": [0, 0]},
+      {"id": "B3", "type": "label", "at": [-0.5, "sqrt(3)/2"], "text": "\\mathrm{B}_3", "dir": "W", "dist": 0.6},
+      {"id": "C3", "type": "label", "at": [0.5, "sqrt(3)/2"], "text": "\\mathrm{C}_3", "dir": "E", "dist": 2.2},
+      {"type": "arc", "through3": [[-0.3117, 2.3134], [-0.3161, 2.1905], [-0.1975, 2.072]], "from": [-0.3117, 2.3134], "to": [-0.1975, 2.072], "dir": "short", "line": "thin", "arrow": "end", "arrow_size": 0.6},
+      {"type": "arc", "through3": [[0.3117, 2.3134], [0.3161, 2.1905], [0.1975, 2.072]], "from": [0.3117, 2.3134], "to": [0.1975, 2.072], "dir": "short", "line": "thin", "arrow": "end", "arrow_size": 0.6},
+      {"type": "arc", "through3": [[-0.1932, 1.6242], [-0.1273, 1.6857], [-0.0351, 1.7164]], "from": [-0.1932, 1.6242], "to": [-0.0351, 1.7164], "dir": "short", "line": "thin", "arrow": "end", "arrow_size": 0.6}
+    ]
+  },
+  "objects": [
+    {"id": "p1", "type": "use", "part": "panel", "with": {"n": 1}},
+    {"id": "n1", "type": "use", "part": "names"},
+    {"id": "p2", "type": "use", "part": "panel", "at": ["gx/u", 0], "scale": "s2", "with": {"n": 2}},
+    {"id": "n2", "type": "use", "part": "names", "at": ["gx/u", 0], "scale": "s2"},
+    {"id": "m2", "type": "use", "part": "more", "at": ["gx/u", 0], "scale": "s2"},
+    {"id": "p3", "type": "use", "part": "panel", "at": ["dx/u", "-gy/u"], "scale": "s3", "with": {"n": 3}},
+    {"id": "R1", "type": "label", "at": [0.1, -1.43], "text": "R_1", "offset": [0, 0]},
+    {"id": "R2", "type": "label", "at": ["gx/u+0.03", -1.43], "text": "R_2", "offset": [0, 0]},
+    {"id": "R3", "type": "label", "at": [0.1, "-gy/u-1.29"], "text": "R_3", "offset": [0, 0]},
+    {"id": "dots1", "type": "label", "at": [3.84, -4.5], "text": "\\cdots", "offset": [0, 0]},
+    {"id": "dots2", "type": "label", "at": [3.84, -7.15], "text": "\\cdots", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"n1/A1": [0.847, -1.524], "n1/B1": [1.101, 0.931], "n1/C1": [0.424, 1.016], "n1/A2": [0.338, 0.339], "n1/B2": [-0.254, 0.339], "n1/C2": [0.169, 0.424], "n1/P1": [-0.688, 1.966], "n1/Q1": [2.423, 2.77], "n2/A1": [0.678, -1.608], "n2/B1": [1.1, 1.016], "n2/C1": [-1.06, -0.6], "n2/A2": [0.169, 0.339], "n2/B2": [-0.508, 0.17], "n2/C2": [0.338, 0.593], "n2/P1": [-0.773, 2.051], "n2/Q1": [2.423, 2.77], "m2/Q2": [0.085, 0.0], "m2/P2": [0.084, -0.084], "m2/A3": [-0.285, 0.545], "m2/B3": [-0.169, 0.932], "m2/C3": [-1.27, 0.339], "R1": [0.0, 0.423], "R2": [0.085, 0.338], "R3": [0.0, -0.932], "dots1": [0.0, -0.254], "dots2": [0.0, -0.254]},
+  "snap_skip": ["n2/C1", "n1/P1", "n1/Q1", "n2/P1", "n2/Q1", "m2/A3"]
+}

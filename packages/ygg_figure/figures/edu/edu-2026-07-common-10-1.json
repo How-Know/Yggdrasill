@@ -1,0 +1,32 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2026-07-common-10-1",
+  "kind": "graph",
+  "tags": ["trig-curve", "curve-and-line", "quadrilateral-on-graph"],
+  "params": {"ox": 7.668, "oy": 31.3952, "u": 21.9298, "a": 1.5},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 94.35, "height": 60.63, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "A", "type": "point", "at": ["a/3", 0.5], "label": {"dir": "NE", "dist": 1.0}},
+    {"id": "B", "type": "point", "at": ["5*a/3", 0.5], "label": {"dir": "NW", "dist": 1.0}},
+    {"id": "C", "type": "point", "at": ["2*a/3", -0.5], "label": {"dir": "SW", "dist": 1.0}},
+    {"id": "D", "type": "point", "at": ["4*a/3", -0.5], "label": {"dir": "SE", "dist": 1.0}},
+    {"type": "fill", "path": ["A", "C", "D", "B"], "shade": "light"},
+    {"id": "ax", "type": "axes", "x": ["-6.9/u", "72.8/u"], "y": ["-28.3/u", "30.1/u"], "labels": {"origin": {"offset": [-2.9, -3.5]}}},
+    {"id": "hp", "type": "segment", "from": ["-6.9/u", 0.5], "to": ["70.1/u", 0.5], "line": "thin"},
+    {"id": "hm", "type": "segment", "from": ["-6.9/u", -0.5], "to": ["70.1/u", -0.5], "line": "thin"},
+    {"type": "polyline", "points": [[0, 1], ["2*a", 1], ["2*a", 0]], "line": "dashed"},
+    {"type": "segment", "from": [0, -1], "to": ["a", -1], "line": "dashed"},
+    {"id": "f", "type": "function", "expr": "cos(pi*x/a)", "domain": [0, "2*a"]},
+    {"type": "polygon", "points": ["A", "C", "D", "B"], "width": 0.45},
+    {"id": "y1", "type": "label", "at": [0, 1], "text": "1", "dir": "W", "dist": 1.6},
+    {"id": "ym1", "type": "label", "at": [0, -1], "text": "-1", "dir": "W", "dist": 1.6},
+    {"id": "t2a", "type": "label", "at": ["2*a", 0], "text": "2a", "dir": "S", "dist": 1.6},
+    {"id": "lf", "type": "label", "at": ["2*a", 1], "text": "y=f(x)", "dir": "N", "dist": 2.0},
+    {"id": "lp", "type": "label", "at": ["70.1/u", 0.5], "text": "y=\\dfrac{1}{2}", "dir": "E", "dist": 1.2},
+    {"id": "lm", "type": "label", "at": ["70.1/u", -0.5], "text": "y=-\\dfrac{1}{2}", "dir": "E", "dist": 1.2}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"A": [0.3, 0.599], "B": [0.539, 0.659], "C": [0.539, -0.839], "D": [-0.24, -1.018], "ax:x": [0.12, -0.719], "ax:y": [-0.539, 0.06], "ax:origin": [0.18, 0.12], "y1": [0.24, -0.359], "ym1": [0.0, -0.12], "t2a": [-0.599, -0.12], "lp": [0.959, 0.599]}
+}

@@ -1,0 +1,24 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2024-07-common-19-1",
+  "kind": "graph",
+  "tags": ["trig-curve"],
+  "params": {"ox": 7.0564, "oy": 41.3153, "u": 22.6092},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 84.71, "height": 81.24, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-6.4/u", "76.3/u"], "y": ["-39.3/u", "40.6/u"], "labels": {"origin": {"offset": [-2.2, -2.8]}}},
+    {"type": "segment", "from": [0, "sqrt(2)"], "to": [2.54, "sqrt(2)"], "line": "dashed"},
+    {"type": "polyline", "points": [[0, "-sqrt(2)"], [3, "-sqrt(2)"], [3, 0]], "line": "dashed"},
+    {"id": "f", "type": "function", "expr": "sqrt(2)*sin(pi*x)", "domain": [0, 3]},
+    {"id": "g", "type": "function", "expr": "sqrt(2)*cos(pi*x)", "domain": [0, 3]},
+    {"id": "la", "type": "label", "at": [0, "sqrt(2)"], "text": "a", "dir": "W", "dist": 1.2},
+    {"id": "lma", "type": "label", "at": [0, "-sqrt(2)"], "text": "-a", "dir": "W", "dist": 1.2},
+    {"id": "t3", "type": "label", "at": [3, 0], "text": "3", "dir": "SW", "dist": 1.0},
+    {"id": "lf", "type": "label", "at": [3.1, 1.26], "text": "y=f(x)", "offset": [0, 0]},
+    {"id": "lg", "type": "label", "at": [2.42, -1.165], "text": "y=g(x)", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [0.0, -0.508], "ax:y": [0.0, -0.424], "ax:origin": [0.339, -0.085], "la": [0.423, -0.085], "lma": [0.508, 0.085], "t3": [-0.339, -1.27], "lf": [0.0, -0.169], "lg": [0.339, -0.085]}
+}

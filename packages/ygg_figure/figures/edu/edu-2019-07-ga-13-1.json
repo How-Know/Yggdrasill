@@ -1,0 +1,21 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2019-07-ga-13-1",
+  "kind": "illustration",
+  "tags": ["pouch", "ball"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 41.29, "height": 43.24, "origin": [0, 43.24], "unit": 1},
+  "parts": {
+    "ball": {"note": "숫자가 적힌 흰 공(짙은 회색 가는 테두리, 왼쪽 위가 밝고 오른쪽 아래로 갈수록 어두움). 가운데가 (0,0), 바깥 지름 8.19mm. 쓸 때 with: {n: 숫자}.", "defaults": {"pt": 17.2, "dx": 0, "dy": 0}, "objects": [{"id": "edge", "type": "circle", "center": [0, 0], "radius": 4.097, "line": "none", "fill": 0.4}, {"id": "rim", "type": "circle", "center": [0, 0], "radius": 3.967, "draw": false}, {"id": "shade", "type": "shade", "of": "rim", "center": [-6, 10.392], "steps": 48, "stops": [[8.25, 0.988], [8.75, 1], [11, 1], [11.5, 0.984], [12, 0.965], [12.5, 0.941], [13, 0.918], [13.5, 0.886], [14, 0.855], [14.5, 0.827], [15, 0.8], [15.5, 0.773], [15.75, 0.769], [16, 0.765]]}, {"id": "number", "type": "label", "at": [0, 0], "text": "#{n}", "size": "pt", "offset": ["dx", "dy"], "attach": true}]}
+  },
+  "objects": [
+    {"id": "pouch", "type": "use", "part": "edu07b_pouch_2019_tassel_cord"},
+    {"id": "ball1", "type": "use", "part": "ball", "at": [15.158, 20.022], "with": {"n": 1}},
+    {"id": "ball2", "type": "use", "part": "ball", "at": [25.172, 24.499], "with": {"n": 2}},
+    {"id": "ball3", "type": "use", "part": "ball", "at": [19.686, 9.777], "with": {"n": 3}},
+    {"id": "ball4", "type": "use", "part": "ball", "at": [29.975, 13.067], "with": {"n": 4}}
+  ],
+  "size": {"variant": "small"},
+  "label_nudge": {"ball1/number": [0.24, 0.12], "ball2/number": [-0.06, 0.06], "ball3/number": [0.12, -0.06], "ball4/number": [-0.24, 0.18]}
+}

@@ -1,0 +1,21 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2016-07-ga-10-1",
+  "kind": "graph",
+  "tags": ["conic-with-foci", "conic-focus-triangle", "ellipse"],
+  "params": {"ox": 41.7643, "oy": 28.1943, "u": 5.8777},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 83.44, "height": 52.54, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-41.1/u", "41.0/u"], "y": ["-23.8/u", "27.2/u"], "labels": {"origin": {"offset": [-2.2, -2.8]}, "x": {"offset": [-1.0, -3.2]}, "y": {"offset": [-2.4, -1.2]}}},
+    {"id": "e", "type": "ellipse", "center": [0, 0], "a": 5, "b": 3},
+    {"id": "F", "type": "point", "at": ["sqrt(25-9)", 0], "label": {"dir": "S", "dist": 3.0}},
+    {"id": "Fp", "type": "point", "at": ["-sqrt(25-9)", 0], "label": {"text": "\\mathrm{F}'", "dir": "S", "dist": 3.0}},
+    {"id": "P", "type": "point", "at": ["5*sqrt(7)/4", "9/4"], "label": {"dir": "NE", "dist": 2.0}},
+    {"type": "polygon", "points": ["Fp", "F", "P"]},
+    {"type": "right_angle", "at": "P", "from": "Fp", "to": "F", "size": 2.5}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [-0.169, 0.0], "ax:y": [0.169, -0.085], "ax:origin": [0.169, 0.085], "F": [-0.593, 1.778], "Fp": [0.508, 1.947], "P": [-1.27, 0.339]}
+}

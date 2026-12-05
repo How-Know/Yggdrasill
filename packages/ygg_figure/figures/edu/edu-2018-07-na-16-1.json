@@ -1,0 +1,23 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2018-07-na-16-1",
+  "kind": "graph",
+  "tags": ["polyline-graph"],
+  "params": {"ox": 7.7098, "oy": 55.2526, "u": 18.3553},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 63.03, "height": 62.86, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-7.2/u", "54.7/u"], "y": ["-7.1/u", "54.6/u"], "labels": {"origin": {"offset": [-2.0, -2.5]}}},
+    {"type": "polyline", "points": [[0, 2], [1, 2], [1, 0]], "line": "dashed"},
+    {"type": "polyline", "points": [[0, 1], [2, 1], [2, 0]], "line": "dashed"},
+    {"id": "f", "type": "polyline", "points": [[0, 0], [1, 2], [2, 1]]},
+    {"id": "x1", "type": "label", "at": [1, 0], "text": "1", "dir": "S", "dist": 1.6},
+    {"id": "x2", "type": "label", "at": [2, 0], "text": "2", "dir": "S", "dist": 1.6},
+    {"id": "y1", "type": "label", "at": [0, 1], "text": "1", "dir": "W", "dist": 1.4},
+    {"id": "y2", "type": "label", "at": [0, 2], "text": "2", "dir": "W", "dist": 1.4},
+    {"id": "lf", "type": "label", "at": [1.887, 1.632], "text": "y=f(x)", "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"ax:x": [-0.169, -0.508], "ax:y": [0.0, -0.339], "ax:origin": [0.169, 0.169], "x1": [-0.085, 0.423], "x2": [0.0, 0.423], "y1": [0.254, -0.254], "y2": [0.254, -0.339], "lf": [0.0, 0.085]}
+}

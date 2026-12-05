@@ -1,0 +1,29 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2023-07-geometry-28-1",
+  "kind": "graph",
+  "tags": ["hyperbola", "conic-with-circle", "conic-with-foci"],
+  "params": {"ox": 37.3268, "oy": 64.1669, "u": 3.3653},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 75.14, "height": 87.46, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-36.7/u", "36.87/u"], "y": ["-16.2/u", "63.6/u"], "labels": {"origin": {"offset": [-2.2, -3.2]}}},
+    {"id": "F", "type": "point", "at": ["3*sqrt(5)", 0], "label": {"dir": "S", "dist": 2.0}},
+    {"id": "F'", "type": "point", "at": ["-3*sqrt(5)", 0], "label": {"dir": "S", "dist": 2.0}},
+    {"id": "A", "type": "point", "at": [0, 6], "label": {"dir": "NE", "dist": 1.2}},
+    {"id": "k", "type": "circle", "center": "A", "through": "F"},
+    {"id": "hr", "type": "parametric", "var": "s", "t": [-4.62, 18.12], "x": "sqrt(5)*sqrt(1+s^2/40)", "y": "s"},
+    {"id": "hl", "type": "parametric", "var": "s", "t": [-4.62, 18.12], "x": "-sqrt(5)*sqrt(1+s^2/40)", "y": "s"},
+    {"id": "P", "type": "intersect", "of": ["k", "hr"], "near": [5.2, 13.3], "label": {"dir": "NW", "dist": 1.2}},
+    {"id": "Q", "type": "intersect", "of": [["P", "F'"], ["A", "F"]], "label": {"dir": "NW", "dist": 1.6}},
+    {"id": "l1", "type": "segment", "from": "F'", "to": "P", "extend": [18.59, 21.63]},
+    {"id": "l2", "type": "segment", "from": "F", "to": "Q", "extend": [16.67, 43.56]},
+    {"type": "segment", "from": "P", "to": "F"},
+    {"type": "right_angle", "at": "Q", "from": "F'", "to": "F", "size": 1.6},
+    {"id": "eq", "type": "label", "at": [6.27, -5.565], "text": "\\dfrac{x^2}{a^2}-\\dfrac{y^2}{b^2}=1", "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"ax:x": [0.339, -1.101], "ax:y": [0.0, -0.339], "ax:origin": [0.085, 0.0], "F": [0.169, -0.931], "F'": [0.254, -1.27], "A": [0.508, -0.169], "P": [1.439, 1.863], "Q": [2.117, 1.27], "eq": [1.008, 1.355]},
+  "snap_skip": ["eq"]
+}

@@ -1,0 +1,25 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2020-07-na-13-1",
+  "kind": "graph",
+  "tags": ["root-curve", "curve-and-line", "points-on-curve"],
+  "params": {"ox": 6.4914, "oy": 43.4545, "u": 6.6727, "t": 9.5286},
+  "fit": ["ox", "oy", "u", "t"],
+  "canvas": {"width": 93.01, "height": 50.88, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-5.9/u", "72.5/u"], "y": ["-6.9/u", "37.3/u"], "labels": {"origin": {"offset": [2.2, -2.8]}}},
+    {"id": "g", "type": "function", "expr": "sqrt(x)", "domain": [0, 10.49], "samples": 800},
+    {"id": "l", "type": "segment", "from": [-0.557, "-0.557/2"], "to": [10.49, "10.49/2"]},
+    {"id": "O", "type": "point", "at": [0, 0]},
+    {"id": "P", "type": "point", "at": ["t", "sqrt(t)"], "label": {"dir": "SE", "dist": 1.2}},
+    {"id": "H", "type": "foot", "from": "P", "to": "l", "label": {"dir": "NW", "dist": 1.2}},
+    {"type": "segment", "from": "O", "to": "P", "line": "thin"},
+    {"type": "segment", "from": "P", "to": "H", "line": "thin"},
+    {"type": "right_angle", "at": "H", "from": "O", "to": "P", "size": 2.0},
+    {"id": "ll", "type": "label", "at": [10.49, "10.49/2"], "text": "y=\\dfrac{1}{2}x", "offset": [2.8, 3.2]},
+    {"id": "lg", "type": "label", "at": [10.49, "sqrt(10.49)"], "text": "y=\\sqrt{x}", "offset": [8.6, 0.8]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [-0.423, -0.085], "ax:y": [0.169, -0.423], "ax:origin": [0.0, 0.508], "P": [-0.931, -0.085], "H": [0.762, 0.254], "ll": [0.085, 0.593]}
+}

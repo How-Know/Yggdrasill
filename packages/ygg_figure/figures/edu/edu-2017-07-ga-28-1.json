@@ -1,0 +1,25 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2017-07-ga-28-1",
+  "kind": "graph",
+  "tags": ["parabola", "tangent-line"],
+  "params": {"ox": 28.7, "oy": 44.55, "u": 6.4},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 75.95, "height": 74.34, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-28.1/u", "46.6/u"], "y": ["-29.1/u", "43.7/u"], "labels": {"origin": {"offset": [-2.8, -3.6]}}},
+    {"id": "pb", "type": "parametric", "var": "s", "t": ["-29.1/u", "43.8/u"], "x": "s^2/12", "y": "s"},
+    {"id": "F", "type": "point", "at": [3, 0], "label": {"dir": "S", "dist": 1.4}},
+    {"id": "A", "type": "point", "at": [1, "2*sqrt(3)"], "label": {"dir": "NW", "dist": 0.8}},
+    {"id": "dl", "type": "segment", "from": [-3, "-29.1/u"], "to": [-3, "43.7/u"], "line": "thin"},
+    {"id": "tl", "type": "tangent", "at": "A", "to": "pb", "draw": false},
+    {"id": "B", "type": "intersect", "of": ["tl", "dl"], "label": {"dir": "E", "dist": 1.2}},
+    {"type": "segment", "from": "B", "to": "A", "extend": [8.0, 24.9], "line": "thin"},
+    {"type": "segment", "from": "A", "to": "F", "line": "thin"},
+    {"id": "eq", "type": "label", "at": [4.95, 5.95], "text": "y^{2}=12x", "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "snap_skip": ["A", "B"],
+  "label_nudge": {"ax:x": [-0.593, -1.609], "ax:y": [-0.508, -2.032], "ax:origin": [0.085, 0.0], "F": [0.762, -0.762], "A": [0.3, 0.17], "B": [-0.08, -1.69], "eq": [0.0, 0.423]}
+}

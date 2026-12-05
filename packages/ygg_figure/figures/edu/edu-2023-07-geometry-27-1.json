@@ -1,0 +1,32 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2023-07-geometry-27-1",
+  "kind": "solid",
+  "tags": ["line-and-plane", "two-planes"],
+  "params": {"ox": 47.5507, "oy": 21.9768, "exx": -15.698, "exy": -5.621, "eyx": 12.355, "eyy": -6.63, "ezx": -0.35, "ezy": 17.3},
+  "fit": ["ox", "oy"],
+  "canvas": {"width": 100.63, "height": 48.77, "origin": ["ox", "oy"], "unit": 1},
+  "projection": {"x": ["exx", "exy"], "y": ["eyx", "eyy"], "z": ["ezx", "ezy"]},
+  "objects": [
+    {"id": "H", "type": "point", "at": [0, 0, 0], "label": {"dir": "W", "dist": 1.6}},
+    {"id": "A", "type": "point", "at": ["sqrt(2)", 0, 0], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "B", "type": "point", "at": [0, 2, 0], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "C", "type": "point", "at": [0, 0, 1], "label": {"dir": "N", "dist": 1.0}},
+    {"id": "TL", "type": "point", "at": [0.091, -1.923, 0]},
+    {"id": "TR", "type": "point", "at": [-2.267, 1.361, 0]},
+    {"id": "BR", "type": "point", "at": [0.702, 3.356, 0]},
+    {"id": "BL", "type": "point", "at": [3.019, 0.037, 0]},
+    {"id": "K1", "type": "intersect", "of": [["TL", "TR"], ["C", "A"]]},
+    {"id": "K2", "type": "intersect", "of": [["TL", "TR"], ["C", "B"]]},
+    {"type": "polyline", "points": ["K1", "TL", "BL", "BR", "TR", "K2"], "line": "mid"},
+    {"type": "segment", "from": "K1", "to": "K2", "line": "mid_dashed"},
+    {"type": "polygon", "points": ["A", "B", "C"]},
+    {"type": "segment", "from": "C", "to": "H"},
+    {"id": "Hr", "type": "translate", "of": "H", "by": [5, 0]},
+    {"type": "right_angle", "at": "H", "from": "C", "to": "Hr", "size": 1.85},
+    {"id": "la", "type": "label", "at": [-38.82, -14.29], "text": "\\alpha", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"H": [0.169, 1.609], "A": [0.085, 0.169], "B": [0.931, 1.186], "C": [0.254, 0.254], "la": [0.0, 0.0]}
+}

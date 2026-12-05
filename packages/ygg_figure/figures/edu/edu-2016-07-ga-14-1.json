@@ -1,0 +1,21 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2016-07-ga-14-1",
+  "kind": "graph",
+  "tags": ["single-function", "rational-curve"],
+  "params": {"ox": 40.3661, "oy": 29.4667, "u": 8.6415, "A": 3.5534, "q": 0.0333, "b": 1.2171, "c": 1.2223},
+  "fit": ["ox", "oy", "u", "A", "q", "b", "c"],
+  "canvas": {"width": 73.83, "height": 73.07, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-39.8/u", "32.8/u"], "y": ["-43.0/u", "28.9/u"], "labels": {"origin": {"offset": [-2.3, -2.6]}, "x": {"offset": [-1.2, -3.0]}, "y": {"offset": [-2.5, -1.4]}}},
+    {"id": "as", "type": "segment", "from": [-1, "26.7/u"], "to": [-1, "-41.3/u"], "line": "dashed"},
+    {"id": "fl", "type": "function", "expr": "A*(x^2+x)^(-q)*exp(-b*sqrt(x^2+x))", "domain": ["-38.4/u", -1.0005], "range": ["-41.2/u", "26.4/u"]},
+    {"id": "fm", "type": "function", "expr": "-c/sqrt(-(x^2+x))", "domain": [-0.9995, -0.0005], "range": ["-41.2/u", "26.4/u"], "samples": 900},
+    {"id": "fr", "type": "function", "expr": "A*(x^2+x)^(-q)*exp(-b*sqrt(x^2+x))", "domain": [0.0005, "29.8/u"], "range": ["-41.2/u", "26.4/u"]},
+    {"id": "tm1", "type": "label", "at": [-1, 0], "text": "-1", "dir": "SW", "dist": 3.0},
+    {"id": "lf", "type": "label", "at": ["19.4/u", "16.4/u"], "text": "f(x)=\\dfrac{1}{x^2+x}", "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"ax:x": [0.0, 0.0], "ax:y": [0.169, -0.508], "ax:origin": [0.085, 0.254], "tm1": [0.254, 0.762]}
+}

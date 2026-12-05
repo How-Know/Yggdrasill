@@ -1,0 +1,21 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2018-07-ga-12-1",
+  "kind": "graph",
+  "tags": ["parabola", "tangent-line"],
+  "params": {"ox": 16.3999, "oy": 42.6968, "u": 7.9766},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 85.81, "height": 56.77, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-15.9/u", "68.6/u"], "y": ["-13.2/u", "41.6/u"], "labels": {"origin": {"offset": [-2.3, -3.3]}}},
+    {"id": "par", "type": "parametric", "var": "s", "t": [-1.7, 5.28], "x": "1+s^2/4", "y": "s"},
+    {"id": "F", "type": "point", "at": [2, 0], "dot": "filled", "label": {"dir": "S", "dist": 2.0}},
+    {"id": "P", "type": "on", "of": "par", "t": "2*sqrt(2)", "dot": "filled", "label": {"dir": "N", "dist": 1.8}},
+    {"id": "tl", "type": "tangent", "at": "P", "to": "par", "span": [48.6, 33.2]},
+    {"type": "segment", "from": "P", "to": "F", "line": "thin"},
+    {"id": "eq", "type": "label", "at": [6.84, 3.77], "text": "y^2=4(x-1)", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [-0.085, -0.085], "ax:y": [0.254, -0.339], "ax:origin": [0.169, 0.169], "F": [0.085, 0.339], "P": [0.339, 0.593], "eq": [0.0, 0.254]}
+}

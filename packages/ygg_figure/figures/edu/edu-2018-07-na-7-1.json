@@ -1,0 +1,31 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2018-07-na-7-1",
+  "kind": "graph",
+  "tags": ["piecewise-graph"],
+  "params": {"ox": 37.5765, "oy": 32.3498, "u": 9.8083, "a": 1, "yt": 3.235, "m": -0.8629, "xe": 3.1312},
+  "fit": ["ox", "oy", "u", "m", "xe"],
+  "canvas": {"width": 74.97, "height": 64.52, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-37.1/u", "36.8/u"], "y": ["-31.5/u", "31.6/u"], "labels": {"origin": {"offset": [2.2, -2.75]}}},
+    {"type": "polyline", "points": [[-1, 0], [-1, -2], [0, -2]], "line": "dashed"},
+    {"type": "polyline", "points": [[0, 2], [1, 2], [1, -1], [0, -1]], "line": "dashed"},
+    {"id": "f1", "type": "function", "expr": "a*(x+1)^2", "domain": ["-1-sqrt(yt/a)", -1]},
+    {"id": "f2", "type": "segment", "from": [-1, -2], "to": [1, 2]},
+    {"id": "f3", "type": "segment", "from": [1, -1], "to": ["xe", "-1+m*(xe-1)"]},
+    {"type": "dot", "at": [-1, 0], "kind": "open"},
+    {"type": "dot", "at": [-1, -2], "kind": "filled"},
+    {"type": "dot", "at": [1, 2], "kind": "open"},
+    {"type": "dot", "at": [1, -1], "kind": "filled"},
+    {"id": "xm1", "type": "label", "at": [-1, 0], "text": "-1", "dir": "SW", "dist": 1.6},
+    {"id": "x1", "type": "label", "at": [1, 0], "text": "1", "dir": "SE", "dist": 1.6},
+    {"id": "y2", "type": "label", "at": [0, 2], "text": "2", "dir": "W", "dist": 1.4},
+    {"id": "ym1", "type": "label", "at": [0, -1], "text": "-1", "dir": "W", "dist": 1.2},
+    {"id": "ym2", "type": "label", "at": [0, -2], "text": "-2", "dir": "SW", "dist": 1.2},
+    {"id": "lf", "type": "label", "at": [2.632, -1.591], "text": "y=f(x)", "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"ax:x": [-0.169, -0.085], "ax:y": [-0.085, 0.0], "ax:origin": [0.085, 0.085], "xm1": [-1.185, -0.593], "x1": [-0.169, -1.016], "y2": [0.423, -0.085], "ym1": [0.75, -1.81], "ym2": [-0.762, -0.169], "lf": [0.685, 0.869]},
+  "snap_skip": ["ym1", "lf"]
+}

@@ -1,0 +1,19 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2022-07-geometry-29-1",
+  "kind": "plane",
+  "tags": ["plain-polygon"],
+  "params": {"ox": 28.72, "oy": 33.55, "u": 8.321},
+  "fit": [],
+  "canvas": {"width": 57.57, "height": 50.42, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "A", "type": "point", "at": [0, "2*sqrt(3)"], "label": {"dir": "N", "dist": 1.0}},
+    {"id": "B", "type": "point", "at": [-3, "-sqrt(3)"], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "C", "type": "point", "at": [3, "-sqrt(3)"], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "O", "type": "point", "at": [0, 0], "dot": true, "label": {"dir": "SW", "dist": 1.0}},
+    {"type": "polygon", "points": ["A", "B", "C"]}
+  ],
+  "size": {"variant": "small"},
+  "label_nudge": {"A": [0.169, 0.17], "B": [0.423, -0.338], "C": [-0.17, -0.254], "O": [-0.254, 0.762]}
+}

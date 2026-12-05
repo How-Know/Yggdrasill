@@ -1,0 +1,51 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2016-07-na-15-1",
+  "kind": "plane",
+  "tags": ["series-repeat", "semicircle"],
+  "params": {"ox": 22.9259, "oy": 22.9729, "u": 11.189, "dx": 51.9318, "dy": 59.1849},
+  "fit": ["ox", "oy", "u", "dx", "dy"],
+  "canvas": {"width": 97.96, "height": 110.91, "origin": ["ox", "oy"], "unit": "u"},
+  "parts": {
+    "side": [
+      {"type": "fill", "path": [[1, 1], {"arc": [0, 1], "to": [-1, 1], "dir": "ccw"}, {"arc": [-0.5, 0.5], "to": [0, 1], "dir": "cw"}, {"arc": [0.5, 0.5], "to": [1, 1], "dir": "cw"}]},
+      {"type": "arc", "center": [0, 1], "from": [1, 1], "to": [-1, 1], "dir": "ccw"},
+      {"type": "arc", "center": [-0.5, 0.5], "from": [0, 1], "to": [-1, 0], "dir": "ccw"}
+    ],
+    "stage": [
+      {"id": "q", "type": "use", "part": "side", "count": 4, "step": {"rotate": 90}},
+      {"type": "polygon", "points": [[-1, 1], [-1, -1], [1, -1], [1, 1]]},
+      {"type": "polygon", "points": [[0, 1], [-1, 0], [0, -1], [1, 0]]}
+    ],
+    "panel": [
+      {"id": "s", "type": "use", "part": "stage", "count": "#{n}", "step": {"scale": 0.5}},
+      {"id": "G", "type": "label", "at": [0, -2], "text": "G_{#{n}}", "offset": [0.2, -3.2]}
+    ],
+    "corners": [
+      {"id": "A1", "type": "label", "at": [-1, 1], "text": "\\mathrm{A}_1", "offset": [-2.6, 2.8]},
+      {"id": "B1", "type": "label", "at": [-1, -1], "text": "\\mathrm{B}_1", "offset": [-2.77, -3.09]},
+      {"id": "C1", "type": "label", "at": [1, -1], "text": "\\mathrm{C}_1", "offset": [3.04, -3.09]},
+      {"id": "D1", "type": "label", "at": [1, 1], "text": "\\mathrm{D}_1", "offset": [3.04, 2.82]}
+    ]
+  },
+  "objects": [
+    {"id": "g1", "type": "use", "part": "panel", "with": {"n": 1}},
+    {"id": "g2", "type": "use", "part": "panel", "at": ["dx/u", 0], "with": {"n": 2}},
+    {"id": "g3", "type": "use", "part": "panel", "at": [0, "-dy/u"], "with": {"n": 3}},
+    {"id": "c1", "type": "use", "part": "corners"},
+    {"id": "c2", "type": "use", "part": "corners", "at": ["dx/u", 0]},
+    {"id": "P1", "type": "label", "at": [0, 1], "text": "\\mathrm{P}_1", "offset": [0.65, -3.95]},
+    {"id": "Q1", "type": "label", "at": [-1, 0], "text": "\\mathrm{Q}_1", "offset": [4.39, 0]},
+    {"id": "R1", "type": "label", "at": [0, -1], "text": "\\mathrm{R}_1", "offset": [0.22, 4.6]},
+    {"id": "S1", "type": "label", "at": [1, 0], "text": "\\mathrm{S}_1", "offset": [-3.9, 0]},
+    {"id": "A2", "type": "label", "at": ["dx/u-0.5", 0.5], "text": "\\mathrm{A}_2", "offset": [-2.6, 1.63]},
+    {"id": "B2", "type": "label", "at": ["dx/u-0.5", -0.5], "text": "\\mathrm{B}_2", "offset": [-2.0, -2.82]},
+    {"id": "C2", "type": "label", "at": ["dx/u+0.5", -0.5], "text": "\\mathrm{C}_2", "offset": [2.28, -2.82]},
+    {"id": "D2", "type": "label", "at": ["dx/u+0.5", 0.5], "text": "\\mathrm{D}_2", "offset": [2.28, 1.63]},
+    {"id": "e1", "type": "label", "at": ["dx/u", "-dy/u"], "text": "\\cdots", "offset": [0, 0]},
+    {"id": "e2", "type": "label", "at": ["dx/u", "-dy/u-2"], "text": "\\cdots", "offset": [0, -3.6]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"g1/G": [0.339, -0.593], "g2/G": [0.254, -0.677], "g3/G": [0.339, -0.593], "c1/A1": [0.169, -0.085], "c1/B1": [0.169, -0.339], "c1/C1": [0.339, -0.254], "c1/D1": [0.423, -0.169], "c2/A1": [0.169, -0.085], "c2/B1": [0.169, -0.339], "c2/C1": [-0.169, -0.254], "c2/D1": [-0.085, -0.085], "Q1": [0.085, -0.085], "R1": [0.254, 0.0], "S1": [0.423, 0.254], "A2": [0.085, 0.423], "B2": [0.085, -0.085], "C2": [0.085, 0.085], "D2": [0.169, 0.339], "e1": [-0.085, -0.677], "e2": [-0.085, -0.677]}
+}

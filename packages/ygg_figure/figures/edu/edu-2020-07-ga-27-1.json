@@ -1,0 +1,28 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2020-07-ga-27-1",
+  "kind": "graph",
+  "tags": ["exp-log-curve", "curve-and-line", "triangle-on-graph"],
+  "params": {"ox": 5.6021, "oy": 46.8642, "u": 6.6674, "sy": 2.5055, "k": 3, "m": 0.25},
+  "fit": ["ox", "oy", "u", "sy"],
+  "canvas": {"width": 94.7, "height": 53.89, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-5.0/u", "72.5/u"], "y": ["-6.3/u", "45.4/u"], "labels": {"origin": {"offset": [-1.8, -2.6]}}},
+    {"id": "g1", "type": "function", "expr": "sy*ln(x)/ln(k)", "domain": [0.661, 10.9], "samples": 600},
+    {"id": "g2", "type": "function", "expr": "sy*ln(x)/ln(3*k)", "domain": [0.437, 10.9], "samples": 600},
+    {"id": "l", "type": "segment", "from": [-0.497, "sy*m*(-0.497-1)"], "to": [10.9, "sy*m*(10.9-1)"]},
+    {"id": "A", "type": "point", "at": [1, 0], "label": {"dir": "SE", "dist": 1.2}},
+    {"id": "B", "type": "intersect", "of": ["g2", "l"], "near": [3, "sy/2"], "label": {"dir": "NW", "dist": 1.0}},
+    {"id": "C", "type": "intersect", "of": ["g1", "l"], "near": [9, "2*sy"], "label": {"dir": "NW", "dist": 1.0}},
+    {"id": "D", "type": "point", "at": ["C.x", "sy*ln(C.x)/ln(3*k)"], "label": {"dir": "NE", "dist": 1.0}},
+    {"id": "E", "type": "point", "at": ["C.x", 0], "label": {"dir": "S", "dist": 1.4}},
+    {"type": "segment", "from": "C", "to": "E"},
+    {"id": "ll", "type": "label", "at": [10.9, "sy*m*(10.9-1)"], "text": "y=m(x-1)", "offset": [4.6, 2.3]},
+    {"id": "l1", "type": "label", "at": [10.9, "sy*ln(10.9)/ln(k)"], "text": "y=\\log_{k}x", "offset": [5.5, -2.4]},
+    {"id": "l2", "type": "label", "at": [10.9, "sy*ln(10.9)/ln(3*k)"], "text": "y=\\log_{3k}x", "offset": [5.5, -2.6]}
+  ],
+  "size": {"variant": "large"},
+  "snap_skip": ["ax:origin", "ll"],
+  "label_nudge": {"C": [1.1, 0.504], "ax:x": [0.085, -0.254], "ax:y": [-0.847, 0.169], "ax:origin": [-0.065, 0.639], "A": [-0.762, 0.0], "B": [0.593, 0.169], "D": [0.508, 0.762], "E": [0.0, 0.254], "l1": [-0.339, -0.339], "l2": [-0.085, 0.085]}
+}

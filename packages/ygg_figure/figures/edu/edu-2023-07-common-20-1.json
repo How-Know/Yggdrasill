@@ -1,0 +1,23 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2023-07-common-20-1",
+  "kind": "graph",
+  "tags": ["single-function", "polynomial-curve"],
+  "params": {"ox": 24.7056, "oy": 48.2628, "u": 8.3261},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 76.24, "height": 81.07, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-24.1/u", "37.9/u"], "y": ["-32.2/u", "47.6/u"], "labels": {"origin": {"offset": [-2.4, -3.2]}}},
+    {"type": "segment", "from": ["-sqrt(3)", 0], "to": ["-sqrt(3)", "2*sqrt(3)"], "line": "dashed"},
+    {"type": "segment", "from": ["sqrt(3)", 0], "to": ["sqrt(3)", "-2*sqrt(3)"], "line": "dashed"},
+    {"id": "f1", "type": "function", "expr": "x^2-3-2x", "domain": [-2.058, "-sqrt(3)"]},
+    {"id": "f2", "type": "function", "expr": "3-x^2-2x", "domain": ["-sqrt(3)", "sqrt(3)"]},
+    {"id": "f3", "type": "function", "expr": "x^2-3-2x", "domain": ["sqrt(3)", 4.06]},
+    {"id": "tm", "type": "label", "at": ["-sqrt(3)", 0], "text": "-\\sqrt{3}", "dir": "S", "dist": 1.6},
+    {"id": "tp", "type": "label", "at": ["sqrt(3)", 0], "text": "\\sqrt{3}", "dir": "N", "dist": 1.6},
+    {"id": "lf", "type": "label", "at": [5.27, 4.57], "text": "y=f(x)", "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"ax:x": [0.339, -0.931], "ax:y": [-0.169, -0.254], "tm": [0.085, 0.0], "tp": [0.085, 0.085], "lf": [0.085, 0.0]}
+}

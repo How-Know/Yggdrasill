@@ -1,0 +1,31 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2026-07-common-14-1",
+  "kind": "plane",
+  "tags": ["two-circles", "triangle-inner-lines"],
+  "params": {"ox": 25.8268, "oy": 53.784, "u": 8.8989},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 84.59, "height": 73.03, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "B", "type": "point", "at": [0, 0], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "C", "type": "point", "at": [6, 0], "label": {"dir": "SE", "dist": 0.8}},
+    {"id": "kb", "type": "circle", "center": "B", "radius": 4, "draw": false},
+    {"id": "kc", "type": "circle", "center": "C", "radius": 8, "draw": false},
+    {"id": "A", "type": "intersect", "of": ["kb", "kc"], "near": [-1, 4], "label": {"dir": "NW", "dist": 0.8}},
+    {"id": "M", "type": "midpoint", "of": ["A", "B"], "label": {"dir": "W", "dist": 1.2}},
+    {"id": "N", "type": "midpoint", "of": ["A", "C"], "label": {"dir": "NE", "dist": 0.8}},
+    {"id": "c1", "type": "circle", "center": "M", "through": "A"},
+    {"id": "c2", "type": "circle", "center": "N", "through": "A"},
+    {"id": "D", "type": "intersect", "of": ["c1", "c2"], "near": [-1, 0], "label": {"dir": "SW", "dist": 0.8}},
+    {"id": "H", "type": "foot", "from": "M", "to": ["D", "N"], "label": {"dir": "S", "dist": 1.2}},
+    {"type": "polygon", "points": ["A", "B", "C"]},
+    {"type": "segment", "from": "D", "to": "N"},
+    {"type": "segment", "from": "M", "to": "H"},
+    {"type": "right_angle", "at": "H", "from": "M", "to": "N", "size": 1.9},
+    {"id": "l1", "type": "label", "at": [-2.57, 3.14], "text": "C_1", "offset": [0, 0]},
+    {"id": "l2", "type": "label", "at": [5.51, 5.19], "text": "C_2", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"B": [0.0, -0.479], "C": [0.839, 1.018], "A": [0.479, 0.419], "M": [0.359, -1.018], "N": [-0.419, 0.0], "D": [0.659, -1.078], "H": [1.018, -0.12], "l1": [0.12, 0.06], "l2": [0.3, 0.18]}
+}

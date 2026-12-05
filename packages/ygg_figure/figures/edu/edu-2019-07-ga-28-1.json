@@ -1,0 +1,22 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2019-07-ga-28-1",
+  "kind": "graph",
+  "tags": ["hyperbola", "conic-with-foci", "conic-focus-triangle"],
+  "params": {"ox": 40.98, "oy": 54.1757, "u": 2.9663},
+  "fit": ["oy", "u"],
+  "canvas": {"width": 83.57, "height": 70.39, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-40.2/u", "42.0/u"], "y": ["-15.4/u", "53.1/u"], "labels": {"origin": {"offset": [-2.4, -2.6]}}},
+    {"id": "hr", "type": "parametric", "var": "s", "t": [-5.04, 17.2], "x": "3*sqrt(1+s^2/16)", "y": "s", "line": "thin"},
+    {"id": "hl", "type": "parametric", "var": "s", "t": [-5.04, 17.1], "x": "-3*sqrt(1+s^2/16)", "y": "s", "line": "thin"},
+    {"id": "F", "type": "point", "at": [5, 0], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "F'", "type": "point", "at": [-5, 0], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "P", "type": "on", "of": "hr", "t": "96/7", "label": {"dir": "N", "dist": 1.0}},
+    {"id": "tri", "type": "polygon", "points": ["P", "F'", "F"]},
+    {"id": "le", "type": "label", "at": [-7.23, 15.33], "text": "\\dfrac{x^2}{9}-\\dfrac{y^2}{16}=1", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [-0.599, -0.479], "ax:y": [-0.659, -0.12], "ax:origin": [-0.3, 0.12], "F": [0.18, 0.12], "F'": [0.898, -0.06], "P": [0.0, 0.479], "le": [0.419, 0.479]}
+}

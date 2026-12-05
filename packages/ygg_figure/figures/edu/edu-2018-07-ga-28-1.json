@@ -1,0 +1,27 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2018-07-ga-28-1",
+  "kind": "graph",
+  "tags": ["ellipse", "conic-with-foci", "conic-focus-triangle"],
+  "params": {"ox": 52.0107, "oy": 34.8691, "u": 5.709},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 103.21, "height": 69.77, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "ax", "type": "axes", "x": ["-51.4/u", "50.55/u"], "y": ["-34.2/u", "33.9/u"], "labels": {"origin": {"offset": [2.35, 2.53]}}},
+    {"id": "el", "type": "ellipse", "center": [0, 0], "a": 6, "b": 4},
+    {"id": "F", "type": "point", "at": ["2*sqrt(5)", 0], "label": {"dir": "S", "dist": 1.6}},
+    {"id": "F'", "type": "point", "at": ["-2*sqrt(5)", 0], "label": {"dir": "SE", "dist": 1.2}},
+    {"id": "k1", "type": "circle", "center": "F'", "radius": 4, "draw": false},
+    {"id": "k2", "type": "circle", "center": "F", "radius": 8, "draw": false},
+    {"id": "P", "type": "intersect", "of": ["k1", "k2"], "near": [-2.7, 3.6], "label": {"dir": "NW", "dist": 1.0}},
+    {"id": "lpq", "type": "line", "through": ["P", "F'"], "draw": false},
+    {"id": "Q", "type": "intersect", "of": ["el", "lpq"], "near": [-5.4, -1.8], "label": {"dir": "W", "dist": 1.4}},
+    {"id": "M", "type": "midpoint", "of": ["F", "Q"], "label": {"dir": "S", "dist": 1.4}},
+    {"id": "pq", "type": "segment", "from": "P", "to": "Q", "extend": [14.0, 23.9]},
+    {"type": "segment", "from": "P", "to": "M"},
+    {"type": "segment", "from": "F", "to": "Q"}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"ax:x": [0.0, -0.169], "ax:y": [-0.254, 0.0], "ax:origin": [0.085, 0.0], "F": [0.085, -0.254], "F'": [-0.085, -0.677], "P": [0.762, 0.423], "Q": [-0.593, -0.762], "M": [0.0, -0.423]}
+}

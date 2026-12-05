@@ -1,0 +1,66 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2017-07-na-18-5",
+  "kind": "plane",
+  "tags": ["series-repeat", "series-branch", "sector"],
+  "params": {"ox": 26.2283, "oy": 48.5625, "u": 25.2997, "s2": 1.0292, "gx": 56.6706, "g2": -0.1529, "hx": 0.961, "gy": 64.5973},
+  "fit": ["ox", "oy", "u", "s2", "gx", "g2", "hx", "gy"],
+  "canvas": {"width": 109.6, "height": 120.99, "origin": ["ox", "oy"], "unit": "u"},
+  "parts": {
+    "tri": [
+      {"id": "a", "type": "point", "at": [0, "sqrt(3)"]},
+      {"id": "b", "type": "point", "at": [-1, 0]},
+      {"id": "c", "type": "point", "at": [1, 0]},
+      {"id": "l", "type": "midpoint", "of": ["a", "b"]},
+      {"id": "m", "type": "midpoint", "of": ["b", "c"]},
+      {"id": "n", "type": "midpoint", "of": ["c", "a"]},
+      {"type": "fill", "path": ["a", "l", {"arc": "m", "to": "n", "dir": "cw"}]},
+      {"type": "arc", "center": "m", "from": "n", "to": "l", "dir": "ccw"},
+      {"type": "polygon", "points": ["a", "b", "c"]},
+      {"type": "polyline", "points": ["l", "m", "n"]}
+    ],
+    "stage": [
+      {"type": "use", "part": "tri"},
+      {"type": "use", "part": "tri", "at": [-0.5, 0], "scale": 0.5},
+      {"type": "use", "part": "tri", "at": [0.5, 0], "scale": 0.5}
+    ],
+    "panel": [
+      {"id": "s", "type": "use", "part": "stage", "count": "#{n}", "step": {"scale": "sqrt(3)/6", "about": [0, "0.5/(1-sqrt(3)/6)"]}},
+      {"id": "R", "type": "label", "at": [0, "ry"], "text": "R_{#{n}}", "offset": [0, 0]}
+    ],
+    "lab1": [
+      {"id": "A1", "type": "label", "at": [0, "sqrt(3)"], "text": "\\mathrm{A}_1", "dir": "N", "dist": 1.0},
+      {"id": "B1", "type": "label", "at": [-1, 0], "text": "\\mathrm{B}_1", "dir": "S", "dist": 1.6},
+      {"id": "C1", "type": "label", "at": [1, 0], "text": "\\mathrm{C}_1", "dir": "S", "dist": 1.6},
+      {"id": "M1", "type": "label", "at": [0, 0], "text": "\\mathrm{M}_1", "dir": "S", "dist": 1.6},
+      {"id": "L1", "type": "label", "at": [-0.5, "sqrt(3)/2"], "text": "\\mathrm{L}_1", "dir": "W", "dist": 1.0},
+      {"id": "N1", "type": "label", "at": [0.5, "sqrt(3)/2"], "text": "\\mathrm{N}_1", "dir": "E", "dist": 1.0},
+      {"id": "T1", "type": "label", "at": [0.02, 1.23], "text": "T_1", "offset": [0, 0]},
+      {"id": "T2", "type": "label", "at": [-0.5, 0.61], "text": "T_2", "offset": [0, 0]},
+      {"id": "T3", "type": "label", "at": [0.5, 0.61], "text": "T_3", "offset": [0, 0]}
+    ],
+    "lab2": [
+      {"id": "L1", "type": "label", "at": [-0.5, "sqrt(3)/2"], "text": "\\mathrm{L}_1", "dir": "W", "dist": 1.0},
+      {"id": "N1", "type": "label", "at": [0.5, "sqrt(3)/2"], "text": "\\mathrm{N}_1", "dir": "E", "dist": 1.0},
+      {"id": "M1", "type": "label", "at": [0, 0], "text": "\\mathrm{M}_1", "dir": "S", "dist": 1.6},
+      {"id": "A2", "type": "label", "at": [0, 1], "text": "\\mathrm{A}_2", "dir": "N", "dist": 1.0},
+      {"id": "B2", "type": "label", "at": [-0.48, 0.662], "text": "\\mathrm{B}_2", "offset": [0, 0]},
+      {"id": "C2", "type": "label", "at": [0.513, 0.662], "text": "\\mathrm{C}_2", "offset": [0, 0]},
+      {"type": "arc", "through3": [[-0.504, 0.573], [-0.434, 0.5225], [-0.293, 0.503]], "from": [-0.504, 0.573], "to": [-0.293, 0.503], "dir": "short", "line": "thin", "arrow": "end", "arrow_size": 0.8},
+      {"type": "arc", "through3": [[0.434, 0.5562], [0.3708, 0.5169], [0.293, 0.503]], "from": [0.434, 0.5562], "to": [0.293, 0.503], "dir": "short", "line": "thin", "arrow": "end", "arrow_size": 0.8}
+    ]
+  },
+  "objects": [
+    {"id": "p1", "type": "use", "part": "panel", "with": {"n": 1, "ry": -0.37}},
+    {"id": "q1", "type": "use", "part": "lab1"},
+    {"id": "p2", "type": "use", "part": "panel", "at": ["gx/u", "g2/u"], "scale": "s2", "with": {"n": 2, "ry": -0.37}},
+    {"id": "q2", "type": "use", "part": "lab2", "at": ["gx/u", "g2/u"], "scale": "s2"},
+    {"id": "p3", "type": "use", "part": "panel", "at": ["hx/u", "-gy/u"], "scale": "s2", "with": {"n": 3, "ry": -0.19}},
+    {"id": "d1", "type": "label", "at": ["(57.6-ox)/u", "(oy-90.3)/u"], "text": "\\cdots", "offset": [0, 0]},
+    {"id": "d2", "type": "label", "at": ["(57.6-ox)/u", "(oy-117.9)/u"], "text": "\\cdots", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "snap_skip": ["q2/B2", "q2/C2"],
+  "label_nudge": {"p1/R": [1.355, -0.085], "q1/A1": [0.677, -0.254], "q1/B1": [1.524, 0.084], "q1/C1": [0.508, 0.169], "q1/M1": [0.931, 0.085], "q1/L1": [0.762, 1.016], "q1/N1": [0.0, 1.016], "q1/T1": [0.339, -0.169], "q1/T2": [0.254, -0.339], "q1/T3": [0.254, -0.423], "p2/R": [1.016, 0.254], "q2/L1": [0.677, 1.439], "q2/N1": [0.0, 1.355], "q2/M1": [1.016, 0.0], "q2/A2": [0.931, -0.423], "q2/B2": [0.18, -0.575], "q2/C2": [0.02, -0.73], "d1": [0.085, -0.762], "d2": [0.085, -1.016], "p3/R": [0.423, -0.339]}
+}

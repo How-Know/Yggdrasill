@@ -1,0 +1,26 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2024-07-calculus-27-1",
+  "kind": "graph",
+  "tags": ["exp-log-curve", "points-on-curve"],
+  "params": {"ox": 7.3805, "oy": 51.2131, "u": 15.5718, "tp": 1.6529},
+  "fit": ["ox", "oy", "u", "tp"],
+  "canvas": {"width": 61.13, "height": 60.41, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "O", "type": "point", "at": [0, 0]},
+    {"id": "Q", "type": "point", "at": ["tp", 0], "label": {"dir": "S", "dist": 1.4}},
+    {"id": "P", "type": "point", "at": ["tp", "2*ln(tp+1)"], "label": {"dir": "N", "dist": 1.2}},
+    {"id": "R", "type": "point", "at": [0, "2*ln(tp+1)"], "label": {"dir": "W", "dist": 1.2}},
+    {"type": "fill", "path": ["O", "Q", "P", "R"], "shade": "light"},
+    {"id": "ax", "type": "axes", "x": ["-6.9/u", "52.9/u"], "y": ["-8.5/u", "50.5/u"], "labels": {"origin": {"offset": [2.8, -2.8]}}},
+    {"type": "polyline", "points": ["R", "P", "Q"], "line": "thin"},
+    {"id": "f", "type": "function", "expr": "2*ln(x+1)", "domain": [-0.231, 3.158]},
+    {"type": "right_angle", "at": "R", "from": "P", "to": "O", "size": 2.1},
+    {"type": "right_angle", "at": "Q", "from": "O", "to": "P", "size": 2.1},
+    {"id": "lf", "type": "label", "at": [1.9, 2.85], "text": "y=2\\ln(x+1)", "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "snap_skip": ["R"],
+  "label_nudge": {"Q": [0.339, 0.339], "P": [0.254, -0.169], "R": [0.581, -0.508], "ax:x": [0.0, -0.677], "ax:y": [-0.339, -1.016], "ax:origin": [0.085, -0.169]}
+}

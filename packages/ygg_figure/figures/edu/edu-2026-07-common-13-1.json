@@ -1,0 +1,29 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2026-07-common-13-1",
+  "kind": "graph",
+  "tags": ["polynomial-curve", "curve-and-line", "area-between"],
+  "params": {"ox": 31.4018, "oy": 82.417, "u": 10.7669},
+  "fit": ["ox", "oy", "u"],
+  "canvas": {"width": 66.08, "height": 91.18, "origin": ["ox", "oy"], "unit": "u"},
+  "objects": [
+    {"id": "f", "type": "function", "expr": "x^3+2*x^2+x+2", "domain": [-2.12, 1.155]},
+    {"id": "O", "type": "point", "at": [0, 0]},
+    {"id": "S", "type": "point", "at": [-2, 0]},
+    {"id": "P", "type": "point", "at": [1, 6], "label": {"dir": "E", "dist": 1.6}},
+    {"id": "Q", "type": "point", "at": [0, 2], "label": {"dir": "SE", "dist": 1.2}},
+    {"id": "R", "type": "point", "at": [-0.5, 0], "label": {"dir": "SE", "dist": 1.2}},
+    {"type": "fill", "path": ["S", "R", "Q", {"curve": "f", "to": "S"}]},
+    {"type": "fill", "path": ["Q", "P", {"curve": "f", "to": "Q"}]},
+    {"id": "ax", "type": "axes", "x": ["-30.5/u", "20.7/u"], "y": ["-8.0/u", "81.1/u"], "labels": {"origin": {"offset": [2.9, -3.4]}}},
+    {"id": "l", "type": "segment", "from": [-0.672, "4*(-0.672)+2"], "to": [1.339, "4*1.339+2"]},
+    {"id": "lA", "type": "label", "at": [-0.994, 0.817], "text": "A", "offset": [0, 0]},
+    {"id": "lB", "type": "label", "at": [1.078, 3.78], "text": "B", "offset": [0, 0]},
+    {"type": "arc", "through3": [[0.821, 3.792], [0.696, 3.746], [0.478, 3.583]], "from": [0.821, 3.792], "to": [0.478, 3.583], "dir": "short", "line": "thin", "arrow": "end", "arrow_size": 0.7},
+    {"id": "lf", "type": "label", "at": [-1.8, 2.29], "text": "y=f(x)", "offset": [0, 0]},
+    {"id": "ll", "type": "label", "at": [2.31, 7.15], "text": "y=4x+2", "offset": [0, 0]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"P": [0.3, 0.0], "Q": [0.599, -0.539], "R": [0.06, -1.378], "ax:x": [-0.18, -0.539], "ax:y": [-0.659, 0.06], "ax:origin": [0.06, 0.0], "lA": [0.0, 0.06], "lB": [0.12, 0.12], "ll": [0.419, 0.3]}
+}

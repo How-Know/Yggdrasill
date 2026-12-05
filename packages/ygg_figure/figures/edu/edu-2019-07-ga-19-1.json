@@ -1,0 +1,33 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2019-07-ga-19-1",
+  "kind": "solid",
+  "tags": ["cube", "orthogonal-projection"],
+  "params": {"ox": 4.6276, "oy": 68.7968, "u": 11.8321, "eyx": 2.3013, "eyy": 4.9491},
+  "fit": ["ox", "oy", "u", "eyx", "eyy"],
+  "canvas": {"width": 63.38, "height": 74.4, "origin": ["ox", "oy"], "unit": 1},
+  "projection": {"x": ["u", 0], "y": ["eyx", "eyy"], "z": [0, "u"]},
+  "objects": [
+    {"id": "E", "type": "point", "at": [0, 0, 0], "label": {"dir": "SW", "dist": 1.0}},
+    {"id": "F", "type": "point", "at": ["sqrt(6)+sqrt(2)", 0, 0], "label": {"dir": "S", "dist": 1.2}},
+    {"id": "G", "type": "point", "at": ["sqrt(6)+sqrt(2)", "sqrt(6)+sqrt(2)", 0], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "H", "type": "point", "at": [0, "sqrt(6)+sqrt(2)", 0], "label": {"dir": "W", "dist": 1.2}},
+    {"id": "A", "type": "point", "at": [0, 0, "sqrt(15)"], "label": {"dir": "W", "dist": 1.0}},
+    {"id": "B", "type": "point", "at": ["sqrt(6)+sqrt(2)", 0, "sqrt(15)"], "label": {"dir": "E", "dist": 1.0}},
+    {"id": "C", "type": "point", "at": ["sqrt(6)+sqrt(2)", "sqrt(6)+sqrt(2)", "sqrt(15)"], "label": {"dir": "NE", "dist": 0.8}},
+    {"id": "D", "type": "point", "at": [0, "sqrt(6)+sqrt(2)", "sqrt(15)"], "label": {"dir": "NW", "dist": 0.8}},
+    {"id": "P", "type": "point", "at": ["sqrt(6)+sqrt(2)", "2*sqrt(2)", "sqrt(15)"], "label": {"dir": "NW", "dist": 0.8}},
+    {"id": "Q", "type": "point", "at": ["sqrt(6)-sqrt(2)", 0, 0], "label": {"dir": "S", "dist": 1.2}},
+    {"type": "fill", "path": ["E", "Q", "H"], "shade": "dark"},
+    {"type": "segment", "from": "D", "to": "H", "line": "dashed"},
+    {"type": "segment", "from": "H", "to": "G", "line": "dashed"},
+    {"type": "polygon", "points": ["A", "B", "C", "D"]},
+    {"type": "polyline", "points": ["A", "E", "F", "B"]},
+    {"type": "polyline", "points": ["C", "G", "F"]},
+    {"type": "polygon", "points": ["E", "Q", "H"]},
+    {"type": "polyline", "points": ["H", "P", "Q"]}
+  ],
+  "size": {"variant": "medium"},
+  "label_nudge": {"E": [0.12, -0.3], "F": [0.419, -0.24], "G": [-0.419, 0.24], "H": [0.12, 0.779], "A": [-0.06, 0.539], "B": [0.24, -0.419], "C": [0.0, -0.479], "D": [0.599, -0.3], "P": [0.12, -0.719], "Q": [-0.06, -0.3]}
+}

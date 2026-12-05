@@ -1,0 +1,20 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2017-07-ga-26-1",
+  "kind": "illustration",
+  "tags": ["backpack"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 102.95, "height": 34, "origin": [0, 34], "unit": 1},
+  "objects": [
+    {"id": "bagA", "type": "use", "part": "edu07b_backpack_a", "at": [0, 0]},
+    {"id": "bagB", "type": "use", "part": "edu07b_backpack_b", "at": [34.713, 0]},
+    {"id": "bagC", "type": "use", "part": "edu07b_backpack_c", "at": [68.58, 0]},
+    {"id": "nameA", "type": "label", "at": [13.441, 22.14], "tex": "\\textsf{A}", "size": 19.2, "offset": [0, 0]},
+    {"id": "nameB", "type": "label", "at": [50.25, 21.082], "tex": "\\textsf{B}", "size": 19.2, "offset": [0, 0]},
+    {"id": "nameC", "type": "label", "at": [85.365, 21.59], "tex": "\\textsf{C}", "size": 19.2, "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"nameA": [0.085, 0.169], "nameB": [-0.085, 0.0], "nameC": [0.0, -0.06]},
+  "snap_skip": ["nameC"]
+}

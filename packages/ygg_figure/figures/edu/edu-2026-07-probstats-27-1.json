@@ -1,0 +1,31 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2026-07-probstats-27-1",
+  "kind": "illustration",
+  "tags": ["round-table"],
+  "library": ["csat-illust"],
+  "params": {"cx": 25.5989, "cy": 24.0197, "R": 15.5623, "d": 22.0107, "r": 3.6196},
+  "fit": ["cx", "cy", "R", "d", "r"],
+  "canvas": {"width": 51.43, "height": 50.33, "origin": [0, 50.33], "unit": 1},
+  "objects": [
+    {"id": "O", "type": "point", "at": ["cx", "cy"]},
+    {"id": "table", "type": "circle", "center": "O", "radius": "R", "width": 0.37},
+    {"id": "top", "type": "point", "at": ["cx", "cy+d"]},
+    {"id": "s1", "type": "rotate", "of": "top", "about": "O", "angle": 0},
+    {"id": "s2", "type": "rotate", "of": "top", "about": "O", "angle": "360/7"},
+    {"id": "s3", "type": "rotate", "of": "top", "about": "O", "angle": "2*360/7"},
+    {"id": "s4", "type": "rotate", "of": "top", "about": "O", "angle": "3*360/7"},
+    {"id": "s5", "type": "rotate", "of": "top", "about": "O", "angle": "4*360/7"},
+    {"id": "s6", "type": "rotate", "of": "top", "about": "O", "angle": "5*360/7"},
+    {"id": "s7", "type": "rotate", "of": "top", "about": "O", "angle": "6*360/7"},
+    {"id": "seat1", "type": "circle", "center": "s1", "radius": "r", "fill": 0.792, "width": 0.37},
+    {"id": "seat2", "type": "circle", "center": "s2", "radius": "r", "fill": 0.792, "width": 0.37},
+    {"id": "seat3", "type": "circle", "center": "s3", "radius": "r", "fill": 0.792, "width": 0.37},
+    {"id": "seat4", "type": "circle", "center": "s4", "radius": "r", "fill": 0.792, "width": 0.37},
+    {"id": "seat5", "type": "circle", "center": "s5", "radius": "r", "fill": 0.792, "width": 0.37},
+    {"id": "seat6", "type": "circle", "center": "s6", "radius": "r", "fill": 0.792, "width": 0.37},
+    {"id": "seat7", "type": "circle", "center": "s7", "radius": "r", "fill": 0.792, "width": 0.37}
+  ],
+  "size": {"variant": "small"}
+}

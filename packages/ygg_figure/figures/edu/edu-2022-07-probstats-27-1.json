@@ -1,0 +1,32 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2022-07-probstats-27-1",
+  "kind": "illustration",
+  "tags": ["pouch", "number-card"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 103.59, "height": 49.66, "origin": [0, 49.66], "unit": 1},
+  "parts": {
+    "card": {"note": "가는 검은 테두리의 흰 숫자 카드(모서리 각짐). 가운데가 (0,0), 바깥 6.49 x 9.38mm. 쓸 때 with: {n: 숫자}.", "defaults": {"pt": 13.1, "dx": 0, "dy": 0}, "objects": [{"id": "edge", "type": "polygon", "points": [[-3.154, -4.598], [3.154, -4.598], [3.154, 4.598], [-3.154, 4.598]], "fill": "white", "line": "main", "width": 0.18}, {"id": "number", "type": "label", "at": [0, 0], "text": "#{n}", "size": "pt", "offset": ["dx", "dy"], "attach": true}]}
+  },
+  "objects": [
+    {"id": "pouchA", "type": "use", "part": "edu07b_pouch_2022_cord_left", "at": [0, 6.9]},
+    {"id": "pouchB", "type": "use", "part": "edu07b_pouch_2022_bow_shaded", "at": [55.033, 6.9]},
+    {"id": "cardA1", "type": "use", "part": "card", "at": [12.806, 29.951], "with": {"n": 1}},
+    {"id": "cardA2", "type": "use", "part": "card", "at": [22.289, 26.797], "with": {"n": 1}},
+    {"id": "cardA3", "type": "use", "part": "card", "at": [37.698, 24.701], "with": {"n": 3}},
+    {"id": "cardA4", "type": "use", "part": "card", "at": [8.107, 20.129], "with": {"n": 2}},
+    {"id": "cardA5", "type": "use", "part": "card", "at": [29.993, 19.071], "with": {"n": 3}},
+    {"id": "cardA6", "type": "use", "part": "card", "at": [17.018, 16.489], "with": {"n": 2}},
+    {"id": "cardB1", "type": "use", "part": "card", "at": [80.624, 30.205], "with": {"n": 3}},
+    {"id": "cardB2", "type": "use", "part": "card", "at": [91.419, 29.654], "with": {"n": 3}},
+    {"id": "cardB3", "type": "use", "part": "card", "at": [65.108, 21.209], "with": {"n": 4}},
+    {"id": "cardB4", "type": "use", "part": "card", "at": [93.662, 18.796], "with": {"n": 5}},
+    {"id": "cardB5", "type": "use", "part": "card", "at": [73.3, 18.013], "with": {"n": 4}},
+    {"id": "cardB6", "type": "use", "part": "card", "at": [82.783, 16.637], "with": {"n": 5}},
+    {"id": "nameA", "type": "label", "at": [24.575, 2.095], "text": "\\mathrm{A}", "size": 12.9, "offset": [0, 0]},
+    {"id": "nameB", "type": "label", "at": [78.761, 2.074], "text": "\\mathrm{B}", "size": 12.9, "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"cardA1/number": [0.169, -0.169], "cardA2/number": [0.0, -0.423], "cardA3/number": [0.085, 0.423], "cardA4/number": [-0.169, -0.339], "cardA5/number": [-0.169, 0.0], "cardA6/number": [0.0, -0.508], "cardB1/number": [-0.169, 0.254], "cardB2/number": [0.0, -0.169], "cardB3/number": [-0.085, 0.085], "cardB4/number": [-0.169, 0.0], "cardB5/number": [0.085, 0.085], "cardB6/number": [-0.169, 0.085], "nameA": [0.0, 0.085]}
+}

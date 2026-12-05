@@ -1,0 +1,58 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2019-07-na-19-3",
+  "kind": "plane",
+  "tags": ["series-repeat", "semicircle"],
+  "params": {"ox": 4.3305, "oy": 44.0039, "u": 15.3106, "dx": 57.9904, "gx": 0.3682, "gy": 66.5112},
+  "fit": ["ox", "oy", "u", "dx", "gx", "gy"],
+  "canvas": {"width": 114, "height": 133.11, "origin": ["ox", "oy"], "unit": "u"},
+  "parts": {
+    "stage": [
+      {"id": "a1", "type": "point", "at": [1.5, "3*sqrt(3)/2"]},
+      {"id": "b1", "type": "point", "at": [0, 0]},
+      {"id": "c1", "type": "point", "at": [3, 0]},
+      {"id": "a2", "type": "divide", "of": ["a1", "b1"], "ratio": [1, 2]},
+      {"id": "b2", "type": "divide", "of": ["b1", "c1"], "ratio": [1, 2]},
+      {"id": "c2", "type": "divide", "of": ["c1", "a1"], "ratio": [1, 2]},
+      {"id": "m1", "type": "midpoint", "of": ["b2", "c1"]},
+      {"id": "m2", "type": "midpoint", "of": ["b2", "c2"]},
+      {"id": "d", "type": "foot", "from": "c2", "to": ["b1", "c1"]},
+      {"type": "fill", "path": ["b2", {"arc": "m1", "to": "c1", "dir": "ccw"}, "d", {"arc": "m2", "to": "b2", "dir": "cw"}], "shade": "dark"},
+      {"type": "arc", "center": "m1", "from": "b2", "to": "c1", "dir": "ccw"},
+      {"type": "arc", "center": "m2", "from": "b2", "to": "c2", "dir": "ccw"},
+      {"type": "polygon", "points": ["a2", "b2", "c2"]}
+    ],
+    "panel": [
+      {"id": "s", "type": "use", "part": "stage", "count": "#{n}", "step": {"scale": "1/sqrt(3)", "rotate": 30, "about": [1.5, "sqrt(3)/2"]}},
+      {"type": "polygon", "points": [[0, 0], [3, 0], [1.5, "3*sqrt(3)/2"]]},
+      {"id": "R", "type": "label", "at": [1.53, -1.28], "text": "R_#{n}", "offset": [0, 0]}
+    ],
+    "names": [
+      {"id": "A1", "type": "label", "at": [1.5, "3*sqrt(3)/2"], "text": "\\mathrm{A}_1", "dir": "N", "dist": 0.8},
+      {"id": "B1", "type": "label", "at": [0, 0], "text": "\\mathrm{B}_1", "dir": "W", "dist": 0.8},
+      {"id": "C1", "type": "label", "at": [3, 0], "text": "\\mathrm{C}_1", "dir": "E", "dist": 0.8},
+      {"id": "A2", "type": "label", "at": [1, "sqrt(3)"], "text": "\\mathrm{A}_2", "dir": "NW", "dist": 0.8},
+      {"id": "B2", "type": "label", "at": [1, 0], "text": "\\mathrm{B}_2", "dir": "NW", "dist": 0.8},
+      {"id": "C2", "type": "label", "at": [2.5, "sqrt(3)/2"], "text": "\\mathrm{C}_2", "dir": "E", "dist": 0.8}
+    ],
+    "more": [
+      {"id": "A3", "type": "label", "at": [1, "2*sqrt(3)/3"], "text": "\\mathrm{A}_3", "dir": "W", "dist": 0.8},
+      {"id": "B3", "type": "label", "at": [1.5, "sqrt(3)/6"], "text": "\\mathrm{B}_3", "dir": "NW", "dist": 0.8},
+      {"id": "C3", "type": "label", "at": [2, "2*sqrt(3)/3"], "text": "\\mathrm{C}_3", "dir": "N", "dist": 0.8}
+    ]
+  },
+  "objects": [
+    {"id": "p1", "type": "use", "part": "panel", "with": {"n": 1}},
+    {"id": "n1", "type": "use", "part": "names"},
+    {"id": "p2", "type": "use", "part": "panel", "at": ["dx/u", 0], "with": {"n": 2}},
+    {"id": "n2", "type": "use", "part": "names", "at": ["dx/u", 0]},
+    {"id": "q2", "type": "use", "part": "more", "at": ["dx/u", 0]},
+    {"id": "p3", "type": "use", "part": "panel", "at": ["gx/u", "-gy/u"], "with": {"n": 3}},
+    {"id": "dots1", "type": "label", "at": ["(85.5-ox)/u", "(oy-97.9)/u"], "text": "\\cdots", "offset": [0, 0]},
+    {"id": "dots2", "type": "label", "at": ["(85.5-ox)/u", "(oy-129.9)/u"], "text": "\\cdots", "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "snap_skip": ["q2/A3", "q2/C3", "n1/A1", "n2/A1", "n1/A2", "n2/A2"],
+  "label_nudge": {"p1/R": [0.3, 0.12], "n1/A1": [0.959, -0.95], "n1/B1": [1.498, -0.719], "n1/C1": [-0.12, -0.659], "n1/A2": [0.0, -0.2], "n1/B2": [0.0, 0.06], "n1/C2": [-0.479, 0.479], "p2/R": [0.24, 0.06], "n2/A1": [0.959, -0.95], "n2/B1": [1.498, -0.719], "n2/C1": [-0.12, -0.659], "n2/A2": [0.0, -0.2], "n2/B2": [0.06, 0.12], "n2/C2": [-0.479, 0.479], "q2/A3": [0.599, -1.78], "q2/B3": [-0.899, -0.839], "q2/C3": [-0.04, -0.189], "p3/R": [-0.06, -0.24], "dots1": [0.06, -1.018], "dots2": [0.06, -1.018]}
+}

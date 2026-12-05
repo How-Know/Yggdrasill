@@ -1,0 +1,23 @@
+{
+  "format": "ygg-figure/1",
+  "style": "csat-2026.2",
+  "ref": "edu-2019-07-na-16-1",
+  "kind": "illustration",
+  "tags": ["swimming-pool"],
+  "library": ["csat-illust"],
+  "canvas": {"width": 92.97, "height": 40.73, "origin": [0, 40.73], "unit": 1},
+  "objects": [
+    {"id": "pool", "type": "use", "part": "edu07b_pool_8lanes", "at": [0, 0]},
+    {"id": "lane1", "type": "label", "at": [5.092, 3.984], "tex": "\\textsf{1}", "size": 18.5, "offset": [0, 0]},
+    {"id": "lane2", "type": "label", "at": [17.493, 3.984], "tex": "\\textsf{2}", "size": 18.5, "offset": [0, 0]},
+    {"id": "lane3", "type": "label", "at": [29.085, 3.984], "tex": "\\textsf{3}", "size": 18.5, "offset": [0, 0]},
+    {"id": "lane4", "type": "label", "at": [40.737, 3.984], "tex": "\\textsf{4}", "size": 18.5, "offset": [0, 0]},
+    {"id": "lane5", "type": "label", "at": [52.628, 3.984], "tex": "\\textsf{5}", "size": 18.5, "offset": [0, 0]},
+    {"id": "lane6", "type": "label", "at": [64.43, 3.984], "tex": "\\textsf{6}", "size": 18.5, "offset": [0, 0]},
+    {"id": "lane7", "type": "label", "at": [76.232, 3.984], "tex": "\\textsf{7}", "size": 18.5, "offset": [0, 0]},
+    {"id": "lane8", "type": "label", "at": [88.033, 3.984], "tex": "\\textsf{8}", "size": 18.5, "offset": [0, 0]}
+  ],
+  "size": {"variant": "large"},
+  "label_nudge": {"lane1": [0.15, -0.08], "lane2": [0.0, -0.08], "lane3": [0.24, -0.08], "lane4": [0.12, -0.08], "lane5": [0.12, -0.08], "lane6": [0.0, -0.08], "lane7": [-0.12, -0.08], "lane8": [0.06, -0.08]},
+  "snap_skip": ["lane1", "lane2", "lane3", "lane4", "lane5", "lane6", "lane7", "lane8"]
+}

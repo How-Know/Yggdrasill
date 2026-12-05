@@ -1,0 +1,17 @@
+{
+  "format": "ygg-figure-parts/1",
+  "library": "csat-illust",
+  "parts": {
+    "edu07a_ball_glow": {
+      "note": "숫자가 적힌 옅은 회색 공(가운데 위쪽이 희고 아래 가장자리로 갈수록 어둡다). 가운데가 (0,0), 바깥 지름 5.76mm. 쓸 때 with: {n: 숫자}, 밑줄 그은 숫자는 words: {n: \"\\underline{6}\"}. 2024년 7월 교육청 확통 28번에서 잰 값.",
+      "source": "edu-2024-07-probstats-28-1",
+      "size": [5.76,5.76],
+      "defaults": {"pt":13.3,"dx":0,"dy":0},
+      "objects": [
+        {"id":"rim","type":"circle","center":[0,0],"radius":2.82,"line":"main","width":0.12,"layer":20},
+        {"id":"shade","type":"shade","of":"rim","center":[-0.1,0.7],"steps":40,"stops":[[0,1],[1.35,0.995],[1.57,0.976],[1.72,0.948],[1.87,0.919],[2.02,0.889],[2.18,0.863],[2.33,0.84],[2.48,0.817],[2.63,0.797],[2.77,0.773],[2.93,0.745],[3.08,0.724],[3.3,0.71],[3.7,0.71]]},
+        {"id":"number","type":"label","at":[0,0],"text":"#{n}","size":"pt","offset":["dx","dy"],"attach":true}
+      ]
+    }
+  }
+}
